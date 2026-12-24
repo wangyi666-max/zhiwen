@@ -5,7 +5,7 @@ import json
 import time
 from typing import Any
 
-from . import appdb, datasources, engine, pack as pack_mod, sql_guard
+from . import appdb, config, datasources, engine, pack as pack_mod, sql_guard
 
 
 def _norm_cell(v: Any) -> Any:
@@ -57,6 +57,9 @@ def compare_results(cols_a: list[str], rows_a: list[list], cols_b: list[str], ro
 
 
 def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
+    if not config.APP_DB_PATH.exists():
+        from . import seed_app
+        seed_app.seed_app()
     pack = pack_mod.load_pack(pack_id) if pack_id else pack_mod.active_pack()
     ds = datasources.get_datasource(pack.datasource_id)
     with appdb.db() as conn:
