@@ -1,0 +1,196 @@
+export type Role = {
+  id: string;
+  name: string;
+  description: string;
+  row_rules: any[];
+  col_rules: any[];
+};
+
+export type Candidate = {
+  path: string;
+  score: number;
+  reason: string;
+  api_name?: string;
+  faq_question?: string;
+  example_question?: string;
+  plan?: any;
+};
+
+export type Block = {
+  kind: string;
+  title: string;
+  result_type: string;
+  insight: string;
+  columns: string[];
+  rows: any[][];
+  row_count: number;
+  chart: { type?: string; x?: string; y?: string[]; horizontal?: boolean };
+  sql: string;
+  explanation: string;
+  followups?: string[];
+  status?: string;
+  engine?: string;
+  confidence?: number;
+  elapsed_ms?: number;
+  score?: number;
+  trace?: Trace;
+  context?: Record<string, any>;
+};
+
+export type Trace = {
+  decision?: string;
+  chosen?: string;
+  candidates?: Candidate[];
+  thresholds?: { route: number; clarify: number };
+  rules_hit?: { id: string; name: string; target: string; hits: string[] }[];
+  plan?: any;
+  entities?: Record<string, any>;
+  llm_available?: boolean;
+  engine_mode?: string;
+  role?: { id: string; name: string };
+  options?: { label: string; force: string; score: number }[];
+  api?: { name: string; params: any; deep_link: string; data: any; fields: any[] };
+  faq?: { question: string; answer: string };
+  masked_columns?: string[];
+  comparison?: { prev_value: number; prev_label: string; change_pct: number };
+  repair_note?: string;
+  llm_fallback?: string;
+  elapsed_ms?: number;
+  blocks?: Block[];
+  context?: Record<string, any>;
+  capabilities?: {
+    pack: string;
+    metrics: number;
+    dimensions: number;
+    entities: string[];
+    knowledge: number;
+    apis: number;
+    modules: string[];
+    examples: string[];
+  };
+  analysis?: { metric: string; cur_total: number; prev_total: number; change_pct: number | null; cur_label: string; prev_label: string };
+  search?: { query: string; total: number };
+  entity?: { name: string; id: string; label: string; subtitle: string; fields: { label: string; value: any }[]; route: string; description: string };
+  knowledge?: { title: string; content: string; snippet: string; source: string };
+  module?: { name: string; route: string; description: string };
+  pack?: { id: string; name: string; description: string; question: string; hits: { kind: string; title: string; snippet: string; score: number }[] };
+};
+
+export type Message = {
+  id: string;
+  session_id: string;
+  seq: number;
+  question: string;
+  path: string;
+  sql: string;
+  explanation: string;
+  columns: string[];
+  rows: any[][];
+  row_count: number;
+  elapsed_ms: number;
+  chart: { type?: string; x?: string; y?: string[]; horizontal?: boolean };
+  insight: string;
+  followups: string[];
+  engine: string;
+  confidence: number;
+  trace: Trace;
+  result_type: string;
+  status: string;
+  error: string;
+  created_at: string;
+  role_id?: string;
+  session_title?: string;
+};
+
+export type Session = {
+  id: string;
+  title: string;
+  pack_id: string;
+  role_id: string;
+  created_at: string;
+  updated_at: string;
+  message_count?: number;
+};
+
+export type PackMeta = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  datasource_id: string;
+  is_builtin: boolean;
+  is_active: boolean;
+  metric_count: number;
+  dimension_count: number;
+  api_count: number;
+  example_count: number;
+  term_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Metric = {
+  id?: number;
+  name: string;
+  aliases: string[];
+  description: string;
+  expression: string;
+  base_table: string;
+  format: string;
+  unit: string;
+  sort_no: number;
+};
+
+export type Dimension = {
+  id?: number;
+  name: string;
+  aliases: string[];
+  column_ref: string;
+  kind: string;
+  values: string[];
+  value_aliases: Record<string, string>;
+  description: string;
+  sort_no: number;
+};
+
+export type Term = {
+  id?: number;
+  name: string;
+  aliases: string[];
+  description: string;
+  apply_kind: string;
+  apply_value: string;
+  sort_no: number;
+};
+
+export type Example = {
+  id?: number;
+  question: string;
+  sql: string;
+  path: string;
+  verified: boolean;
+  source?: string;
+  created_at?: string;
+};
+
+export type ApiTool = {
+  id?: number;
+  name: string;
+  aliases: string[];
+  description: string;
+  method: string;
+  url: string;
+  params: any[];
+  response_fields: any[];
+  deep_link_template: string;
+  enabled: boolean;
+  sort_no: number;
+};
+
+export type Faq = {
+  id?: number;
+  question: string;
+  answer: string;
+  aliases: string[];
+  sort_no: number;
+};

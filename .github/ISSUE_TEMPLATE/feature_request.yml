@@ -1,0 +1,34 @@
+name: 功能建议
+description: 提出新能力、新业务包或体验改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 谁在什么场景下遇到了什么问题？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的方案
+      description: 希望引擎/后台/文档如何支持？
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 智能搜索 / 对话层
+        - 问数引擎 / 语义层 / Text2SQL
+        - 管理后台 / 业务配置包
+        - 权限 / 安全 / 审计
+        - 评测 / 文档
+        - 其他
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案

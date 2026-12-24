@@ -1,0 +1,12 @@
+ZhiWen (智问) — 通用智能搜索与问数平台
+Copyright 2026 wangyi666-max
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party open-source components are used under their own licenses, including:
+- FastAPI, Pydantic, SQLAlchemy, SQLGlot, HTTPX, pytest (MIT / BSD)
+- React, React DOM, Vite, TypeScript, ECharts, lucide-react (MIT / Apache-2.0 / ISC)
+
+ZhiWen does not bundle or modify JimuReport source code. JimuReport is an optional
+side-by-side integration target and remains under its own license (GPLv3 with
+additional terms); see docs/02 and docs/08 for details.

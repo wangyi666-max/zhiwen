@@ -1,0 +1,181 @@
+# 智问 ZhiWen · 通用智能搜索与问数平台
+
+[![CI](https://github.com/wangyi666-max/zhiwen/actions/workflows/ci.yml/badge.svg)](https://github.com/wangyi666-max/zhiwen/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](backend/requirements.txt)
+[![React 18](https://img.shields.io/badge/React-18-61DAFB.svg)](frontend/package.json)
+
+> 一个**业务无关**的对话式搜索与问数引擎 + 一个**独立管理后台**。业务差异全部通过「业务配置包」导入，不改引擎代码。
+> 一个入口同时检索**指标、实体、业务接口、知识文档、功能入口**；支持多轮追问、复合问题、指代与归因分析。
+> 内置两个业务包：陕西「两客一危一重」交通监管（24 指标）与零售经营分析（10 指标）——**换包即换业务**。未配置大模型时自动使用本地确定性引擎，可完全离线运行。
+
+![问数工作台](docs/screenshots/02-chat-answer-bar.png)
+
+## 这是什么
+
+- **智能搜索（对话式工作台）**：用一句自然语言提问，引擎先做综合检索——同一句话可能同时命中指标、企业/车辆/门店实体、业务接口、知识文档和功能入口，按相关度返回多条结果；也能理解复合问题（「查一下陕A00001现在在哪，顺便看看它今年的报警数」）、指代追问（「它今年有几次报警」）、归因分析（「为什么2026年报警总数下降」）和闲聊/能力介绍（「你能做什么」）。
+- **五条回答路径**：语义层指标查询（确定性 SQL 编译）、受控 Text2SQL（LLM + 护栏 + 自修复）、业务 API 工具（含深链跳转子模块）、示例复用、知识问答；低置信度澄清，超范围拒答并记录能力缺口。
+- **管理后台**：把指标、维度、术语规则、示例问答、业务 API、FAQ、路由策略、角色权限、实体/知识/功能检索配置、表/字段注释全部沉淀为可导入导出、可快照回滚的**业务配置包**；并提供效果评测、审计日志、用户反馈、能力缺口闭环、模型设置。
+- **示例宿主**：监管大屏 + 车辆/企业子模块，演示「通用搜索入口 + 业务子模块」定位；问数结果中的深链可跳转到业务子模块。
+- **两个内置业务包**：交通监管（6 表、1,500 车、60 企业、52,553 条报警）与零售经营（3 表、12 门店、30 商品、约 3 万条销售明细），顶部下拉即可切换。
+
+## 快速启动
+
+环境要求：Windows / macOS / Linux，Python 3.11+（已在 3.13 验证），Node 18+（仅构建前端时需要；`frontend/dist` 不纳入 Git，首次启动会自动构建）。
+
+```bash
+git clone https://github.com/wangyi666-max/zhiwen.git
+cd zhiwen
+
+# Windows（PowerShell）：自动建虚拟环境、装依赖、构建前端、生成演示库并启动
+.\scripts\start.ps1
+# 若执行策略受限，可双击或运行：
+.\scripts\start.bat
+# 指定端口 / 不自动打开浏览器 / 强制重建前端：
+.\scripts\start.ps1 -Port 8010 -NoBrowser -Rebuild
+
+# macOS / Linux
+chmod +x scripts/start.sh
+./scripts/start.sh
+```
+
+打开 <http://127.0.0.1:8000> 即可使用（前端构建产物由后端同源托管）。
+
+<details>
+<summary>手动启动（不使用一键脚本）</summary>
+
+```bash
+# 1) 后端依赖
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+# 2) 前端构建（需要 Node 18+ 与 pnpm/npm）
+cd ../frontend
+pnpm install
+pnpm build
+
+# 3) 启动
+cd ../backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+</details>
+
+- 首次启动会自动生成两个演示库（`data/demo_transport.db`、`data/demo_retail.db`）与应用库 `data/app.db`；`data/*.db` 已被 `.gitignore` 忽略，不会进入版本库（原因见 [data/README.md](data/README.md)）。
+- 重置演示数据：Windows 运行 `.\scripts\reset-demo.ps1`，macOS/Linux 运行 `./scripts/reset-demo.sh`，或删除 `data/*.db` 后重启。
+- 开发模式（前后端热更新）：`.\scripts\dev.ps1`（后端 8000，前端 5173 代理到 8000）。
+- 接入大模型：管理后台 → 模型设置，或参考 [.env.example](.env.example) 设置环境变量；**不要把 Key 写进代码或提交到仓库**。
+
+### 接入大模型（可选）
+
+管理后台 → 模型设置，填写任意 OpenAI 兼容接口（DeepSeek / 通义千问 / Kimi / GPT / vLLM / Ollama）：
+
+| 配置 | 示例 |
+|---|---|
+| Base URL | `https://api.deepseek.com` 或 `https://dashscope.aliyuncs.com/compatible-mode/v1` |
+| Model | `deepseek-chat` / `qwen-max` / `gpt-4o-mini` |
+| API Key | `sk-...`（也可用环境变量 `LLM_API_KEY`） |
+
+引擎模式：`auto`（默认，低置信度问题交给大模型受控 Text2SQL）、`local`（强制离线确定性引擎）、`llm`（优先大模型，失败自动回退语义层）。
+
+> 真实 LLM 验证：已接入 OpenAI 兼容接口的 `deepseek-v4.1-flash-free`（当前配置在模型设置中，Key 脱敏显示）。连接测试成功；受控 Text2SQL 在「各市平均每企业报警数」「报警总数除以车辆数」「各市报警总数占全省比例」「各月报警总数环比增长率」等题上生成并执行成功（engine=llm）；企业角色下模型自动带上 `e.enterprise_name = '西安长安客运有限公司'` 行级约束；结论润色成功；模型主动拒答（如订机票）会转为拒答并记入能力缺口。免费模型响应约 8–26 秒，生产建议换更快的模型或内网模型；未配置/失败时自动回退本地确定性引擎。
+
+## 演示问题（可直接复制）
+
+| 类型 | 问题 |
+|---|---|
+| 指标 · 分组 | 2026年各市的报警总数 |
+| 趋势 | 按月看2026年报警总数趋势 / 2025年各季度报警总数 |
+| 排名 | 2026年处理率最高的5个企业 / 2026年报警总数最少的3个地市 |
+| 占比 | 2026年各报警类型的占比 |
+| 行业指标 | 2026年各车辆类型的千公里报警数 / 2026年各市的平均在线率 |
+| 术语规则 | 2026年两客一危车辆的报警总数 / 2026年高风险企业的报警总数 |
+| 明细 | 2026年11月西安市的疲劳驾驶报警明细 |
+| 多轮追问 | 先问「2026年各市的报警总数」，再问「那按报警类型看呢」「只看西安市」「换成2025年」「那按月看呢」 |
+| 业务 API | 陕A00001现在在哪里？ / 陕A00001的车辆档案 / 查询企业档案：西安长安客运有限公司 |
+| 知识问答 | 什么是两客一危一重？ / 每千公里平均报警数怎么计算？ |
+| **综合搜索** | 西安长安客运有限公司（实体 + 指标）/ 两客一危（指标 + 知识）/ 哪里看监管大屏？（功能入口） |
+| **复合问题** | 查一下陕A00001现在在哪，顺便看看它今年的报警数 |
+| **指代追问** | 先问「西安长安客运有限公司」，再问「它2026年的报警总数」「它2026年各月的报警总数趋势」 |
+| **归因分析** | 为什么2026年报警总数下降？ / 先问「2026年各市的报警总数」再问「为什么下降？」 |
+| **对话能力** | 你好 / 你能做什么 / 谢谢 |
+| **换业务包** | 顶部切换到「零售经营分析」→ 2026年各品类的销售额 / 钟楼店现在客流多少？ / 查一下钟楼店现在客流多少，顺便看看它今年的销售额 |
+| 澄清 / 拒答 | 2026年各市报警总数环比（进入澄清） / 帮我订一张去北京的机票（拒答并记录能力缺口） |
+
+**数据权限演示**：左下角切换身份——「地市监管员（西安市）」只能看到西安市数据；「企业安全员（示例企业）」只能看到本企业数据且车牌号脱敏；跨企业调用业务 API、跨企业实体检索都会被拒绝。零售包下「钟楼店店长」只能看到钟楼店数据。
+
+## 核心特性
+
+- **通用搜索，不是单一路径问答**：同一句话同时检索指标、实体、接口、知识、功能入口，返回带相关度的多条结果；支持复合问题拆解、指代消解、归因分析、能力介绍。
+- **配置驱动、业务无关**：引擎代码不含任何交通行业词汇；内置交通与零售两个配置包，换包即换业务（`POST /api/packs/import` 可导入第三个）。
+- **确定性优先**：高频问题走语义层 SQL 编译器（指标表达式 + 维度 + 术语规则 + 时间解析），不依赖模型猜口径；LLM 只做受控增强。
+- **可离线**：无大模型时，语义解析、综合搜索、路由、SQL 编译、图表推断、结论生成、归因分析、评测全部可运行。
+- **可解释**：每次问数记录候选路径、得分、阈值、规则命中、语义解析结果、结果块与最终 SQL（「溯源与依据」面板 + 审计日志）。
+- **可治理**：sqlglot AST 护栏（单条 SELECT、表白名单、禁 DDL/DML、自动 LIMIT、只读连接、超时中断）、行级规则注入（含实体检索与 LLM 路径校验）、列级脱敏、全量审计。
+- **反馈闭环**：点赞/点踩；「纠正 SQL」校验通过后一键回流为已验证示例；未答问题进入「能力缺口」，可转为示例或忽略。
+- **内置评测**：交通 35 题 + 13 题零售闭卷基准（执行准确率 + 路由准确率），本地确定性引擎基线均 **100%**。
+- **通用引擎能力地图**：`GET /api/engine/capabilities` 与「方案架构」页展示 5 类能力域（理解与对话、搜索与检索、分析与执行、治理与运营、接入与开放）、6 个接入系统、5 种接入模式——一个通用引擎，服务多个业务系统。
+- **研究依据**：2026 同行与顶刊蒸馏见 [docs/01 第 7 节](docs/01-行业与文献研究.md)（AtScale 2026、dbt 2026 语义层基准、SMQ 语义层智能体、BIRD-Interact、DABstep、ThoughtSpot Spotter Semantics、Snowflake Cortex Analyst、Cube/dbt MCP 等）。
+
+## 目录结构
+
+```
+backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演示数据）
+  app/
+    main.py              API 路由与静态托管
+    engine.py            问数编排：对话/搜索 → 路由 → 执行 → 增强 → 落库
+    conversation.py      对话与综合搜索层：闲聊/能力、复合拆解、实体/知识/功能检索、指代、归因
+    planner.py           配置驱动的确定性语义解析与 SQL 编译器
+    retrieval.py         候选生成、加权打分、阈值裁决（决策引擎）
+    sql_guard.py         sqlglot AST 护栏与只读执行
+    apis.py              业务 API 工具（实体抽取、mock/HTTP 调用、权限校验）
+    llm.py               OpenAI 兼容网关（受控 Text2SQL、自修复、结论润色）
+    insights.py          结论生成、图表推断、追问建议、脱敏
+    pack.py              业务配置包加载/导入导出/校验/快照回滚
+    demo_pack.py         交通演示配置包（24 指标 / 15 维度 / 7 术语 / 4 API / 3 FAQ）
+    retail_pack.py       零售示例配置包（10 指标 / 7 维度 / 3 术语 / 2 API / 3 FAQ）
+    seed_demo.py         交通演示库生成器（合成数据）
+    seed_retail.py       零售演示库生成器（合成数据）
+    evaluation.py        基准评测
+    dashboard.py         监管大屏与子模块数据
+  tests/                 68 个 pytest 用例
+frontend/                React 18 + TypeScript + Vite + ECharts
+  src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构
+  src/admin/             后台各配置与运营模块
+docs/                    项目式交付文档（研究、架构、PRD、API、评测、路线图、答辩、全流程复盘）
+  screenshots/           运行截图（30 张）
+scripts/                 启动、开发、重置、基准生成脚本（Windows PowerShell / macOS / Linux）
+data/                    运行时数据（演示库、应用库；*.db 不进入 Git，见 data/README.md）
+.github/                 CI（后端测试 + 双基准 + 前端构建）、Issue 模板、PR 模板
+CONTRIBUTING.md          贡献指南
+SECURITY.md              安全策略与密钥/数据红线
+CODE_OF_CONDUCT.md       行为准则
+CHANGELOG.md             更新日志
+LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
+```
+
+## 测试与评测
+
+```bash
+cd backend
+# Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
+python -m pytest tests -q          # 68 passed
+python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
+python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
+```
+
+> `mode='local'` 强制使用本地确定性引擎，不调用 LLM；不传 `mode` 时按后台当前引擎模式运行（未配置 LLM 自动回退本地）。
+
+## 文档索引
+
+见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘`。
+
+## 项目全流程
+
+从调研蒸馏、架构设计、引擎与 Demo、真实 LLM 接入、通用引擎升级到验证交付的完整过程，见 [docs/13-项目全流程复盘.md](docs/13-项目全流程复盘.md)。
+
+## 许可证
+
+本项目基于 [Apache License 2.0](LICENSE) 开源；第三方组件声明见 [NOTICE](NOTICE)。智问不打包、不修改 JimuReport 源码，JimuReport 仅作为可选的并排集成目标，其许可证与合规说明见 [docs/02](docs/02-JimuReport蒸馏与集成方案.md) 与 [docs/08](docs/08-安全合规与治理.md)。

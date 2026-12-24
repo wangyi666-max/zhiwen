@@ -1,0 +1,247 @@
+[
+  {
+    "question": "2026年报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各市的报警总数",
+    "expected_sql": "SELECT r.region_name AS \"地市\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_region r ON r.region_id = a.region_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY r.region_name ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年报警总数",
+    "expected_sql": "SELECT substr(a.alarm_time, 1, 7) AS \"月份\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2025年各季度报警总数",
+    "expected_sql": "SELECT substr(a.alarm_time, 1, 4) || '-Q' || CAST((CAST(substr(a.alarm_time, 6, 2) AS INTEGER) + 2) / 3 AS TEXT) AS \"季度\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2025-01-01' AND a.alarm_time < '2026-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年西安市的报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_region r ON r.region_id = a.region_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' AND r.region_name = '西安市'",
+    "expected_path": "metric",
+    "category": "条件筛选",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年危化品运输车的报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_vehicle v ON v.vehicle_id = a.vehicle_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' AND v.vehicle_type = '危化品运输车'",
+    "expected_path": "metric",
+    "category": "条件筛选",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年一级报警数",
+    "expected_sql": "SELECT SUM(CASE WHEN a.alarm_level = '一级' THEN 1 ELSE 0 END) AS \"一级报警数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年已处理的疲劳驾驶报警数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' AND a.alarm_type = '疲劳驾驶' AND a.status = '已处理'",
+    "expected_path": "metric",
+    "category": "条件筛选",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年报警总数最多的5个企业",
+    "expected_sql": "SELECT e.enterprise_name AS \"企业\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_enterprise e ON e.enterprise_id = a.enterprise_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY e.enterprise_name ORDER BY 2 DESC LIMIT 5",
+    "expected_path": "metric",
+    "category": "排名 TopN",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年处理率最高的5个企业",
+    "expected_sql": "SELECT e.enterprise_name AS \"企业\", ROUND(SUM(CASE WHEN a.status = '已处理' THEN 1.0 ELSE 0 END) / COUNT(a.alarm_id) * 100, 2) AS \"处理率\" FROM fact_alarm a LEFT JOIN dim_enterprise e ON e.enterprise_id = a.enterprise_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY e.enterprise_name ORDER BY 2 DESC LIMIT 5",
+    "expected_path": "metric",
+    "category": "排名 TopN",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年报警总数最少的3个地市",
+    "expected_sql": "SELECT r.region_name AS \"地市\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_region r ON r.region_id = a.region_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY r.region_name ORDER BY 2 ASC LIMIT 3",
+    "expected_path": "metric",
+    "category": "排名 TopN",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各报警类型的占比",
+    "expected_sql": "SELECT a.alarm_type AS \"报警类型\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY a.alarm_type ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "占比构成",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各车辆类型的报警占比",
+    "expected_sql": "SELECT v.vehicle_type AS \"车辆类型\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_vehicle v ON v.vehicle_id = a.vehicle_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY v.vehicle_type ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "占比构成",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各市的平均在线率",
+    "expected_sql": "SELECT r.region_name AS \"地市\", ROUND(AVG(m.online_rate), 2) AS \"平均在线率\" FROM fact_vehicle_monthly m LEFT JOIN dim_region r ON r.region_id = m.region_id WHERE m.stat_month >= '2026-01' AND m.stat_month <= '2026-11' GROUP BY r.region_name ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各车辆类型的千公里报警数",
+    "expected_sql": "SELECT v.vehicle_type AS \"车辆类型\", ROUND(SUM(m.alarm_count) * 1000.0 / SUM(m.mileage_km), 2) AS \"千公里报警数\" FROM fact_vehicle_monthly m LEFT JOIN dim_vehicle v ON v.vehicle_id = m.vehicle_id WHERE m.stat_month >= '2026-01' AND m.stat_month <= '2026-11' GROUP BY v.vehicle_type ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年总里程",
+    "expected_sql": "SELECT ROUND(SUM(m.mileage_km), 1) AS \"总里程\" FROM fact_vehicle_monthly m WHERE m.stat_month >= '2026-01' AND m.stat_month <= '2026-11'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年高风险企业的报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_enterprise e ON e.enterprise_id = a.enterprise_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' AND e.risk_level = '高风险'",
+    "expected_path": "metric",
+    "category": "条件筛选",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年不同性别的报警总数",
+    "expected_sql": "SELECT d.gender AS \"性别\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_driver d ON d.driver_id = a.driver_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY d.gender ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年关中地区的报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_region r ON r.region_id = a.region_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' AND r.area = '关中'",
+    "expected_path": "metric",
+    "category": "条件筛选",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年两客一危车辆的报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_vehicle v ON v.vehicle_id = a.vehicle_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' AND v.vehicle_type IN ('长途客车', '旅游包车', '危化品运输车')",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年11月西安市的疲劳驾驶报警明细",
+    "expected_sql": "SELECT a.alarm_id AS \"报警编号\", r.region_name AS \"地市\", e.enterprise_name AS \"企业\", v.plate_no AS \"车牌号\", v.vehicle_type AS \"车型\", d.driver_name AS \"驾驶员\", a.alarm_type AS \"报警类型\", a.alarm_level AS \"报警等级\", a.alarm_time AS \"报警时间\", a.speed AS \"车速\", a.status AS \"处理状态\" FROM fact_alarm a LEFT JOIN dim_vehicle v ON v.vehicle_id = a.vehicle_id LEFT JOIN dim_enterprise e ON e.enterprise_id = a.enterprise_id LEFT JOIN dim_region r ON r.region_id = a.region_id LEFT JOIN dim_driver d ON d.driver_id = a.driver_id WHERE a.alarm_time >= '2026-11-01' AND a.alarm_time < '2026-12-01' AND r.region_name = '西安市' AND a.alarm_type = '疲劳驾驶' ORDER BY a.alarm_time DESC LIMIT 20",
+    "expected_path": "metric",
+    "category": "明细查询",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年11月每天的报警总数",
+    "expected_sql": "SELECT substr(a.alarm_time, 1, 10) AS \"日期\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-11-01' AND a.alarm_time < '2026-12-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各品牌的报警总数前5",
+    "expected_sql": "SELECT v.brand AS \"品牌\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_vehicle v ON v.vehicle_id = a.vehicle_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY v.brand ORDER BY 2 DESC LIMIT 5",
+    "expected_path": "metric",
+    "category": "排名 TopN",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各市的平均风险评分",
+    "expected_sql": "SELECT r.region_name AS \"地市\", ROUND(AVG(m.risk_score), 1) AS \"平均风险评分\" FROM fact_vehicle_monthly m LEFT JOIN dim_region r ON r.region_id = m.region_id WHERE m.stat_month >= '2026-01' AND m.stat_month <= '2026-11' GROUP BY r.region_name ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各市的报警总数和处理率",
+    "expected_sql": "SELECT r.region_name AS \"地市\", COUNT(a.alarm_id) AS \"报警总数\", ROUND(SUM(CASE WHEN a.status = '已处理' THEN 1.0 ELSE 0 END) / COUNT(a.alarm_id) * 100, 2) AS \"处理率\" FROM fact_alarm a LEFT JOIN dim_region r ON r.region_id = a.region_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY r.region_name ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "多指标",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "近3个月的报警总数",
+    "expected_sql": "SELECT COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-09-01' AND a.alarm_time < '2026-12-01'",
+    "expected_path": "metric",
+    "category": "时间筛选",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各报警来源的报警数",
+    "expected_sql": "SELECT a.source AS \"报警来源\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY a.source ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各车辆类型的高风险车辆数",
+    "expected_sql": "SELECT v.vehicle_type AS \"车辆类型\", COUNT(DISTINCT CASE WHEN m.risk_score >= 80 THEN m.vehicle_id END) AS \"高风险车辆数\" FROM fact_vehicle_monthly m LEFT JOIN dim_vehicle v ON v.vehicle_id = m.vehicle_id WHERE m.stat_month >= '2026-01' AND m.stat_month <= '2026-11' GROUP BY v.vehicle_type ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各年龄段的驾驶员数",
+    "expected_sql": "SELECT d.age_group AS \"年龄段\", COUNT(DISTINCT d.driver_id) AS \"驾驶员数\" FROM fact_vehicle_monthly m LEFT JOIN dim_vehicle v ON v.vehicle_id = m.vehicle_id LEFT JOIN dim_driver d ON d.vehicle_id = v.vehicle_id WHERE m.stat_month >= '2026-01' AND m.stat_month <= '2026-11' GROUP BY d.age_group ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各处理状态的报警占比",
+    "expected_sql": "SELECT a.status AS \"处理状态\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY a.status ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "占比构成",
+    "difficulty": "基础"
+  },
+  {
+    "question": "陕A00001现在在哪里？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "陕A00001的车辆档案",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "查询企业档案：西安长安客运有限公司",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是两客一危一重？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  },
+  {
+    "question": "每千公里平均报警数怎么计算？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

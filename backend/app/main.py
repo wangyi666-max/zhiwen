@@ -1,0 +1,1138 @@
+from __future__ import annotations
+
+import csv
+import io
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from contextlib import asynccontextmanager
+
+from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import apis, appdb, config, dashboard, datasources, engine, evaluation, insights, llm, pack as pack_mod, planner, seed_app, sql_guard
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    seed_app.seed_app()
+    yield
+
+
+app = FastAPI(title="智问 ZhiWen · 通用智能问数平台", version="1.0.0", lifespan=_lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def _active() -> pack_mod.PackConfig:
+    return pack_mod.active_pack()
+
+
+def _ds_for(pack: pack_mod.PackConfig) -> dict:
+    ds = datasources.get_datasource(pack.datasource_id)
+    if not ds:
+        raise HTTPException(404, "配置包绑定的数据源不存在")
+    return ds
+
+
+def _pack_or_404(pack_id: str) -> pack_mod.PackConfig:
+    try:
+        return pack_mod.load_pack(pack_id)
+    except KeyError:
+        raise HTTPException(404, "配置包不存在")
+
+
+def _parse_message(row: dict) -> dict:
+    m = dict(row)
+    for k, default in (("columns", []), ("rows", []), ("chart", {}), ("followups", []), ("trace", {})):
+        m[k] = appdb.json_loads(m.get(k), default)
+    return m
+
+
+# ---------------------------------------------------------------------------
+# health / settings
+# ---------------------------------------------------------------------------
+
+@app.get("/api/health")
+def health() -> dict:
+    p = _active()
+    ds = datasources.get_datasource(p.datasource_id)
+    return {
+        "status": "ok",
+        "llm": llm.public_settings(),
+        "active_pack": {"id": p.id, "name": p.name, "version": p.version},
+        "datasource": {"id": ds["id"], "name": ds["name"]} if ds else None,
+        "data_as_of": config.DATA_AS_OF.isoformat(),
+    }
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    s = llm.public_settings()
+    s["data_as_of"] = config.DATA_AS_OF.isoformat()
+    s["max_rows"] = config.MAX_RESULT_ROWS
+    s["sql_timeout"] = config.SQL_TIMEOUT_SECONDS
+    return s
+
+
+class SettingsIn(BaseModel):
+    base_url: str | None = None
+    api_key: str | None = None
+    model: str | None = None
+    mode: str | None = None
+
+
+@app.put("/api/settings")
+def put_settings(body: SettingsIn) -> dict:
+    if body.base_url is not None:
+        appdb.set_setting("llm_base_url", body.base_url.strip())
+    if body.model is not None:
+        appdb.set_setting("llm_model", body.model.strip())
+    if body.mode is not None:
+        if body.mode not in ("auto", "local", "llm"):
+            raise HTTPException(400, "mode 只能是 auto / local / llm")
+        appdb.set_setting("engine_mode", body.mode)
+    if body.api_key is not None:
+        if body.api_key == "__clear__":
+            appdb.set_setting("llm_api_key", "")
+        elif body.api_key.strip():
+            appdb.set_setting("llm_api_key", body.api_key.strip())
+    return get_settings()
+
+
+@app.post("/api/settings/test")
+def test_settings() -> dict:
+    return llm.test_connection()
+
+
+# ---------------------------------------------------------------------------
+# ask / sessions / feedback / sql
+# ---------------------------------------------------------------------------
+
+class AskIn(BaseModel):
+    question: str
+    session_id: str | None = None
+    role_id: str | None = None
+    force: str | None = None
+    pack_id: str | None = None
+
+
+@app.post("/api/ask")
+def ask(body: AskIn) -> dict:
+    try:
+        return engine.ask(body.question, session_id=body.session_id, role_id=body.role_id, force=body.force, pack_id=body.pack_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@app.get("/api/sessions")
+def list_sessions() -> list[dict]:
+    with appdb.db() as conn:
+        rows = conn.execute(
+            "SELECT s.*, (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count "
+            "FROM sessions s ORDER BY s.updated_at DESC LIMIT 100"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.get("/api/sessions/{session_id}")
+def get_session(session_id: str) -> dict:
+    with appdb.db() as conn:
+        s = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        if not s:
+            raise HTTPException(404, "会话不存在")
+        rows = conn.execute("SELECT * FROM messages WHERE session_id = ? ORDER BY seq", (session_id,)).fetchall()
+    return {"session": dict(s), "messages": [_parse_message(r) for r in rows]}
+
+
+@app.delete("/api/sessions/{session_id}")
+def delete_session(session_id: str) -> dict:
+    with appdb.db() as conn:
+        conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+        conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+    return {"ok": True}
+
+
+class FeedbackIn(BaseModel):
+    rating: int
+    comment: str | None = ""
+    corrected_sql: str | None = None
+
+
+@app.post("/api/messages/{message_id}/feedback")
+def post_feedback(message_id: str, body: FeedbackIn) -> dict:
+    try:
+        return engine.add_feedback(message_id, body.rating, body.comment or "", body.corrected_sql)
+    except KeyError:
+        raise HTTPException(404, "消息不存在")
+    except sql_guard.SqlGuardError as exc:
+        raise HTTPException(400, f"纠正的 SQL 未通过校验：{exc}")
+
+
+@app.get("/api/messages/{message_id}/export")
+def export_message_csv(message_id: str) -> Response:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "消息不存在")
+    m = _parse_message(row)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(m["columns"])
+    for r in m["rows"]:
+        writer.writerow(r)
+    data = "\ufeff" + buf.getvalue()
+    filename = f"zhiwen_result_{message_id}.csv"
+    return Response(content=data.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+class SqlRunIn(BaseModel):
+    sql: str
+    datasource_id: str | None = None
+
+
+@app.post("/api/sql/run")
+def run_sql(body: SqlRunIn) -> dict:
+    p = _active()
+    ds = datasources.get_datasource(body.datasource_id or p.datasource_id)
+    if not ds:
+        raise HTTPException(404, "数据源不存在")
+    try:
+        res = sql_guard.execute_sql(ds, body.sql)
+    except sql_guard.SqlGuardError as exc:
+        raise HTTPException(400, str(exc))
+    return res
+
+
+# ---------------------------------------------------------------------------
+# packs
+# ---------------------------------------------------------------------------
+
+@app.get("/api/packs")
+def list_packs() -> list[dict]:
+    active_id = pack_mod.active_pack_id()
+    with appdb.db() as conn:
+        rows = conn.execute("SELECT * FROM packs ORDER BY created_at").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["is_active"] = d["id"] == active_id
+            for key, table in (("metric_count", "pack_metrics"), ("dimension_count", "pack_dimensions"), ("api_count", "pack_apis"), ("example_count", "pack_examples"), ("term_count", "pack_terms")):
+                d[key] = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE pack_id = ?", (d["id"],)).fetchone()[0]
+            out.append(d)
+    return out
+
+
+@app.get("/api/packs/active")
+def get_active_pack() -> dict:
+    return pack_mod.export_pack(pack_mod.active_pack_id())
+
+
+@app.get("/api/engine/capabilities")
+def engine_capabilities() -> dict:
+    """Universal engine capability map + host systems + integration modes."""
+    p = _active()
+    routing = p.routing or {}
+    pack_stats = {
+        "id": p.id, "name": p.name, "version": p.version,
+        "metrics": len(p.metrics), "dimensions": len(p.dimensions), "terms": len(p.terms),
+        "examples": len(p.examples), "apis": len(p.apis), "faqs": len(p.faqs), "roles": len(p.roles),
+        "entities": len(routing.get("entities") or []),
+        "knowledge": len(routing.get("knowledge") or []),
+        "modules": len(routing.get("modules") or []),
+        "home_examples": len(routing.get("home_examples") or []),
+    }
+    active_id = pack_mod.active_pack_id()
+    with appdb.db() as conn:
+        packs = [
+            {"id": r["id"], "name": r["name"], "version": r["version"], "active": r["id"] == active_id}
+            for r in conn.execute("SELECT id, name, version FROM packs ORDER BY created_at").fetchall()
+        ]
+    return {
+        "name": "智问通用引擎",
+        "tagline": "一个通用引擎，服务多个业务系统",
+        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色全部来自业务配置包；换包即换业务，各业务系统通过配置包、REST API、深链、iframe 或 MCP 接入。",
+        "capabilities": [
+            {"group": "理解与对话", "items": [
+                {"name": "语义解析", "desc": "时间、粒度、指标、维度、取值、术语、TopN、占比、明细、追问继承", "status": "ready"},
+                {"name": "复合问题拆解", "desc": "一句话多件事，拆成子问题分别执行并合并结果块", "status": "ready"},
+                {"name": "指代消解与上下文", "desc": "它/该车/这家门店继承上一轮实体，上下文条可清除", "status": "ready"},
+                {"name": "归因分析", "desc": "为什么/原因：本期 vs 上期，按配置维度拆解并计算贡献率", "status": "ready"},
+                {"name": "闲聊与能力介绍", "desc": "问候/感谢/你能做什么，能力卡实时统计当前配置包", "status": "ready"},
+                {"name": "澄清与拒答", "desc": "模糊问题给可点击选项，超范围问题拒答并记入能力缺口", "status": "ready"},
+            ]},
+            {"group": "搜索与检索", "items": [
+                {"name": "综合搜索", "desc": "一次提问返回实体卡、指标块、知识卡、功能入口、API 卡、FAQ 多个结果块", "status": "ready"},
+                {"name": "实体检索", "desc": "企业/车辆/门店/商品等实体 LIKE 匹配 + 打分 + 行级权限过滤", "status": "ready"},
+                {"name": "知识检索", "desc": "知识文档 + FAQ 二元组相似度检索，返回摘要与全文", "status": "ready"},
+                {"name": "功能导航", "desc": "哪里看/怎么打开 → 返回宿主系统功能入口卡", "status": "ready"},
+                {"name": "业务 API 工具", "desc": "关键词 + 参数抽取 + 归属校验 + 深链跳转", "status": "ready"},
+                {"name": "跨业务频道建议", "desc": "当前频道未覆盖时检索其他业务包的知识/实体/功能，一键切换并提问", "status": "ready"},
+            ]},
+            {"group": "分析与执行", "items": [
+                {"name": "语义层 SQL 编译器", "desc": "按指标口径、JOIN、时间列、术语规则确定性编译 SQL", "status": "ready"},
+                {"name": "受控 Text2SQL", "desc": "LLM 基于 Schema/指标/示例生成 SQL，护栏校验、失败修复一次、失败回退语义层", "status": "ready"},
+                {"name": "示例复用", "desc": "已验证 Q→SQL 相似度复用；受限角色自动禁用并回退语义层", "status": "ready"},
+                {"name": "SQL 护栏", "desc": "sqlglot AST：单条 SELECT、表白名单、禁 DDL/DML、自动 LIMIT、只读、超时中断", "status": "ready"},
+                {"name": "图表与结论", "desc": "图表推断、接地气结论（同比/环比/占比/排名）、追问建议、列级脱敏、CSV 导出", "status": "ready"},
+            ]},
+            {"group": "治理与运营", "items": [
+                {"name": "业务配置包", "desc": "JSON 导入/导出/校验/快照/回滚；指标、维度、术语、示例、API、FAQ、路由、角色、实体、知识、功能入口", "status": "ready"},
+                {"name": "行级/列级权限", "desc": "行级规则在编译阶段注入；列级脱敏；API 与实体检索归属校验", "status": "ready"},
+                {"name": "审计与溯源", "desc": "问题、路径、SQL、角色、耗时、候选得分、结果块、上下文全量落库", "status": "ready"},
+                {"name": "能力缺口闭环", "desc": "未答问题进入缺口，可转示例或补充配置", "status": "ready"},
+                {"name": "反馈与纠正回流", "desc": "点赞/点踩；纠正 SQL 经护栏后回流为已验证示例", "status": "ready"},
+                {"name": "效果评测", "desc": "闭卷基准，执行准确率 + 路由准确率；按配置包独立评测", "status": "ready"},
+            ]},
+            {"group": "接入与开放", "items": [
+                {"name": "REST API", "desc": "POST /api/ask 可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
+                {"name": "深链子模块", "desc": "API 工具返回 deep_link，问数结果一键跳转业务子模块", "status": "ready"},
+                {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务", "status": "ready"},
+                {"name": "iframe / 嵌入", "desc": "工作台可嵌入宿主系统；管理后台独立部署", "status": "ready"},
+                {"name": "MCP 开放", "desc": "对外暴露指标、问数、评测资源（二期）", "status": "planned"},
+            ]},
+        ],
+        "systems": [
+            {"name": "智能搜索工作台", "route": "/chat", "mode": "内置", "desc": "对话式搜索与问数、结果块、上下文条、溯源"},
+            {"name": "管理后台", "route": "/admin", "mode": "内置", "desc": "配置包、指标、维度、术语、示例、API、FAQ、路由、角色、评测、审计、缺口"},
+            {"name": "示例宿主 · 监管大屏", "route": "/dashboard", "mode": "宿主系统", "desc": "交通监管大屏（演示宿主；非交通包访问时提示切换）"},
+            {"name": "车辆 / 企业子模块", "route": "/sub/vehicle/V00002", "mode": "宿主系统", "desc": "问数结果深链跳转的业务子模块"},
+            {"name": "开放 API", "route": "/api/ask", "mode": "REST", "desc": "供 IM、门户、第三方系统与 Agent 调用"},
+            {"name": "MCP 服务", "route": "", "mode": "MCP（二期）", "desc": "把指标、问数、评测暴露给外部 AI 客户端"},
+        ],
+        "integration_modes": [
+            {"name": "业务配置包", "desc": "JSON 导入/导出/校验/快照/回滚，换包即换业务"},
+            {"name": "REST API", "desc": "POST /api/ask，身份与角色透传，权限在引擎侧注入"},
+            {"name": "深链", "desc": "API 工具返回 deep_link，跳转业务子模块"},
+            {"name": "iframe / 嵌入", "desc": "工作台嵌入宿主系统，管理后台独立部署"},
+            {"name": "MCP（二期）", "desc": "对外暴露指标、问数、评测资源"},
+        ],
+        "pack": pack_stats,
+        "packs": packs,
+    }
+
+
+@app.get("/api/packs/{pack_id}/export")
+def export_pack(pack_id: str) -> dict:
+    try:
+        return pack_mod.export_pack(pack_id)
+    except KeyError:
+        raise HTTPException(404, "配置包不存在")
+
+
+class PackImportIn(BaseModel):
+    pack: dict[str, Any]
+    activate: bool = False
+    name: str | None = None
+
+
+@app.post("/api/packs/import")
+def import_pack(body: PackImportIn) -> dict:
+    data = dict(body.pack)
+    if body.name:
+        data["name"] = body.name
+    p = _active()
+    ds = _ds_for(p)
+    known = datasources.table_names(ds)
+    issues = pack_mod.validate_pack(data, known)
+    if issues["errors"]:
+        raise HTTPException(400, {"message": "配置包校验未通过", "issues": issues})
+    data.setdefault("datasource_id", p.datasource_id)
+    new_id = pack_mod.insert_pack(data)
+    pack_mod.snapshot_pack(new_id, "导入配置包")
+    if body.activate:
+        appdb.set_setting("active_pack_id", new_id)
+    return {"ok": True, "pack_id": new_id, "issues": issues}
+
+
+@app.post("/api/packs/{pack_id}/activate")
+def activate_pack(pack_id: str) -> dict:
+    _pack_or_404(pack_id)
+    appdb.set_setting("active_pack_id", pack_id)
+    return {"ok": True, "active_pack_id": pack_id}
+
+
+class PackMetaIn(BaseModel):
+    name: str | None = None
+    version: str | None = None
+    description: str | None = None
+
+
+@app.put("/api/packs/{pack_id}")
+def update_pack_meta(pack_id: str, body: PackMetaIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        row = conn.execute("SELECT * FROM packs WHERE id = ?", (pack_id,)).fetchone()
+        conn.execute(
+            "UPDATE packs SET name = ?, version = ?, description = ?, updated_at = ? WHERE id = ?",
+            (body.name if body.name is not None else row["name"], body.version if body.version is not None else row["version"],
+             body.description if body.description is not None else row["description"], appdb.now_iso(), pack_id),
+        )
+    return {"ok": True}
+
+
+@app.post("/api/packs/{pack_id}/validate")
+def validate_pack(pack_id: str) -> dict:
+    data = pack_mod.export_pack(pack_id)
+    p = _pack_or_404(pack_id)
+    ds = datasources.get_datasource(p.datasource_id)
+    known = datasources.table_names(ds) if ds else set()
+    issues = pack_mod.validate_pack(data, known)
+    return {"ok": not issues["errors"], "issues": issues}
+
+
+class SnapshotIn(BaseModel):
+    note: str = ""
+
+
+@app.post("/api/packs/{pack_id}/snapshot")
+def create_snapshot(pack_id: str, body: SnapshotIn) -> dict:
+    _pack_or_404(pack_id)
+    vid = pack_mod.snapshot_pack(pack_id, body.note)
+    return {"ok": True, "version_id": vid}
+
+
+@app.get("/api/packs/{pack_id}/snapshots")
+def get_snapshots(pack_id: str) -> list[dict]:
+    return pack_mod.list_snapshots(pack_id)
+
+
+class RestoreIn(BaseModel):
+    version_id: int
+
+
+@app.post("/api/packs/{pack_id}/restore")
+def restore_snapshot(pack_id: str, body: RestoreIn) -> dict:
+    try:
+        pack_mod.restore_snapshot(pack_id, body.version_id)
+    except KeyError:
+        raise HTTPException(404, "快照不存在")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# pack config CRUD
+# ---------------------------------------------------------------------------
+
+def _touch(pack_id: str) -> None:
+    with appdb.db() as conn:
+        conn.execute("UPDATE packs SET updated_at = ? WHERE id = ?", (appdb.now_iso(), pack_id))
+
+
+@app.get("/api/packs/{pack_id}/metrics")
+def list_metrics(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).metrics
+
+
+class MetricIn(BaseModel):
+    name: str
+    aliases: list[str] = []
+    description: str = ""
+    expression: str
+    base_table: str
+    format: str = "number"
+    unit: str = ""
+    sort_no: int = 0
+
+
+@app.post("/api/packs/{pack_id}/metrics")
+def create_metric(pack_id: str, body: MetricIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO pack_metrics(pack_id, name, aliases, description, expression, base_table, format, unit, sort_no) VALUES(?,?,?,?,?,?,?,?,?)",
+            (pack_id, body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.expression, body.base_table, body.format, body.unit, body.sort_no),
+        )
+    _touch(pack_id)
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.put("/api/metrics/{metric_id}")
+def update_metric(metric_id: int, body: MetricIn) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_metrics WHERE id = ?", (metric_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "指标不存在")
+        conn.execute(
+            "UPDATE pack_metrics SET name=?, aliases=?, description=?, expression=?, base_table=?, format=?, unit=?, sort_no=? WHERE id=?",
+            (body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.expression, body.base_table, body.format, body.unit, body.sort_no, metric_id),
+        )
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.delete("/api/metrics/{metric_id}")
+def delete_metric(metric_id: int) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_metrics WHERE id = ?", (metric_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "指标不存在")
+        conn.execute("DELETE FROM pack_metrics WHERE id = ?", (metric_id,))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+class DimensionIn(BaseModel):
+    name: str
+    aliases: list[str] = []
+    column_ref: str
+    kind: str = "category"
+    values: list[str] = []
+    value_aliases: dict[str, str] = {}
+    description: str = ""
+    sort_no: int = 0
+
+
+@app.get("/api/packs/{pack_id}/dimensions")
+def list_dimensions(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).dimensions
+
+
+@app.post("/api/packs/{pack_id}/dimensions")
+def create_dimension(pack_id: str, body: DimensionIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO pack_dimensions(pack_id, name, aliases, column_ref, kind, values_json, value_aliases_json, description, sort_no) VALUES(?,?,?,?,?,?,?,?,?)",
+            (pack_id, body.name, json.dumps(body.aliases, ensure_ascii=False), body.column_ref, body.kind, json.dumps(body.values, ensure_ascii=False), json.dumps(body.value_aliases, ensure_ascii=False), body.description, body.sort_no),
+        )
+    _touch(pack_id)
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.put("/api/dimensions/{dim_id}")
+def update_dimension(dim_id: int, body: DimensionIn) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_dimensions WHERE id = ?", (dim_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "维度不存在")
+        conn.execute(
+            "UPDATE pack_dimensions SET name=?, aliases=?, column_ref=?, kind=?, values_json=?, value_aliases_json=?, description=?, sort_no=? WHERE id=?",
+            (body.name, json.dumps(body.aliases, ensure_ascii=False), body.column_ref, body.kind, json.dumps(body.values, ensure_ascii=False), json.dumps(body.value_aliases, ensure_ascii=False), body.description, body.sort_no, dim_id),
+        )
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.delete("/api/dimensions/{dim_id}")
+def delete_dimension(dim_id: int) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_dimensions WHERE id = ?", (dim_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "维度不存在")
+        conn.execute("DELETE FROM pack_dimensions WHERE id = ?", (dim_id,))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+class TermIn(BaseModel):
+    name: str
+    aliases: list[str] = []
+    description: str = ""
+    apply_kind: str = "none"
+    apply_value: str = ""
+    sort_no: int = 0
+
+
+@app.get("/api/packs/{pack_id}/terms")
+def list_terms(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).terms
+
+
+@app.post("/api/packs/{pack_id}/terms")
+def create_term(pack_id: str, body: TermIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO pack_terms(pack_id, name, aliases, description, apply_kind, apply_value, sort_no) VALUES(?,?,?,?,?,?,?)",
+            (pack_id, body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.apply_kind, body.apply_value, body.sort_no),
+        )
+    _touch(pack_id)
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.put("/api/terms/{term_id}")
+def update_term(term_id: int, body: TermIn) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_terms WHERE id = ?", (term_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "术语不存在")
+        conn.execute(
+            "UPDATE pack_terms SET name=?, aliases=?, description=?, apply_kind=?, apply_value=?, sort_no=? WHERE id=?",
+            (body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.apply_kind, body.apply_value, body.sort_no, term_id),
+        )
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.delete("/api/terms/{term_id}")
+def delete_term(term_id: int) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_terms WHERE id = ?", (term_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "术语不存在")
+        conn.execute("DELETE FROM pack_terms WHERE id = ?", (term_id,))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+class ExampleIn(BaseModel):
+    question: str
+    sql: str
+    path: str = "sql"
+    verified: bool = True
+
+
+@app.get("/api/packs/{pack_id}/examples")
+def list_examples(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).examples
+
+
+@app.post("/api/packs/{pack_id}/examples")
+def create_example(pack_id: str, body: ExampleIn) -> dict:
+    p = _pack_or_404(pack_id)
+    ds = _ds_for(p)
+    try:
+        res = sql_guard.execute_sql(ds, body.sql)
+    except sql_guard.SqlGuardError as exc:
+        raise HTTPException(400, f"示例 SQL 未通过校验：{exc}")
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO pack_examples(pack_id, question, sql, path, verified, source, created_at) VALUES(?,?,?,?,?,?,?)",
+            (pack_id, body.question, res["sql"], body.path, 1 if body.verified else 0, "manual", appdb.now_iso()),
+        )
+    _touch(pack_id)
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.put("/api/examples/{example_id}")
+def update_example(example_id: int, body: ExampleIn) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_examples WHERE id = ?", (example_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "示例不存在")
+        conn.execute(
+            "UPDATE pack_examples SET question=?, sql=?, path=?, verified=? WHERE id=?",
+            (body.question, body.sql, body.path, 1 if body.verified else 0, example_id),
+        )
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.delete("/api/examples/{example_id}")
+def delete_example(example_id: int) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_examples WHERE id = ?", (example_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "示例不存在")
+        conn.execute("DELETE FROM pack_examples WHERE id = ?", (example_id,))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+class ApiIn(BaseModel):
+    name: str
+    aliases: list[str] = []
+    description: str = ""
+    method: str = "GET"
+    url: str
+    params: list[dict] = []
+    response_fields: list[dict] = []
+    deep_link_template: str = ""
+    enabled: bool = True
+    sort_no: int = 0
+
+
+@app.get("/api/packs/{pack_id}/apis")
+def list_apis(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).apis
+
+
+@app.post("/api/packs/{pack_id}/apis")
+def create_api(pack_id: str, body: ApiIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO pack_apis(pack_id, name, aliases, description, method, url, params_json, response_fields_json, deep_link_template, enabled, sort_no) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (pack_id, body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.method, body.url, json.dumps(body.params, ensure_ascii=False), json.dumps(body.response_fields, ensure_ascii=False), body.deep_link_template, 1 if body.enabled else 0, body.sort_no),
+        )
+    _touch(pack_id)
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.put("/api/apis/{api_id}")
+def update_api(api_id: int, body: ApiIn) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_apis WHERE id = ?", (api_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "API 不存在")
+        conn.execute(
+            "UPDATE pack_apis SET name=?, aliases=?, description=?, method=?, url=?, params_json=?, response_fields_json=?, deep_link_template=?, enabled=?, sort_no=? WHERE id=?",
+            (body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.method, body.url, json.dumps(body.params, ensure_ascii=False), json.dumps(body.response_fields, ensure_ascii=False), body.deep_link_template, 1 if body.enabled else 0, body.sort_no, api_id),
+        )
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.delete("/api/apis/{api_id}")
+def delete_api(api_id: int) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_apis WHERE id = ?", (api_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "API 不存在")
+        conn.execute("DELETE FROM pack_apis WHERE id = ?", (api_id,))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+class ApiTestIn(BaseModel):
+    params: dict[str, Any] = {}
+
+
+@app.post("/api/apis/{api_id}/test")
+def test_api(api_id: int, body: ApiTestIn) -> dict:
+    p = _active()
+    ds = _ds_for(p)
+    api = next((a for a in p.apis if a["id"] == api_id), None)
+    if not api:
+        raise HTTPException(404, "API 不存在")
+    params = dict(body.params)
+    if not params:
+        for prm in api.get("params") or []:
+            if prm.get("source") == "plate":
+                params[prm["name"]] = "陕A00123"
+            elif prm.get("source") == "enterprise":
+                params[prm["name"]] = "E001"
+    return apis.invoke_api(p, api, params, ds)
+
+
+class FaqIn(BaseModel):
+    question: str
+    answer: str
+    aliases: list[str] = []
+    sort_no: int = 0
+
+
+@app.get("/api/packs/{pack_id}/faqs")
+def list_faqs(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).faqs
+
+
+@app.post("/api/packs/{pack_id}/faqs")
+def create_faq(pack_id: str, body: FaqIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO pack_faqs(pack_id, question, answer, aliases, sort_no) VALUES(?,?,?,?,?)",
+            (pack_id, body.question, body.answer, json.dumps(body.aliases, ensure_ascii=False), body.sort_no),
+        )
+    _touch(pack_id)
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@app.put("/api/faqs/{faq_id}")
+def update_faq(faq_id: int, body: FaqIn) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_faqs WHERE id = ?", (faq_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "知识问答不存在")
+        conn.execute("UPDATE pack_faqs SET question=?, answer=?, aliases=?, sort_no=? WHERE id=?", (body.question, body.answer, json.dumps(body.aliases, ensure_ascii=False), body.sort_no, faq_id))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.delete("/api/faqs/{faq_id}")
+def delete_faq(faq_id: int) -> dict:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT pack_id FROM pack_faqs WHERE id = ?", (faq_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "知识问答不存在")
+        conn.execute("DELETE FROM pack_faqs WHERE id = ?", (faq_id,))
+    _touch(row["pack_id"])
+    return {"ok": True}
+
+
+@app.get("/api/packs/{pack_id}/routing")
+def get_routing(pack_id: str) -> dict:
+    return _pack_or_404(pack_id).routing
+
+
+class RoutingIn(BaseModel):
+    config: dict[str, Any]
+
+
+@app.put("/api/packs/{pack_id}/routing")
+def put_routing(pack_id: str, body: RoutingIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        conn.execute(
+            "INSERT INTO pack_routing(pack_id, config_json) VALUES(?, ?) ON CONFLICT(pack_id) DO UPDATE SET config_json = excluded.config_json",
+            (pack_id, json.dumps(body.config, ensure_ascii=False)),
+        )
+    _touch(pack_id)
+    return {"ok": True}
+
+
+@app.get("/api/packs/{pack_id}/roles")
+def get_roles(pack_id: str) -> list[dict]:
+    return _pack_or_404(pack_id).roles
+
+
+class RoleIn(BaseModel):
+    name: str
+    description: str = ""
+    row_rules: list[dict] = []
+    col_rules: list[dict] = []
+
+
+@app.put("/api/packs/{pack_id}/roles/{role_id}")
+def put_role(pack_id: str, role_id: str, body: RoleIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        conn.execute(
+            "INSERT INTO pack_roles(id, pack_id, name, description, row_rules_json, col_rules_json, sort_no) VALUES(?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description, row_rules_json=excluded.row_rules_json, col_rules_json=excluded.col_rules_json",
+            (f"{pack_id}:{role_id}", pack_id, body.name, body.description, json.dumps(body.row_rules, ensure_ascii=False), json.dumps(body.col_rules, ensure_ascii=False), 0),
+        )
+    _touch(pack_id)
+    return {"ok": True}
+
+
+@app.get("/api/packs/{pack_id}/schema")
+def pack_schema(pack_id: str) -> dict:
+    p = _pack_or_404(pack_id)
+    ds = _ds_for(p)
+    tables = datasources.introspect(ds)
+    tnotes = {t["table_name"]: t for t in p.tables}
+    cnotes = {(c["table_name"], c["column_name"]): c for c in p.columns}
+    out = []
+    for t in tables:
+        name = t["table_name"]
+        tn = tnotes.get(name, {})
+        cols = []
+        for c in t["columns"]:
+            cn = cnotes.get((name, c["name"]), {})
+            cols.append({**c, "description": cn.get("description", ""), "aliases": cn.get("aliases", [])})
+        out.append({"table_name": name, "row_count": t["row_count"], "description": tn.get("description", ""), "aliases": tn.get("aliases", []), "columns": cols})
+    return {"datasource": ds, "tables": out}
+
+
+class TableNoteIn(BaseModel):
+    description: str = ""
+    aliases: list[str] = []
+
+
+@app.put("/api/packs/{pack_id}/tables/{table_name}")
+def put_table_note(pack_id: str, table_name: str, body: TableNoteIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        conn.execute("DELETE FROM pack_tables WHERE pack_id = ? AND table_name = ?", (pack_id, table_name))
+        conn.execute("INSERT INTO pack_tables(pack_id, table_name, description, aliases) VALUES(?,?,?,?)", (pack_id, table_name, body.description, json.dumps(body.aliases, ensure_ascii=False)))
+    _touch(pack_id)
+    return {"ok": True}
+
+
+class ColumnNoteIn(BaseModel):
+    description: str = ""
+    aliases: list[str] = []
+
+
+@app.put("/api/packs/{pack_id}/columns/{table_name}/{column_name}")
+def put_column_note(pack_id: str, table_name: str, column_name: str, body: ColumnNoteIn) -> dict:
+    _pack_or_404(pack_id)
+    with appdb.db() as conn:
+        conn.execute(
+            "INSERT INTO pack_columns(pack_id, table_name, column_name, description, aliases) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(pack_id, table_name, column_name) DO UPDATE SET description=excluded.description, aliases=excluded.aliases",
+            (pack_id, table_name, column_name, body.description, json.dumps(body.aliases, ensure_ascii=False)),
+        )
+    _touch(pack_id)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# datasources
+# ---------------------------------------------------------------------------
+
+@app.get("/api/datasources")
+def list_datasources() -> list[dict]:
+    out = []
+    for ds in datasources.list_datasources():
+        d = dict(ds)
+        try:
+            d["table_count"] = len(datasources.introspect(ds))
+        except Exception:
+            d["table_count"] = 0
+        out.append(d)
+    return out
+
+
+class DatasourceIn(BaseModel):
+    name: str
+    kind: str = "sqlite"
+    location: str
+    description: str = ""
+
+
+@app.post("/api/datasources")
+def create_datasource(body: DatasourceIn) -> dict:
+    if body.kind not in ("sqlite", "url"):
+        raise HTTPException(400, "kind 仅支持 sqlite 或 url")
+    if body.kind == "sqlite":
+        p = Path(body.location)
+        if not p.is_absolute():
+            p = config.ROOT_DIR / p
+        if not p.exists():
+            raise HTTPException(400, f"SQLite 文件不存在：{p}")
+    ds_id = datasources.register_datasource(body.name, body.kind, body.location, body.description)
+    ds = datasources.get_datasource(ds_id)
+    try:
+        tables = datasources.introspect(ds)
+    except Exception as exc:
+        datasources.delete_datasource(ds_id)
+        raise HTTPException(400, f"数据源连接失败：{exc}")
+    return {"ok": True, "id": ds_id, "tables": [t["table_name"] for t in tables]}
+
+
+@app.delete("/api/datasources/{ds_id}")
+def remove_datasource(ds_id: str) -> dict:
+    ds = datasources.get_datasource(ds_id)
+    if not ds:
+        raise HTTPException(404, "数据源不存在")
+    if ds["is_demo"]:
+        raise HTTPException(400, "内置演示数据源不可删除")
+    datasources.delete_datasource(ds_id)
+    return {"ok": True}
+
+
+@app.get("/api/datasources/{ds_id}/schema")
+def datasource_schema(ds_id: str) -> dict:
+    ds = datasources.get_datasource(ds_id)
+    if not ds:
+        raise HTTPException(404, "数据源不存在")
+    return {"datasource": ds, "tables": datasources.introspect(ds)}
+
+
+# ---------------------------------------------------------------------------
+# overview / logs / gaps / feedback / eval
+# ---------------------------------------------------------------------------
+
+@app.get("/api/overview")
+def overview() -> dict:
+    with appdb.db() as conn:
+        total = conn.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0]
+        ok = conn.execute("SELECT COUNT(*) FROM audit_logs WHERE status = 'ok'").fetchone()[0]
+        avg_ms = conn.execute("SELECT COALESCE(AVG(elapsed_ms), 0) FROM audit_logs").fetchone()[0]
+        sessions = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+        open_gaps = conn.execute("SELECT COUNT(*) FROM gaps WHERE status = 'open'").fetchone()[0]
+        fb_total = conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
+        fb_pos = conn.execute("SELECT COUNT(*) FROM feedback WHERE rating > 0").fetchone()[0]
+        path_rows = conn.execute("SELECT path, COUNT(*) AS c FROM audit_logs GROUP BY path ORDER BY c DESC").fetchall()
+        recent = conn.execute("SELECT id, created_at, question, path, engine, status, elapsed_ms, row_count, confidence FROM audit_logs ORDER BY id DESC LIMIT 8").fetchall()
+        top_q = conn.execute("SELECT question, COUNT(*) AS c FROM audit_logs GROUP BY question ORDER BY c DESC LIMIT 8").fetchall()
+        examples = conn.execute("SELECT COUNT(*) FROM pack_examples WHERE pack_id = ?", (pack_mod.active_pack_id(),)).fetchone()[0]
+        gaps_rows = conn.execute("SELECT question, reason, created_at FROM gaps WHERE status = 'open' ORDER BY id DESC LIMIT 5").fetchall()
+    last_eval = evaluation.last_eval_run()
+    return {
+        "total_queries": total,
+        "auto_resolved_rate": round(ok / total * 100, 1) if total else 0.0,
+        "avg_elapsed_ms": round(avg_ms, 1),
+        "sessions": sessions,
+        "open_gaps": open_gaps,
+        "feedback_total": fb_total,
+        "positive_rate": round(fb_pos / fb_total * 100, 1) if fb_total else None,
+        "path_distribution": [{"path": r["path"] or "unknown", "count": r["c"]} for r in path_rows],
+        "recent_queries": [dict(r) for r in recent],
+        "top_questions": [{"question": r["question"], "count": r["c"]} for r in top_q],
+        "example_count": examples,
+        "recent_gaps": [dict(r) for r in gaps_rows],
+        "last_eval": {k: last_eval[k] for k in ("created_at", "total", "passed", "accuracy", "routing_accuracy")} if last_eval else None,
+    }
+
+
+@app.get("/api/logs")
+def list_logs(limit: int = Query(100, ge=1, le=500), path: str | None = None, status: str | None = None) -> list[dict]:
+    sql = "SELECT * FROM audit_logs WHERE 1=1"
+    args: list[Any] = []
+    if path:
+        sql += " AND path = ?"
+        args.append(path)
+    if status:
+        sql += " AND status = ?"
+        args.append(status)
+    sql += " ORDER BY id DESC LIMIT ?"
+    args.append(limit)
+    with appdb.db() as conn:
+        rows = conn.execute(sql, args).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["trace"] = appdb.json_loads(d.get("trace"), {})
+        out.append(d)
+    return out
+
+
+@app.get("/api/gaps")
+def list_gaps(status: str | None = None) -> list[dict]:
+    sql = "SELECT * FROM gaps"
+    args: list[Any] = []
+    if status:
+        sql += " WHERE status = ?"
+        args.append(status)
+    sql += " ORDER BY id DESC LIMIT 200"
+    with appdb.db() as conn:
+        rows = conn.execute(sql, args).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/gaps/{gap_id}/dismiss")
+def dismiss_gap(gap_id: int) -> dict:
+    with appdb.db() as conn:
+        conn.execute("UPDATE gaps SET status = 'dismissed' WHERE id = ?", (gap_id,))
+    return {"ok": True}
+
+
+class GapExampleIn(BaseModel):
+    sql: str
+
+
+@app.post("/api/gaps/{gap_id}/to-example")
+def gap_to_example(gap_id: int, body: GapExampleIn) -> dict:
+    p = _active()
+    ds = _ds_for(p)
+    with appdb.db() as conn:
+        gap = conn.execute("SELECT * FROM gaps WHERE id = ?", (gap_id,)).fetchone()
+    if not gap:
+        raise HTTPException(404, "缺口不存在")
+    try:
+        res = sql_guard.execute_sql(ds, body.sql)
+    except sql_guard.SqlGuardError as exc:
+        raise HTTPException(400, f"SQL 未通过校验：{exc}")
+    with appdb.db() as conn:
+        conn.execute(
+            "INSERT INTO pack_examples(pack_id, question, sql, path, verified, source, created_at) VALUES(?,?,?,?,?,?,?)",
+            (p.id, gap["question"], res["sql"], "sql", 1, "gap", appdb.now_iso()),
+        )
+        conn.execute("UPDATE gaps SET status = 'converted' WHERE id = ?", (gap_id,))
+    _touch(p.id)
+    return {"ok": True, "row_count": res["row_count"]}
+
+
+@app.get("/api/feedback")
+def list_feedback(limit: int = 100) -> list[dict]:
+    with appdb.db() as conn:
+        rows = conn.execute(
+            "SELECT f.*, m.question AS question, m.path AS path FROM feedback f LEFT JOIN messages m ON m.id = f.message_id ORDER BY f.id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.get("/api/eval/cases")
+def eval_cases() -> list[dict]:
+    p = _active()
+    with appdb.db() as conn:
+        rows = conn.execute("SELECT * FROM eval_cases WHERE pack_id = ? ORDER BY id", (p.id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+class EvalRunIn(BaseModel):
+    mode: str | None = None
+
+
+@app.post("/api/eval/run")
+def eval_run(body: EvalRunIn = Body(default=EvalRunIn())) -> dict:
+    return evaluation.run_eval(mode=body.mode)
+
+
+@app.get("/api/eval/last")
+def eval_last() -> dict | None:
+    return evaluation.last_eval_run()
+
+
+@app.get("/api/eval/history")
+def eval_history() -> list[dict]:
+    return evaluation.eval_history()
+
+
+# ---------------------------------------------------------------------------
+# dashboard & sub-module pages (demo host app)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/dashboard")
+def get_dashboard() -> dict:
+    p = _active()
+    ds = _ds_for(p)
+    return dashboard.build_dashboard(ds)
+
+
+@app.get("/api/sub/vehicle/{vehicle_id}")
+def sub_vehicle(vehicle_id: str) -> dict:
+    p = _active()
+    ds = _ds_for(p)
+    data = dashboard.vehicle_detail(ds, vehicle_id)
+    if not data:
+        raise HTTPException(404, "车辆不存在")
+    return data
+
+
+@app.get("/api/sub/enterprise/{enterprise_id}")
+def sub_enterprise(enterprise_id: str) -> dict:
+    p = _active()
+    ds = _ds_for(p)
+    data = dashboard.enterprise_detail(ds, enterprise_id)
+    if not data:
+        raise HTTPException(404, "企业不存在")
+    return data
+
+
+# ---------------------------------------------------------------------------
+# mock business APIs (used by API tools in mock:// mode and for HTTP testing)
+# ---------------------------------------------------------------------------
+
+@app.get("/mock-api/vehicle_location")
+def mock_vehicle_location(plate: str) -> dict:
+    return apis._mock_vehicle_location({"plate": plate}, _ds_for(_active()))
+
+
+@app.get("/mock-api/vehicle_profile")
+def mock_vehicle_profile(plate: str) -> dict:
+    return apis._mock_vehicle_profile({"plate": plate}, _ds_for(_active()))
+
+
+@app.get("/mock-api/enterprise_profile")
+def mock_enterprise_profile(enterprise_id: str) -> dict:
+    return apis._mock_enterprise_profile({"enterprise_id": enterprise_id}, _ds_for(_active()))
+
+
+@app.get("/mock-api/driver_profile")
+def mock_driver_profile(plate: str) -> dict:
+    return apis._mock_driver_profile({"plate": plate}, _ds_for(_active()))
+
+
+# ---------------------------------------------------------------------------
+# static frontend (production build)
+# ---------------------------------------------------------------------------
+
+if config.FRONTEND_DIST.exists():
+    assets_dir = config.FRONTEND_DIST / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}")
+    def spa(full_path: str):
+        if full_path.startswith("api/") or full_path.startswith("mock-api/"):
+            raise HTTPException(404, "Not Found")
+        candidate = config.FRONTEND_DIST / full_path
+        if full_path and candidate.exists() and candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(config.FRONTEND_DIST / "index.html"))

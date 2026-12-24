@@ -1,0 +1,675 @@
+# 07 · 数据模型与 API 设计
+
+> 对应代码：`backend/app/appdb.py`、`seed_demo.py`、`seed_retail.py`、`main.py`、`demo_pack.py`、`retail_pack.py`
+> 三套库：**应用库** `data/app.db`（配置、会话、审计、评测）与两套**演示业务库** `data/demo_transport.db`（交通监管）、`data/demo_retail.db`（零售经营），后两者均为只读分析数据。
+
+---
+
+## 1. 应用库 ER 图
+
+```mermaid
+erDiagram
+  settings {
+    TEXT key PK
+    TEXT value
+  }
+  datasources {
+    TEXT id PK
+    TEXT name
+    TEXT kind
+    TEXT location
+    TEXT description
+    INTEGER is_demo
+    TEXT created_at
+  }
+  packs {
+    TEXT id PK
+    TEXT name
+    TEXT version
+    TEXT description
+    TEXT datasource_id FK
+    INTEGER is_builtin
+    TEXT created_at
+    TEXT updated_at
+  }
+  pack_metrics {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT name
+    TEXT aliases
+    TEXT description
+    TEXT expression
+    TEXT base_table
+    TEXT format
+    TEXT unit
+    INTEGER sort_no
+  }
+  pack_dimensions {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT name
+    TEXT aliases
+    TEXT column_ref
+    TEXT kind
+    TEXT values_json
+    TEXT value_aliases_json
+    TEXT description
+    INTEGER sort_no
+  }
+  pack_joins {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT alias
+    TEXT table_name
+    TEXT join_type
+    TEXT on_clause
+    TEXT base_tables
+    INTEGER sort_no
+  }
+  pack_terms {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT name
+    TEXT aliases
+    TEXT description
+    TEXT apply_kind
+    TEXT apply_value
+    INTEGER sort_no
+  }
+  pack_tables {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT table_name
+    TEXT description
+    TEXT aliases
+  }
+  pack_columns {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT table_name
+    TEXT column_name
+    TEXT description
+    TEXT aliases
+  }
+  pack_examples {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT question
+    TEXT sql
+    TEXT path
+    INTEGER verified
+    TEXT source
+    TEXT created_at
+  }
+  pack_apis {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT name
+    TEXT aliases
+    TEXT description
+    TEXT method
+    TEXT url
+    TEXT params_json
+    TEXT response_fields_json
+    TEXT deep_link_template
+    INTEGER enabled
+    INTEGER sort_no
+  }
+  pack_faqs {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT question
+    TEXT answer
+    TEXT aliases
+    INTEGER sort_no
+  }
+  pack_routing {
+    TEXT pack_id PK
+    TEXT config_json
+  }
+  pack_roles {
+    TEXT id PK
+    TEXT pack_id FK
+    TEXT name
+    TEXT description
+    TEXT row_rules_json
+    TEXT col_rules_json
+    INTEGER sort_no
+  }
+  pack_versions {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT version
+    TEXT note
+    TEXT snapshot_json
+    TEXT created_at
+  }
+  sessions {
+    TEXT id PK
+    TEXT title
+    TEXT pack_id FK
+    TEXT role_id
+    TEXT created_at
+    TEXT updated_at
+  }
+  messages {
+    TEXT id PK
+    TEXT session_id FK
+    INTEGER seq
+    TEXT question
+    TEXT path
+    TEXT sql
+    TEXT explanation
+    TEXT columns
+    TEXT rows
+    INTEGER row_count
+    REAL elapsed_ms
+    TEXT chart
+    TEXT insight
+    TEXT followups
+    TEXT engine
+    REAL confidence
+    TEXT trace
+    TEXT result_type
+    TEXT status
+    TEXT error
+    TEXT created_at
+  }
+  feedback {
+    INTEGER id PK
+    TEXT message_id FK
+    INTEGER rating
+    TEXT comment
+    TEXT created_at
+  }
+  gaps {
+    INTEGER id PK
+    TEXT question
+    TEXT reason
+    TEXT path
+    REAL confidence
+    TEXT status
+    TEXT created_at
+  }
+  audit_logs {
+    INTEGER id PK
+    TEXT created_at
+    TEXT session_id
+    TEXT message_id
+    TEXT question
+    TEXT path
+    TEXT engine
+    TEXT sql
+    TEXT status
+    INTEGER row_count
+    REAL elapsed_ms
+    REAL confidence
+    TEXT role_id
+    TEXT error
+    TEXT trace
+  }
+  eval_cases {
+    INTEGER id PK
+    TEXT pack_id FK
+    TEXT question
+    TEXT expected_sql
+    TEXT expected_path
+    TEXT category
+    TEXT difficulty
+  }
+  eval_runs {
+    INTEGER id PK
+    TEXT created_at
+    TEXT engine
+    TEXT mode
+    INTEGER total
+    INTEGER passed
+    REAL accuracy
+    REAL routing_accuracy
+    TEXT details
+  }
+
+  datasources ||--o{ packs : "binds"
+  packs ||--o{ pack_metrics : contains
+  packs ||--o{ pack_dimensions : contains
+  packs ||--o{ pack_joins : contains
+  packs ||--o{ pack_terms : contains
+  packs ||--o{ pack_tables : contains
+  packs ||--o{ pack_columns : contains
+  packs ||--o{ pack_examples : contains
+  packs ||--o{ pack_apis : contains
+  packs ||--o{ pack_faqs : contains
+  packs ||--|| pack_routing : contains
+  packs ||--o{ pack_roles : contains
+  packs ||--o{ pack_versions : snapshots
+  packs ||--o{ sessions : uses
+  sessions ||--o{ messages : contains
+  messages ||--o{ feedback : receives
+  messages ||--o| audit_logs : audits
+  packs ||--o{ eval_cases : benchmarks
+```
+
+---
+
+## 2. 应用库表说明
+
+### 2.1 配置类
+
+| 表 | 主键 | 说明 |
+|---|---|---|
+| `settings` | key | 全局设置：`active_pack_id`、`llm_base_url`、`llm_api_key`、`llm_model`、`engine_mode` |
+| `datasources` | id | 数据源注册：`kind` ∈ `sqlite/url`，`location` 为文件路径或 SQLAlchemy URL，`is_demo` 标记内置演示源 |
+| `packs` | id | 配置包元信息：名称、版本、描述、绑定数据源、是否内置 |
+| `pack_metrics` | id | 指标：`expression` 为 SQL 聚合片段，`base_table` 决定基表，`aliases` 为 JSON 数组 |
+| `pack_dimensions` | id | 维度：`column_ref` 为 `别名.列`，`values_json` 为取值枚举，`value_aliases_json` 为取值别名 |
+| `pack_joins` | id | 关联：`on_clause` 含 `{base}` 占位符，`base_tables` 为适用基表 JSON 数组 |
+| `pack_terms` | id | 术语：`apply_kind` ∈ `none/time/filter` |
+| `pack_tables` / `pack_columns` | id | 数据字典注释与别名 |
+| `pack_examples` | id | 示例：`verified`、`source` ∈ `manual/feedback/gap` |
+| `pack_apis` | id | API 工具：`params_json`、`response_fields_json`、`deep_link_template` |
+| `pack_faqs` | id | 知识问答 |
+| `pack_routing` | pack_id | 路由配置 JSON（阈值、权重、规则、默认值、明细列等） |
+| `pack_roles` | id（`pack_id:role_id`） | 角色：`row_rules_json`、`col_rules_json` |
+| `pack_versions` | id | 配置包快照（完整 JSON） |
+
+### 2.2 运行类
+
+| 表 | 说明 |
+|---|---|
+| `sessions` | 会话：标题（取首问前 24 字）、配置包、角色、时间 |
+| `messages` | 每条问答完整结果：问题、路径、SQL、列/行（JSON）、图表、结论、追问、引擎、置信度、`trace`（候选/得分/阈值/规则/解析/API 数据）、`result_type`、`status`、错误 |
+| `feedback` | 点赞/点踩与评论；纠正 SQL 通过校验后写入 `pack_examples` |
+| `gaps` | 能力缺口：问题、原因（`clarify/refuse/sql_error/llm_error/permission/error`）、状态（`open/converted/dismissed`） |
+| `audit_logs` | 全量审计：问题、路径、引擎、SQL、状态、行数、耗时、置信度、角色、错误、trace |
+| `eval_cases` | 评测题：问题、期望 SQL、期望路径、分类、难度 |
+| `eval_runs` | 评测记录：引擎、模式、总数、通过数、执行准确率、路由准确率、逐题明细 |
+
+### 2.3 索引与约束建议（生产）
+
+演示库仅建主键；生产（PostgreSQL）建议补充：
+
+```sql
+CREATE INDEX idx_messages_session ON messages(session_id, seq);
+CREATE INDEX idx_audit_created ON audit_logs(created_at DESC);
+CREATE INDEX idx_audit_path ON audit_logs(path);
+CREATE INDEX idx_gaps_status ON gaps(status);
+CREATE INDEX idx_pack_metrics_pack ON pack_metrics(pack_id);
+CREATE INDEX idx_pack_examples_pack ON pack_examples(pack_id);
+```
+
+---
+
+## 3. 演示业务库（`data/demo_transport.db`）
+
+### 3.1 表与数据量
+
+| 表 | 类型 | 行数 | 说明 |
+|---|---|---|---|
+| `dim_region` | 维度 | 10 | 陕西 10 个地市（西安、宝鸡、咸阳、渭南、延安、汉中、榆林、安康、商洛、铜川）及片区（关中/陕北/陕南） |
+| `dim_enterprise` | 维度 | 60 | 运输企业：名称、简称、地市、行业类型（客运/危运/货运/公交）、信用等级（A–E）、风险等级（高/中/低） |
+| `dim_vehicle` | 维度 | 1,500 | 重点车辆：车牌、车辆类型（长途客车/旅游包车/危化品运输车/重型货车）、企业、地市、品牌、安装日期、在线状态 |
+| `dim_driver` | 维度 | 1,500 | 驾驶员：姓名、性别、年龄、年龄段、驾龄、所属企业、绑定车辆 |
+| `fact_alarm` | 事实 | 52,553 | 报警：报警编号、车辆、驾驶员、企业、地市、报警类型（9 类）、等级（一/二/三级）、时间（2025-01 ~ 2026-11）、车速、处理状态（已处理/待处理/处理中/误报）、处理时长、处理时间、来源（车载终端/平台巡查） |
+| `fact_vehicle_monthly` | 事实 | 34,500 | 车辆月度：月份（2025-01 ~ 2026-11，23 个月 × 1,500 车）、里程、在线时长、在线率、报警数、风险评分 |
+
+### 3.2 关联关系
+
+```mermaid
+erDiagram
+  dim_region ||--o{ dim_enterprise : "region_id"
+  dim_enterprise ||--o{ dim_vehicle : "enterprise_id"
+  dim_enterprise ||--o{ dim_driver : "enterprise_id"
+  dim_vehicle ||--o| dim_driver : "vehicle_id"
+  dim_vehicle ||--o{ fact_alarm : "vehicle_id"
+  dim_driver ||--o{ fact_alarm : "driver_id"
+  dim_enterprise ||--o{ fact_alarm : "enterprise_id"
+  dim_region ||--o{ fact_alarm : "region_id"
+  dim_vehicle ||--o{ fact_vehicle_monthly : "vehicle_id"
+```
+
+> 事实表冗余了 `enterprise_id`、`region_id` 等外键，便于直接聚合；配置包 JOIN 仍按别名关联维度表取名称。
+
+### 3.3 关键实体（演示用）
+
+| 实体 | 值 |
+|---|---|
+| 高风险企业 | `E001` 西安长安客运有限公司（简称「长安客运」，风险等级：高风险，地市：西安市） |
+| 演示车辆 | 车牌 `陕A00001` → `V00002`（属 E001）；`陕G00001` 属其他企业（用于跨企业 API 拒绝测试） |
+| 角色绑定 | `enterprise` 角色行级规则绑定「西安长安客运有限公司」；`city` 角色绑定「西安市」 |
+| 数据截至 | 2026-11-30（`config.DATA_AS_OF`） |
+
+### 3.4 零售演示库（`data/demo_retail.db`）
+
+| 表 | 类型 | 行数 | 说明 |
+|---|---|---|---|
+| `dim_store` | 维度 | 12 | 门店：名称（钟楼店、高新店、曲江店…）、城市（西安/咸阳/宝鸡/渭南/延安）、区域、门店类型（旗舰店/标准店/社区店）、店长、开业日期 |
+| `dim_product` | 维度 | 30 | 商品：名称、品类（饮料/零食/生鲜/日化/粮油 5 类）、品牌、单价 |
+| `fact_sales` | 事实 | 30,447 | 销售明细：小票号、日期（2025-01-01 ~ 2026-11-30）、门店、商品、渠道（到店/外卖/小程序）、数量、金额、成本、会员标识、促销标识 |
+
+```mermaid
+erDiagram
+  dim_store ||--o{ fact_sales : "store_id"
+  dim_product ||--o{ fact_sales : "product_id"
+```
+
+| 实体 | 值 |
+|---|---|
+| 演示门店 | `S01` 钟楼店（西安市，旗舰店）；`store` 角色行级规则绑定「钟楼店」 |
+| 演示商品 | 30 个 SKU，覆盖 5 个品类、3 个渠道 |
+| 数据截至 | 2026-11-30 |
+
+> 零售库用于证明「换包即换业务」：同一套引擎、对话层、管理后台与评测框架，仅切换配置包（`pack-retail`）与数据源（`ds-retail`）。
+
+---
+
+## 4. 指标口径（内置交通包 24 个 + 零售包 10 个）
+
+| # | 指标 | 基表 | 表达式 | 格式/单位 |
+|---|---|---|---|---|
+| 1 | 报警总数 | fact_alarm | `COUNT(a.alarm_id)` | integer / 起 |
+| 2 | 一级报警数 | fact_alarm | `SUM(CASE WHEN a.alarm_level = '一级' THEN 1 ELSE 0 END)` | integer / 起 |
+| 3 | 二级报警数 | fact_alarm | `SUM(CASE WHEN a.alarm_level = '二级' THEN 1 ELSE 0 END)` | integer / 起 |
+| 4 | 三级报警数 | fact_alarm | `SUM(CASE WHEN a.alarm_level = '三级' THEN 1 ELSE 0 END)` | integer / 起 |
+| 5 | 已处理报警数 | fact_alarm | `SUM(CASE WHEN a.status = '已处理' THEN 1 ELSE 0 END)` | integer / 起 |
+| 6 | 待处理报警数 | fact_alarm | `SUM(CASE WHEN a.status = '待处理' THEN 1 ELSE 0 END)` | integer / 起 |
+| 7 | 误报数 | fact_alarm | `SUM(CASE WHEN a.status = '误报' THEN 1 ELSE 0 END)` | integer / 起 |
+| 8 | 处理率 | fact_alarm | `ROUND(SUM(CASE WHEN a.status = '已处理' THEN 1.0 ELSE 0 END) / NULLIF(COUNT(a.alarm_id), 0) * 100, 2)` | percent / % |
+| 9 | 处置率 | fact_alarm | `ROUND(SUM(CASE WHEN a.status IN ('已处理','已忽略','误报') THEN 1.0 ELSE 0 END) / NULLIF(COUNT(a.alarm_id), 0) * 100, 2)` | percent / % |
+| 10 | 误报率 | fact_alarm | `ROUND(SUM(CASE WHEN a.status = '误报' THEN 1.0 ELSE 0 END) / NULLIF(COUNT(a.alarm_id), 0) * 100, 2)` | percent / % |
+| 11 | 平均处理时长 | fact_alarm | `ROUND(AVG(a.handle_minutes), 1)` | decimal / 分钟 |
+| 12 | 报警车辆数 | fact_alarm | `COUNT(DISTINCT a.vehicle_id)` | integer / 辆 |
+| 13 | 报警驾驶员数 | fact_alarm | `COUNT(DISTINCT a.driver_id)` | integer / 人 |
+| 14 | 涉及企业数 | fact_alarm | `COUNT(DISTINCT a.enterprise_id)` | integer / 家 |
+| 15 | 总里程 | fact_vehicle_monthly | `ROUND(SUM(m.mileage_km), 1)` | km / 公里 |
+| 16 | 平均在线率 | fact_vehicle_monthly | `ROUND(AVG(m.online_rate), 2)` | percent / % |
+| 17 | 平均在线时长 | fact_vehicle_monthly | `ROUND(AVG(m.online_hours), 1)` | decimal / 小时 |
+| 18 | 高风险车辆数 | fact_vehicle_monthly | `COUNT(DISTINCT CASE WHEN m.risk_score >= 80 THEN m.vehicle_id END)` | integer / 辆 |
+| 19 | 平均风险评分 | fact_vehicle_monthly | `ROUND(AVG(m.risk_score), 1)` | decimal / 分 |
+| 20 | 千公里报警数 | fact_vehicle_monthly | `ROUND(SUM(m.alarm_count) * 1000.0 / NULLIF(SUM(m.mileage_km), 0), 2)` | decimal / 起/千公里 |
+| 21 | 车辆数 | fact_vehicle_monthly | `COUNT(DISTINCT m.vehicle_id)` | integer / 辆 |
+| 22 | 在线车辆数 | fact_vehicle_monthly | `COUNT(DISTINCT CASE WHEN v.online_status = '在线' THEN m.vehicle_id END)` | integer / 辆 |
+| 23 | 企业数 | fact_vehicle_monthly | `COUNT(DISTINCT m.enterprise_id)` | integer / 家 |
+| 24 | 驾驶员数 | fact_vehicle_monthly | `COUNT(DISTINCT d.driver_id)` | integer / 人 |
+
+> 口径说明：处理率 = 已处理 / 总数；处置率 =（已处理 + 已忽略 + 误报）/ 总数；千公里报警数 = 报警数 × 1000 / 总里程。三者区别已写入 FAQ，避免业务争议。
+
+### 4.1 零售包指标（`pack-retail`，10 个）
+
+| # | 指标 | 基表 | 表达式 | 格式/单位 |
+|---|---|---|---|---|
+| 1 | 销售额 | fact_sales | `SUM(f.amount)` | number / 元 |
+| 2 | 订单数 | fact_sales | `COUNT(DISTINCT f.order_id)` | integer / 单 |
+| 3 | 销量 | fact_sales | `SUM(f.quantity)` | integer / 件 |
+| 4 | 客单价 | fact_sales | `ROUND(SUM(f.amount) * 1.0 / NULLIF(COUNT(DISTINCT f.order_id), 0), 2)` | decimal / 元 |
+| 5 | 毛利额 | fact_sales | `ROUND(SUM(f.amount - f.cost), 2)` | number / 元 |
+| 6 | 毛利率 | fact_sales | `ROUND(SUM(f.amount - f.cost) * 100.0 / NULLIF(SUM(f.amount), 0), 2)` | percent / % |
+| 7 | 会员销售占比 | fact_sales | `ROUND(SUM(CASE WHEN f.member_flag = 1 THEN f.amount ELSE 0 END) * 100.0 / NULLIF(SUM(f.amount), 0), 2)` | percent / % |
+| 8 | 促销销售占比 | fact_sales | `ROUND(SUM(CASE WHEN f.promotion = 1 THEN f.amount ELSE 0 END) * 100.0 / NULLIF(SUM(f.amount), 0), 2)` | percent / % |
+| 9 | 商品数 | fact_sales | `COUNT(DISTINCT f.product_id)` | integer / 个 |
+| 10 | 门店数 | fact_sales | `COUNT(DISTINCT f.store_id)` | integer / 家 |
+
+零售包同时配置 7 个维度（门店、城市、门店类型、品类、商品、渠道、品牌）、3 个术语（大单、促销商品、会员）、3 个示例、2 个业务 API（门店实时客流、门店档案）、3 条 FAQ、3 个角色（总部运营、钟楼店店长、系统管理员）与 13 道评测题。
+
+---
+
+## 5. REST API 设计
+
+Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外）；错误统一 `{"detail": "..."}` 或 `{"detail": {"message": "...", "issues": {...}}}`。
+
+### 5.1 问数与会话
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/ask` | 提问。Body：`{question, session_id?, role_id?, force?, pack_id?}`；`force` ∈ `metric/api/faq/example/llm_sql` 用于澄清选项点击 |
+| GET | `/api/sessions` | 会话列表（含消息数、首问标题） |
+| GET | `/api/sessions/{id}` | 会话详情（含消息数组） |
+| DELETE | `/api/sessions/{id}` | 删除会话及消息 |
+| POST | `/api/messages/{id}/feedback` | 反馈。Body：`{rating: 1|-1, comment?, corrected_sql?}`；纠正 SQL 通过护栏后写入示例库 |
+| GET | `/api/messages/{id}/export` | 导出结果为 CSV（UTF-8 BOM） |
+| POST | `/api/sql/run` | 受控执行 SQL。Body：`{sql, datasource_id?}`；经护栏校验、只读、LIMIT、超时 |
+
+**`POST /api/ask` 响应示例（语义层指标查询）**
+
+```json
+{
+  "id": "3f2a9c1d8b7e4a60",
+  "session_id": "9c1e...",
+  "seq": 1,
+  "question": "2026年各市的报警总数",
+  "path": "metric",
+  "sql": "SELECT r.region_name AS \"地市\", COUNT(a.alarm_id) AS \"报警总数\" FROM fact_alarm a LEFT JOIN dim_vehicle v ON v.vehicle_id = a.vehicle_id LEFT JOIN dim_enterprise e ON e.enterprise_id = a.enterprise_id LEFT JOIN dim_region r ON r.region_id = a.region_id WHERE a.alarm_time >= '2026-01-01' AND a.alarm_time < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC LIMIT 1000",
+  "explanation": "按「地市」分组统计「报警总数」（2026-01-01 ~ 2026-12-31）",
+  "columns": ["地市", "报警总数"],
+  "rows": [["西安市", 5761], ["咸阳市", 4480], ["..."], ["铜川市", 1234]],
+  "row_count": 10,
+  "elapsed_ms": 182.4,
+  "chart": {"type": "bar", "x": "地市", "y": ["报警总数"], "title": "各 地市 的 报警总数"},
+  "insight": "按地市看，西安市最高（5,761 起，占 25.2%），其次是咸阳市（4,480 起）；最低的是铜川市（1,234 起）。",
+  "followups": ["按月看2026年报警总数趋势", "2026年各报警类型的报警总数", "2026年报警总数最高的5个企业"],
+  "engine": "local",
+  "confidence": 1.0,
+  "result_type": "bar",
+  "status": "ok",
+  "error": "",
+  "trace": {
+    "decision": "route",
+    "chosen": "metric",
+    "candidates": [{"path": "metric", "score": 1.0, "reason": "语义层解析：报警总数 / 地市 / 2026年"}],
+    "thresholds": {"route": 0.72, "clarify": 0.4},
+    "rules_hit": [],
+    "plan": {"metrics": ["报警总数"], "dimensions": ["地市"], "time": {"start": "2026-01-01", "end": "2027-01-01", "label": "2026年"}, "granularity": null, "filters": [], "top_n": null, "order": "desc", "share": false, "detail": false, "confidence": 1.0},
+    "entities": {},
+    "llm_available": false,
+    "engine_mode": "auto",
+    "role": {"id": "province", "name": "省厅监管员"}
+  },
+  "session_title": "2026年各市的报警总数"
+}
+```
+
+**其他 `result_type`**：`kpi`（单值指标卡）、`line`/`pie`/`bar`（图表）、`table`（表格/明细）、`api`（业务接口卡片，`trace.api.deep_link` 为深链）、`faq`（知识问答）、`clarify`（澄清，`trace.options` 为可点击选项）、`refused`（拒答）、`text`（错误/提示）。
+
+**对话与综合搜索新增的 `result_type`**
+
+| result_type | 含义 | 关键字段 |
+|---|---|---|
+| `search` | 综合搜索：一次返回多个结果块（实体卡 + 指标/知识/功能/FAQ） | `trace.blocks[]`、`trace.context`、`trace.search` |
+| `multi` | 复合问题：拆成多个子问题分别执行后合并 | `trace.blocks[]`（每块含独立 `sql`/`chart`/`trace`）、`trace.sub_questions` |
+| `analysis` | 归因分析（为什么/原因）：本期 vs 上期按维度拆解 | `trace.analysis`（基准、对比期、维度、贡献率）、`trace.blocks[]` |
+| `chitchat` | 闲聊/能力介绍/感谢 | `trace.capabilities`（当前包指标/维度/实体/知识/接口/功能统计） |
+
+**`trace.blocks[]` 统一结构**（`search`/`multi`/`analysis` 共用）
+
+```json
+{
+  "kind": "entity | knowledge | module | api | metric | analysis | faq | pack",
+  "title": "企业 · 西安长安客运有限公司",
+  "result_type": "entity | knowledge | module | api | table | faq",
+  "insight": "找到企业「西安长安客运有限公司」（长安客运 · 道路客运 · B）。",
+  "columns": [], "rows": [], "row_count": 0, "chart": {}, "sql": "", "explanation": "",
+  "followups": ["它2026年的报警总数", "它2026年各月的报警总数趋势"],
+  "score": 0.99,
+  "trace": {"entity": {"name": "企业", "id": "E001", "label": "西安长安客运有限公司", "fields": [], "route": "/sub/enterprise/E001"}},
+  "context": {"entity": "企业=西安长安客运有限公司"}
+}
+```
+
+**`trace.context`**：本轮生效的上下文（实体、时间、指标、维度、粒度、筛选），前端在输入框上方展示为可清除的 chips；下一轮指代（它/该车/这家门店）据此注入筛选。
+
+**跨业务频道建议（`kind=pack`）**：当前业务频道未覆盖问题时，引擎检索其他已导入业务包的知识/实体/功能，返回 `result_type=search`、`trace.search.mode=cross_pack`、`trace.blocks[0].kind=pack`，块内 `trace.pack` 含 `{id, name, description, question, hits}`；前端渲染「切换到该业务频道并提问」按钮。
+
+**`POST /api/ask` 响应示例（综合搜索 `search`）**
+
+```json
+{
+  "question": "西安长安客运有限公司",
+  "path": "search",
+  "result_type": "search",
+  "insight": "找到企业「西安长安客运有限公司」（长安客运 · 道路客运 · B）。",
+  "followups": ["它2026年的报警总数", "它2026年各月的报警总数趋势", "2026年各报警类型的报警总数"],
+  "trace": {
+    "decision": "search",
+    "search": {"mode": "entity", "entity": "企业", "score": 0.99},
+    "blocks": [
+      {"kind": "entity", "title": "企业 · 西安长安客运有限公司", "result_type": "entity", "score": 0.99, "trace": {"entity": {"id": "E001", "label": "西安长安客运有限公司", "route": "/sub/enterprise/E001"}}},
+      {"kind": "metric", "title": "2026年报警总数", "result_type": "kpi", "rows": [["报警总数", 1234]], "sql": "SELECT COUNT(a.alarm_id) ..."}
+    ],
+    "context": {"entity": "企业=西安长安客运有限公司"}
+  }
+}
+```
+
+**`POST /api/ask` 响应示例（归因分析 `analysis`）**
+
+```json
+{
+  "question": "为什么2026年报警总数下降？",
+  "path": "analysis",
+  "result_type": "analysis",
+  "insight": "2026年报警总数 6,900 起，较 2025 年 9,965 起减少 3,065 起（-30.8%）。按报警类型看，疲劳驾驶减少 1,805 起（贡献 26.3%）、超速减少 1,260 起（贡献 18.3%）……",
+  "trace": {
+    "decision": "analysis",
+    "analysis": {"metric": "报警总数", "current": {"label": "2026年", "value": 6900}, "previous": {"label": "2025年", "value": 9965}, "change": -3065, "change_pct": -30.8, "dimensions": ["报警类型", "地市"]},
+    "blocks": [
+      {"kind": "analysis", "title": "按报警类型拆解", "result_type": "bar", "columns": ["报警类型", "2026年", "2025年", "变化", "贡献率"], "rows": [["疲劳驾驶", 1200, 3005, -1805, 26.3]]}
+    ]
+  }
+}
+```
+
+**`POST /api/ask` 响应示例（复合问题 `multi`）**
+
+```json
+{
+  "question": "查一下陕A00001现在在哪，顺便看看它今年的报警数",
+  "path": "multi",
+  "result_type": "multi",
+  "trace": {
+    "decision": "multi",
+    "sub_questions": ["查一下陕A00001现在在哪", "看看它今年的报警数"],
+    "blocks": [
+      {"kind": "api", "title": "车辆实时位置", "result_type": "api", "trace": {"api": {"name": "车辆实时位置", "deep_link": "/sub/vehicle/V00002"}}},
+      {"kind": "metric", "title": "2026年报警总数", "result_type": "kpi", "rows": [["报警总数", 37]], "sql": "SELECT COUNT(a.alarm_id) ... WHERE v.plate_no = '陕A00001' ..."}
+    ],
+    "context": {"entity": "车辆=陕A00001"}
+  }
+}
+```
+
+### 5.2 配置包
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/packs` | 配置包列表（含指标/维度/术语/示例/API 数量与是否启用） |
+| GET | `/api/packs/active` | 当前启用包完整 JSON |
+| GET | `/api/packs/{id}/export` | 导出配置包 JSON（含 `meta`） |
+| POST | `/api/packs/import` | 导入。Body：`{pack, activate?, name?}`；校验失败返回 400 + `issues` |
+| POST | `/api/packs/{id}/activate` | 启用配置包 |
+| PUT | `/api/packs/{id}` | 修改名称/版本/描述 |
+| POST | `/api/packs/{id}/validate` | 校验当前配置（含数据源表存在性） |
+| POST | `/api/packs/{id}/snapshot` | 创建快照。Body：`{note}` |
+| GET | `/api/packs/{id}/snapshots` | 快照列表 |
+| POST | `/api/packs/{id}/restore` | 回滚。Body：`{version_id}` |
+
+### 5.3 配置 CRUD
+
+| 资源 | 列表 | 新增 | 修改 | 删除 |
+|---|---|---|---|---|
+| 指标 | `GET /api/packs/{id}/metrics` | `POST /api/packs/{id}/metrics` | `PUT /api/metrics/{mid}` | `DELETE /api/metrics/{mid}` |
+| 维度 | `GET /api/packs/{id}/dimensions` | `POST /api/packs/{id}/dimensions` | `PUT /api/dimensions/{did}` | `DELETE /api/dimensions/{did}` |
+| 术语 | `GET /api/packs/{id}/terms` | `POST /api/packs/{id}/terms` | `PUT /api/terms/{tid}` | `DELETE /api/terms/{tid}` |
+| 示例 | `GET /api/packs/{id}/examples` | `POST /api/packs/{id}/examples` | `PUT /api/examples/{eid}` | `DELETE /api/examples/{eid}` |
+| API 工具 | `GET /api/packs/{id}/apis` | `POST /api/packs/{id}/apis` | `PUT /api/apis/{aid}` | `DELETE /api/apis/{aid}` |
+| FAQ | `GET /api/packs/{id}/faqs` | `POST /api/packs/{id}/faqs` | `PUT /api/faqs/{fid}` | `DELETE /api/faqs/{fid}` |
+| 路由 | `GET /api/packs/{id}/routing` | — | `PUT /api/packs/{id}/routing` | — |
+| 角色 | `GET /api/packs/{id}/roles` | — | `PUT /api/packs/{id}/roles/{rid}` | — |
+| 数据字典 | `GET /api/packs/{id}/schema` | — | `PUT /api/packs/{id}/tables/{table}`、`PUT /api/packs/{id}/columns/{table}/{column}` | — |
+| API 测试 | `POST /api/apis/{aid}/test` | 用示例参数调用并返回结果 | | |
+
+> 新增示例会先经护栏试执行，SQL 不合法返回 400；API 工具可在后台用「测试」按钮以示例参数试调用（`POST /api/apis/{id}/test`）。
+
+### 5.4 数据源
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/datasources` | 数据源列表（含表数量） |
+| POST | `/api/datasources` | 注册。Body：`{name, kind: "sqlite"|"url", location, description?}`；注册时内省，失败自动回滚 |
+| DELETE | `/api/datasources/{id}` | 删除（内置演示源不可删） |
+| GET | `/api/datasources/{id}/schema` | 内省表/字段/行数/样例值 |
+
+### 5.5 运营与评测
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/overview` | 运营概览：总问数、自动解决率、平均耗时、会话数、开放缺口、正反馈率、路径分布、最近问题、Top 问题、最近评测 |
+| GET | `/api/logs?limit=&path=&status=` | 审计日志（含 trace） |
+| GET | `/api/gaps?status=` | 能力缺口列表 |
+| POST | `/api/gaps/{id}/dismiss` | 忽略缺口 |
+| POST | `/api/gaps/{id}/to-example` | 缺口转示例。Body：`{sql}`；校验通过后写入示例库 |
+| GET | `/api/feedback?limit=` | 反馈列表（关联问题与路径） |
+| GET | `/api/eval/cases` | 当前包评测题（交通 35 题 / 零售 13 题） |
+| POST | `/api/eval/run` | 运行评测。Body：`{mode?, pack_id?}`；返回 `{total, passed, accuracy, routing_accuracy, details}`；按 `pack_id` 使用对应配置包与基准题 |
+| GET | `/api/eval/last` | 最近一次评测 |
+| GET | `/api/eval/history` | 评测历史（含各包历史记录） |
+
+### 5.6 系统与演示宿主
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/health` | 健康检查：状态、LLM 配置（脱敏）、启用包、数据源、数据截至日 |
+| GET | `/api/settings` | 模型与运行设置（API Key 脱敏为 `sk-****`） |
+| PUT | `/api/settings` | 修改 `base_url/model/mode/api_key`（`api_key="__clear__"` 清空） |
+| POST | `/api/settings/test` | 测试大模型连接（发送一条极短消息） |
+| GET | `/api/dashboard` | 监管大屏数据（KPI、趋势、地市分布、报警类型、企业排名、实时报警流） |
+| GET | `/api/sub/vehicle/{vehicle_id}` | 车辆详情子模块数据（档案、月度趋势、近期报警） |
+| GET | `/api/sub/enterprise/{enterprise_id}` | 企业档案子模块数据（指标、车辆、报警分布） |
+| GET | `/mock-api/vehicle_location?plate=` | 模拟业务接口：实时位置 |
+| GET | `/mock-api/vehicle_profile?plate=` | 模拟业务接口：车辆档案 |
+| GET | `/mock-api/enterprise_profile?enterprise_id=` | 模拟业务接口：企业档案 |
+| GET | `/mock-api/driver_profile?plate=` | 模拟业务接口：驾驶员档案 |
+
+### 5.7 错误码
+
+| HTTP | 场景 | 响应 |
+|---|---|---|
+| 400 | 问题为空、配置包校验失败、SQL 未通过护栏、纠正 SQL 非法、数据源文件不存在/连接失败 | `{"detail": "..."}` 或 `{"detail": {"message": "...", "issues": {"errors": [], "warnings": []}}}` |
+| 404 | 配置包/会话/消息/数据源/快照/车辆/企业不存在 | `{"detail": "..."}` |
+| 500 | 未预期异常（引擎内部已捕获并转为 `status=error` 的消息） | FastAPI 默认 |
+
+> 问数过程中的业务失败（SQL 执行失败、LLM 失败、API 失败、拒答、澄清）**不返回 HTTP 错误**，而是返回 `status` 为 `error/clarify/refused` 的消息对象，保证前端对话流不中断、审计可追溯。
+
+---
+
+## 6. MCP 暴露设计（二期）
+
+将智问能力包装为 MCP Server（stdio / SSE），供 Claude Desktop、IDE、内部 Agent 调用：
+
+| MCP 工具 | 输入 | 输出 | 对应 API |
+|---|---|---|---|
+| `zhiwen_ask` | `question, session_id?, role_id?` | 结论、表格/图表数据、SQL、路由证据 | `POST /api/ask` |
+| `zhiwen_list_metrics` | `pack_id?` | 指标名称、别名、口径说明、单位 | `GET /api/packs/active` |
+| `zhiwen_list_dimensions` | `pack_id?` | 维度、取值枚举 | 同上 |
+| `zhiwen_run_sql` | `sql` | 列、行、耗时（受护栏约束） | `POST /api/sql/run` |
+| `zhiwen_search_examples` | `query, k?` | 相似已验证示例 | 新增内部接口 |
+| `zhiwen_get_pack` | `pack_id?` | 配置包 JSON | `GET /api/packs/{id}/export` |
+
+| MCP 资源 | 说明 |
+|---|---|
+| `zhiwen://pack/active` | 当前配置包 |
+| `zhiwen://schema` | 数据字典（表/字段/注释/样例值） |
+| `zhiwen://eval/last` | 最近评测结果 |
+
+设计约束：MCP 工具复用同一套护栏、权限与审计；`role_id` 由调用方传入或由网关映射，不在工具内提权。
+
+---
+
+## 7. 数据保留与备份
+
+| 数据 | 保留策略（建议） | 备份 |
+|---|---|---|
+| `messages` / `audit_logs` | 在线 180 天，之后归档到冷存储 | 每日全量 + WAL 增量 |
+| `gaps` / `feedback` | 长期保留（运营资产） | 随应用库 |
+| `pack_versions` | 保留最近 50 个快照/包 | 随应用库；导出 JSON 另存 |
+| `eval_runs` | 保留最近 100 次 | 随应用库 |
+| 演示库 `demo_transport.db` | 可由 `seed_demo.py` 重建 | 无需备份 |
+| 演示库 `demo_retail.db` | 可由 `seed_retail.py` 重建 | 无需备份 |
