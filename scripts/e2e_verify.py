@@ -309,12 +309,25 @@ class Browser:
         self.send("Emulation.clearDeviceMetricsOverride")
         self.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
 
-    def screenshot(self, name: str) -> None:
+    def screenshot(self, name: str, full: bool = False) -> None:
         if not self.screenshots_dir:
             return
         self.screenshots_dir.mkdir(parents=True, exist_ok=True)
+        restore = None
+        if full:
+            info = self.eval_js("(() => { const p = document.querySelector('.page'); const w = window.innerWidth; const h = window.innerHeight; const sh = Math.max(p ? p.scrollHeight : 0, document.documentElement.scrollHeight); return {w, h, sh}; })()") or {}
+            width = int(info.get("w") or 1440)
+            height = int(info.get("h") or 1000)
+            target = max(height, int(info.get("sh") or height) + 20)
+            if target > height:
+                restore = (width, height)
+                self.set_viewport(width, target)
+                time.sleep(1.2)
         res = self.send("Page.captureScreenshot", {"format": "png"})
         (self.screenshots_dir / f"{name}.png").write_bytes(base64.b64decode(res["data"]))
+        if restore:
+            self.set_viewport(restore[0], restore[1])
+            time.sleep(0.4)
 
     def close(self) -> None:
         try:
@@ -933,7 +946,7 @@ def run_browser_scenarios(c: Checker, browser: Browser, base: str) -> None:
     browser.wait_for("document.querySelectorAll('.card').length >= 13", 20)
     c.check("scenario gallery renders 13", browser.eval_js("document.body.innerText.includes('场景中心 · 13 个业务场景') && document.body.innerText.includes('医疗健康') && document.body.innerText.includes('直播电商')"))
     c.check("scenario gallery no console errors", not browser.errors(), str(browser.errors())[:300])
-    browser.screenshot("23-scenarios")
+    browser.screenshot("23-scenarios", full=True)
     browser.events.clear()
     browser.eval_js(js_click_button("2026年各医院的门诊人次"))
     browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-healthcare' && Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('门诊人次'))", 60)
@@ -982,7 +995,7 @@ def run_browser_host_pages(c: Checker, browser: Browser, base: str) -> None:
     c.check("architecture scenario matrix", browser.eval_js("document.body.innerText.includes('场景矩阵') && document.body.innerText.includes('13 个业务场景')"))
     c.check("architecture no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.events.clear()
-    browser.screenshot("06-architecture")
+    browser.screenshot("06-architecture", full=True)
 
 
 def run_browser_admin(c: Checker, browser: Browser, base: str) -> None:
