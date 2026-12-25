@@ -420,7 +420,8 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/ask` | 提问。Body：`{question, session_id?, role_id?, force?, pack_id?}`；`force` ∈ `metric/api/faq/example/llm_sql` 用于澄清选项点击 |
+| POST | `/api/ask` | 提问。Body：`{question, session_id?, role_id?, force?, pack_id?}`；`force` ∈ `metric/api/faq/example/llm_sql/search` 用于澄清选项或强制搜索 |
+| POST | `/api/search` | 纯检索。Body：`{query, role_id?, pack_id?}`；返回 `{query, status, total, blocks, lead, followups, trace}`，不执行交易/写操作 |
 | GET | `/api/sessions` | 会话列表（含消息数、首问标题） |
 | GET | `/api/sessions/{id}` | 会话详情（含消息数组） |
 | DELETE | `/api/sessions/{id}` | 删除会话及消息 |
@@ -497,6 +498,8 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 **`trace.context`**：本轮生效的上下文（实体、时间、指标、维度、粒度、筛选），前端在输入框上方展示为可清除的 chips；下一轮指代（它/该车/这家门店）据此注入筛选。
 
 **跨业务频道建议（`kind=pack`）**：当前业务频道未覆盖问题时，引擎检索其他已导入业务包的知识/实体/功能，返回 `result_type=search`、`trace.search.mode=cross_pack`、`trace.blocks[0].kind=pack`，块内 `trace.pack` 含 `{id, name, description, question, hits}`；前端渲染「切换到该业务频道并提问」按钮。
+
+> 搜索/交易边界：订票、支付、下单、退款、审批、删除/修改数据等请求在 `/api/ask` 与 `/api/search` 中均返回 `status=refused`、`trace.decision=out_of_scope`、`trace.transaction`，不调用 LLM 生成 SQL；命中指标/FAQ/API/知识的问题不误判。
 
 **`POST /api/ask` 响应示例（综合搜索 `search`）**
 

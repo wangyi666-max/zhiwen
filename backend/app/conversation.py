@@ -589,6 +589,55 @@ def context_from_plan(plan: dict | None, entity_label: str = "") -> dict:
 # "why" diagnostics
 # ---------------------------------------------------------------------------
 
+DEFAULT_TRANSACTION_KEYWORDS = [
+    "订机票", "买机票", "订火车票", "买火车票", "订票", "买票", "订酒店", "预订酒店",
+    "提交申请", "取消申请", "申请退款", "发起支付", "预约挂号", "办理业务", "审批通过",
+    "删除数据", "修改数据", "帮我订", "帮我买", "帮我付", "帮我退", "帮我改", "帮我取消",
+    "帮我提交", "帮我审批", "帮我转账", "帮我充值", "帮我下单", "帮我预约",
+]
+TRANSACTION_PATTERNS = [
+    re.compile(r"(帮我|请帮我|给我|我要|我想|能不能|可以|麻烦).{0,8}(订|预订|买|购买|支付|付款|退款|退票|改签|下单|提交|取消|预约|挂号|转账|充值|提现|发货|退货|审批|删除|修改|新增|创建|办理)"),
+    re.compile(r"(订|预订|购买|支付|付款|退款|退票|改签|下单|提交|取消|预约|挂号|转账|充值|提现|发货|退货|审批|删除|修改|新增|创建|办理).{0,8}(机票|火车票|车票|酒店|房间|款|账|费|票|号|审批|数据|记录|账户|余额)"),
+]
+
+
+def detect_transaction(pack: PackConfig, question: str) -> dict | None:
+    """Detect transaction/action requests that a search & QA engine must not execute.
+
+    A question that matches a configured metric, FAQ, API or knowledge title is
+    treated as an information request, not a transaction.
+    """
+    q = (question or "").strip()
+    if not q:
+        return None
+    ql = q.lower()
+    for m in pack.metrics:
+        for a in [m.get("name", ""), *(m.get("aliases") or [])]:
+            if a and a.lower() in ql:
+                return None
+    for f in pack.faqs:
+        for a in [f.get("question", ""), *(f.get("aliases") or [])]:
+            if a and a.lower() in ql:
+                return None
+    for api in pack.apis:
+        for a in [api.get("name", ""), *(api.get("aliases") or [])]:
+            if a and a.lower() in ql:
+                return None
+    for k in _knowledge_cfg(pack):
+        for t in [k.get("title", ""), *(k.get("tags") or [])]:
+            if t and t.lower() in ql:
+                return None
+    keywords = _routing(pack).get("transaction_keywords") or DEFAULT_TRANSACTION_KEYWORDS
+    for kw in keywords:
+        if kw and kw.lower() in ql:
+            return {"matched": kw, "kind": "transaction"}
+    for pat in TRANSACTION_PATTERNS:
+        m = pat.search(q)
+        if m:
+            return {"matched": m.group(0), "kind": "transaction"}
+    return None
+
+
 def is_why_question(question: str) -> bool:
     return bool(WHY_RE.search(question or ""))
 

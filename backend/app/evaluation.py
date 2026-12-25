@@ -64,48 +64,53 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
     ds = datasources.get_datasource(pack.datasource_id)
     with appdb.db() as conn:
         cases = [dict(r) for r in conn.execute("SELECT * FROM eval_cases WHERE pack_id = ? ORDER BY id", (pack.id,)).fetchall()]
+    prev_mode = appdb.get_setting("engine_mode", "auto")
     if mode:
         appdb.set_setting("engine_mode", mode)
-    details: list[dict] = []
-    passed = 0
-    routing_ok = 0
-    t0 = time.perf_counter()
-    for case in cases:
-        started = time.perf_counter()
-        expected_path = case.get("expected_path") or "metric"
-        detail: dict[str, Any] = {
-            "id": case["id"], "question": case["question"], "category": case.get("category", ""), "difficulty": case.get("difficulty", ""),
-            "expected_path": expected_path, "expected_sql": case.get("expected_sql", ""), "passed": False, "routing_ok": False,
-            "actual_path": "", "generated_sql": "", "error": "", "row_count": 0,
-        }
-        try:
-            msg = engine.ask(case["question"], role_id="province", pack_id=pack.id, persist=False)
-            detail["actual_path"] = msg.get("path", "")
-            detail["generated_sql"] = msg.get("sql", "")
-            detail["row_count"] = msg.get("row_count", 0)
-            detail["engine"] = msg.get("engine", "")
-            detail["routing_ok"] = detail["actual_path"] == expected_path
-            if detail["routing_ok"]:
-                routing_ok += 1
-            if expected_path in ("api", "faq"):
-                ok = msg.get("status") == "ok" and detail["actual_path"] == expected_path
-                if not ok:
-                    detail["error"] = msg.get("error") or f"路由到 {detail['actual_path']}，期望 {expected_path}"
-                detail["passed"] = ok
-            else:
-                if msg.get("status") != "ok":
-                    detail["error"] = msg.get("error") or msg.get("insight", "")[:120]
-                else:
-                    expected = sql_guard.execute_sql(ds, case["expected_sql"])
-                    ok, reason = compare_results(msg.get("columns", []), msg.get("rows", []), expected["columns"], expected["rows"])
+    try:
+        details: list[dict] = []
+        passed = 0
+        routing_ok = 0
+        t0 = time.perf_counter()
+        for case in cases:
+            started = time.perf_counter()
+            expected_path = case.get("expected_path") or "metric"
+            detail: dict[str, Any] = {
+                "id": case["id"], "question": case["question"], "category": case.get("category", ""), "difficulty": case.get("difficulty", ""),
+                "expected_path": expected_path, "expected_sql": case.get("expected_sql", ""), "passed": False, "routing_ok": False,
+                "actual_path": "", "generated_sql": "", "error": "", "row_count": 0,
+            }
+            try:
+                msg = engine.ask(case["question"], role_id="province", pack_id=pack.id, persist=False)
+                detail["actual_path"] = msg.get("path", "")
+                detail["generated_sql"] = msg.get("sql", "")
+                detail["row_count"] = msg.get("row_count", 0)
+                detail["engine"] = msg.get("engine", "")
+                detail["routing_ok"] = detail["actual_path"] == expected_path
+                if detail["routing_ok"]:
+                    routing_ok += 1
+                if expected_path in ("api", "faq"):
+                    ok = msg.get("status") == "ok" and detail["actual_path"] == expected_path
+                    if not ok:
+                        detail["error"] = msg.get("error") or f"路由到 {detail['actual_path']}，期望 {expected_path}"
                     detail["passed"] = ok
-                    detail["error"] = reason
-        except Exception as exc:  # pragma: no cover
-            detail["error"] = str(exc)
-        if detail["passed"]:
-            passed += 1
-        detail["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 1)
-        details.append(detail)
+                else:
+                    if msg.get("status") != "ok":
+                        detail["error"] = msg.get("error") or msg.get("insight", "")[:120]
+                    else:
+                        expected = sql_guard.execute_sql(ds, case["expected_sql"])
+                        ok, reason = compare_results(msg.get("columns", []), msg.get("rows", []), expected["columns"], expected["rows"])
+                        detail["passed"] = ok
+                        detail["error"] = reason
+            except Exception as exc:  # pragma: no cover
+                detail["error"] = str(exc)
+            if detail["passed"]:
+                passed += 1
+            detail["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            details.append(detail)
+    finally:
+        if mode:
+            appdb.set_setting("engine_mode", prev_mode)
     total = len(cases)
     summary = {
         "created_at": appdb.now_iso(),

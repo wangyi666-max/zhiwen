@@ -2,6 +2,28 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [1.2.0] - 2026-12-25
+
+本轮聚焦「搜索/问数引擎定位校准 + 2026 前沿调研 + 搜索能力开放」。
+
+### 新增
+
+- **搜索/交易边界**：新增 `conversation.detect_transaction`，在路由后、搜索/LLM 前拦截订票、支付、下单、退款、审批、删除/修改数据等交易或写操作；命中指标/FAQ/API/知识的问题不误判；返回 `status=refused`、`trace.decision=out_of_scope`、`trace.transaction`，缺口原因 `transaction`，不调用 LLM。
+- **独立搜索 API**：新增 `POST /api/search`，只做多源检索，返回 `{query, status, total, blocks, lead, followups, trace}`；支持 `role_id` 行级过滤与 `pack_id` 切换；`force="search"` 强制走检索路径。
+- **能力地图**：新增「搜索/交易边界」「独立搜索 API」；REST API 描述补充 `/api/search`。
+- **2026 前沿研究文档**：新增 `docs/15-2026前沿研究与同行系统蒸馏.md`，覆盖 BIRD/Spider 2.0 2026-12 榜单、dbt 2026 语义层基准、Noesis、AgenticRAG、ACL 2026 对话搜索、Databricks Unity Ontology、Snowflake Cortex Analyst、Glean、FineChatBI、观远问数 Agent、DataWind ChatBI、数势 SwiftAgent、亿问 DataAgent、衡石 NL2Metrics、润乾 NLQ、美团 Tabbit 2.0「页问」、上上参谋等，并给出 P0/P1/P2 路线。
+- **ADR**：新增 ADR-011「搜索/问数引擎不做交易执行」、ADR-012「提供独立搜索 API `/api/search`」。
+
+### 修复
+
+- `evaluation.run_eval(mode=...)` 运行前保存、结束后恢复 `engine_mode`，避免评测把 `auto` 永久改成 `local`。
+
+### 测试与文档
+
+- 新增 `backend/tests/test_search.py` 6 例；后端测试 106 → **112 passed**，总覆盖率保持 **90%**（4276 statements / 426 missed）。
+- 交通 35/35、零售 13/13 双基准保持 100%。
+- 同步更新 `README.md`、`docs/00`、`docs/03`、`docs/05`、`docs/07`、`docs/09`、`docs/10`、`docs/11`、`docs/12`、`docs/13`、`docs/14`、`docs/README.md`。
+
 ## [1.1.0] - 2026-12-25
 
 本轮聚焦「全方面检查、优化、测试补强与引擎通用性验证」，在 `feat/generic-engine` 分支完成并快进合并到 `main`。

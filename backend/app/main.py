@@ -134,6 +134,33 @@ def ask(body: AskIn) -> dict:
         raise HTTPException(404, str(exc))
 
 
+class SearchIn(BaseModel):
+    query: str
+    role_id: str | None = None
+    pack_id: str | None = None
+
+
+@app.post("/api/search")
+def search(body: SearchIn) -> dict:
+    """Search-only endpoint: multi-source retrieval without transaction execution."""
+    try:
+        msg = engine.ask(body.query, role_id=body.role_id, pack_id=body.pack_id, force="search", persist=False)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    blocks = msg.get("blocks") or (msg.get("trace") or {}).get("blocks") or []
+    return {
+        "query": body.query,
+        "status": msg.get("status", "ok"),
+        "total": len(blocks),
+        "blocks": blocks,
+        "lead": msg.get("insight", ""),
+        "followups": msg.get("followups") or [],
+        "trace": msg.get("trace") or {},
+    }
+
+
 @app.get("/api/sessions")
 def list_sessions() -> list[dict]:
     with appdb.db() as conn:
@@ -269,6 +296,7 @@ def engine_capabilities() -> dict:
                 {"name": "归因分析", "desc": "为什么/原因：本期 vs 上期，按配置维度拆解并计算贡献率", "status": "ready"},
                 {"name": "闲聊与能力介绍", "desc": "问候/感谢/你能做什么，能力卡实时统计当前配置包", "status": "ready"},
                 {"name": "澄清与拒答", "desc": "模糊问题给可点击选项，超范围问题拒答并记入能力缺口", "status": "ready"},
+                {"name": "搜索/交易边界", "desc": "只做检索、问数与分析；订票、支付、下单、退款、审批等交易或写操作明确拒答，不调用 LLM 生成 SQL", "status": "ready"},
             ]},
             {"group": "搜索与检索", "items": [
                 {"name": "综合搜索", "desc": "一次提问返回实体卡、指标块、知识卡、功能入口、API 卡、FAQ 多个结果块", "status": "ready"},
@@ -277,6 +305,7 @@ def engine_capabilities() -> dict:
                 {"name": "功能导航", "desc": "哪里看/怎么打开 → 返回宿主系统功能入口卡", "status": "ready"},
                 {"name": "业务 API 工具", "desc": "关键词 + 参数抽取 + 归属校验 + 深链跳转", "status": "ready"},
                 {"name": "跨业务频道建议", "desc": "当前频道未覆盖时检索其他业务包的知识/实体/功能，一键切换并提问", "status": "ready"},
+                {"name": "独立搜索 API", "desc": "POST /api/search 只做多源检索，返回实体/指标/知识/功能/接口结果块，不执行交易或写操作", "status": "ready"},
             ]},
             {"group": "分析与执行", "items": [
                 {"name": "语义层 SQL 编译器", "desc": "按指标口径、JOIN、时间列、术语规则确定性编译 SQL", "status": "ready"},
@@ -294,7 +323,7 @@ def engine_capabilities() -> dict:
                 {"name": "效果评测", "desc": "闭卷基准，执行准确率 + 路由准确率；按配置包独立评测", "status": "ready"},
             ]},
             {"group": "接入与开放", "items": [
-                {"name": "REST API", "desc": "POST /api/ask 可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
+                {"name": "REST API", "desc": "POST /api/ask 问数、POST /api/search 纯检索，可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
                 {"name": "深链子模块", "desc": "API 工具返回 deep_link，问数结果一键跳转业务子模块", "status": "ready"},
                 {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务", "status": "ready"},
                 {"name": "iframe / 嵌入", "desc": "工作台可嵌入宿主系统；管理后台独立部署", "status": "ready"},

@@ -593,6 +593,46 @@ def ask(
     routing = retrieval.build_candidates(pack, question, plan, llm_available=llm_available, engine_mode=llm_settings["mode"], role=role, entities=entities)
     decision = routing["decision"]
     chosen = routing["chosen"]
+
+    # 3.6) search/QA boundary: never execute transactions or write actions
+    if not force or force == "search":
+        tx = conversation.detect_transaction(pack, question)
+        if tx:
+            strong_local = any(
+                c.get("path") in ("metric", "faq", "api", "example") and c.get("score", 0) >= routing["thresholds"]["route"]
+                for c in routing.get("candidates") or []
+            )
+            if not strong_local:
+                msg = _blank_msg(question, session, role, confidence=0.0)
+                msg.update({
+                    "path": "refuse", "engine": "rule", "result_type": "refused", "status": "refused",
+                    "insight": f"我是搜索与问数引擎，只负责信息检索、指标查询、知识问答与分析，不执行订票、支付、下单、退款、审批等交易或写操作（识别到：{tx['matched']}）。你可以问我业务数据、指标口径、实体档案或功能入口。",
+                })
+                trace = {
+                    "decision": "out_of_scope", "chosen": "refuse", "candidates": routing["candidates"], "thresholds": routing["thresholds"],
+                    "rules_hit": routing["rules_hit"], "plan": plan, "entities": {k: v for k, v in entities.items() if v},
+                    "transaction": tx, "role": role_trace, "context": {},
+                }
+                return _finalize(msg, trace, t0, persist=persist, role=role, gap_reason="transaction", session=session)
+
+    # 3.5) explicit search-only mode (POST /api/search or force="search")
+    if force == "search":
+        blocks = _build_search_blocks(pack, ds, question, plan, routing, role, entities)
+        msg = _blank_msg(question, session, role, confidence=max([float(b.get("score", 0)) for b in blocks], default=0.0))
+        msg.update({
+            "path": "search", "engine": "rule", "result_type": "search",
+            "insight": _search_lead(blocks) if blocks else "没有找到相关结果，请尝试更具体的关键词或切换业务频道。",
+            "followups": _search_followups(pack, plan, blocks),
+        })
+        msg["blocks"] = blocks
+        trace = {
+            "decision": "search", "chosen": "search", "candidates": routing["candidates"], "thresholds": routing["thresholds"],
+            "rules_hit": routing["rules_hit"], "plan": plan, "entities": {k: v for k, v in entities.items() if v},
+            "blocks": blocks, "search": {"query": question, "total": len(blocks), "forced": True}, "role": role_trace,
+            "context": _context_from_blocks(blocks),
+        }
+        return _finalize(msg, trace, t0, persist=persist, role=role, session=session)
+
     if force:
         if force == "llm_sql" and not llm_available:
             force = None
@@ -608,6 +648,7 @@ def ask(
                 "path": "search", "engine": "rule", "result_type": "search",
                 "insight": _search_lead(blocks), "followups": _search_followups(pack, plan, blocks),
             })
+            msg["blocks"] = blocks
             trace = {
                 "decision": "search", "chosen": "search", "candidates": routing["candidates"], "thresholds": routing["thresholds"],
                 "rules_hit": routing["rules_hit"], "plan": plan, "entities": {k: v for k, v in entities.items() if v},
