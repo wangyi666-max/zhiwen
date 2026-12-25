@@ -303,7 +303,31 @@ def plan_question(pack: PackConfig, question: str, last_plan: dict | None = None
                 time_info = t
                 matched.append(f"时间:{t['label']}")
 
-    # 5. dimension values (global longest match)
+    # 5. dimension values (global longest match; ignore values contained in a dimension name/alias)
+    dim_alias_spans: list[tuple[int, int]] = []
+    for dim in pack.dimensions:
+        for alias in [dim["name"], *(dim.get("aliases") or [])]:
+            if not alias:
+                continue
+            start = 0
+            while True:
+                pos = m.text.find(alias.lower(), start)
+                if pos < 0:
+                    break
+                dim_alias_spans.append((pos, pos + len(alias)))
+                start = pos + 1
+
+    def _find_value(alias: str) -> int:
+        start = 0
+        while True:
+            pos = m.text.find(alias, start)
+            if pos < 0:
+                return -1
+            end = pos + len(alias)
+            if not any(s <= pos and end <= e for s, e in dim_alias_spans):
+                return pos
+            start = pos + 1
+
     value_entries: list[tuple[str, str, str]] = []  # (alias, dim_name, canonical)
     for dim in pack.dimensions:
         for v in dim.get("values") or []:
@@ -315,7 +339,7 @@ def plan_question(pack: PackConfig, question: str, last_plan: dict | None = None
     value_entries.sort(key=lambda x: len(x[0]), reverse=True)
     value_hits: dict[str, list[str]] = {}
     for alias, dim_name, canonical in value_entries:
-        idx = m.find(alias)
+        idx = _find_value(alias)
         if idx >= 0:
             hits = value_hits.setdefault(dim_name, [])
             if canonical not in hits:
@@ -352,11 +376,11 @@ def plan_question(pack: PackConfig, question: str, last_plan: dict | None = None
     order = "desc"
     explicit_order = False
     for pattern, kind in (
-        (r"前\s*(\d+|[一二两三四五六七八九十]+)\s*(?:名|个|位|家|辆|座|条|强)?", "n"),
+        (r"前\s*(\d+|[一二两三四五六七八九十]+)\s*(?:名|个|位|家|辆|座|条|台|强)?", "n"),
         (r"top\s*(\d+)", "n"),
         (r"(\d+)\s*强", "n"),
-        (r"(?:最高|最多|最大)的?\s*(\d+)\s*(?:个|家|名|位|辆|座|条)", "n"),
-        (r"(?:最低|最少|最小)的?\s*(\d+)\s*(?:个|家|名|位|辆|座|条)", "n_asc"),
+        (r"(?:最高|最多|最大)的?\s*(\d+)\s*(?:个|家|名|位|辆|座|条|台)", "n"),
+        (r"(?:最低|最少|最小)的?\s*(\d+)\s*(?:个|家|名|位|辆|座|条|台)", "n_asc"),
     ):
         match = re.search(pattern, m.text)
         if match:

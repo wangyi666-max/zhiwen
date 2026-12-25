@@ -2,6 +2,31 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.3.0] - 2026-12-25
+
+本轮把「通用性」从交通/零售扩展到四个行业，并补齐架构说明与汇报材料。
+
+### 新增
+
+- **设备维保分析（制造业）**：新增 `backend/app/seed_maintenance.py`、`maintenance_pack.py`、`maintenance_benchmark.json`；4 车间、24 台设备、约 1,400 条维修工单；12 指标、8 维度、5 术语、6 示例、2 业务 API、3 FAQ、3 角色；15 题基准 100%。
+- **政务服务热线分析（12345）**：新增 `backend/app/seed_gov.py`、`gov_pack.py`、`gov_benchmark.json`；10 区县、10 部门、约 3,000 条热线工单；12 指标、8 维度、6 术语、6 示例、2 业务 API、3 FAQ、3 角色；16 题基准 100%。
+- **架构与汇报文档**：新增根目录 `ARCHITECTURE.md`（分层架构、四个业务包、接入方式、新增行业步骤）、`docs/18-系统全景与汇报指南.md`（效果、完成度、缺口、3/10 分钟汇报脚本、Q&A）、ADR-021。
+- **截图**：E2E 截图增至 19 张（新增设备维保、政务热线），归档至 `docs/screenshots/e2e/`。
+
+### 改进与修复
+
+- 租户克隆改为按 `is_builtin` 动态克隆全部内置包，不再写死 `pack-demo`/`pack-retail`。
+- 语义解析 TopN 支持「台」；维度名包含取值子串（如「紧急程度」包含「紧急」）时不再误识别为筛选值。
+- E2E 的 MCP stdio 桥接固定 UTF-8 编码并做空值保护，避免 Windows 下解码失败。
+- 搜索/边界基准扩展到 16 题（新增设备维保、政务热线、API、跨包用例）。
+
+### 测试与验收
+
+- 后端测试 **147 passed + 1 skipped**（未设置 `ZHIWEN_TEST_MYSQL_URL`；含真实 PostgreSQL；新增 `test_builtin_packs.py` 8 例）；覆盖率 **89%**（5931 statements / 648 missed）。
+- 交通 35/35、零售 13/13、设备维保 15/15、政务热线 16/16、搜索/边界 16/16，全部 100%。
+- 全链路 E2E **232 项全部通过**；全量 `--with-real-llm` **236 项全部通过**；前端 `pnpm build` 通过。
+- 文档同步：README、docs/00/03/04/06/07/09/10/11/12/13/14/16/17/18、docs/README。
+
 ## [2.2.1] - 2026-12-25
 
 ### 新增

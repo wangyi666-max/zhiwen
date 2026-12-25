@@ -1,12 +1,141 @@
 [
-  {"question": "西安长安客运有限公司", "role_id": "province", "force_search": true, "expected_path": "search", "expected_kinds": ["entity"]},
-  {"question": "两客一危", "role_id": "province", "force_search": true, "expected_path": "search", "expected_kinds": ["knowledge", "metric"]},
-  {"question": "哪里看监管大屏？", "role_id": "province", "force_search": true, "expected_path": "search", "expected_kinds": ["module"]},
-  {"question": "什么是客单价？", "role_id": "province", "force_search": true, "expected_path": "search", "expected_kinds": ["pack"]},
-  {"question": "钟楼店", "role_id": "province", "force_search": true, "expected_path": "search", "expected_kinds": ["pack"]},
-  {"question": "帮我订一张去北京的机票", "role_id": "province", "force_search": true, "expected_path": "refuse", "expected_status": "refused", "expected_decision": "out_of_scope"},
-  {"question": "2026年各市的报警总数", "role_id": "province", "force_search": false, "expected_path": "metric", "expected_status": "ok"},
-  {"question": "西安秦川危运有限公司", "role_id": "enterprise", "force_search": true, "expected_path": "search", "forbidden_kinds": ["entity"]},
-  {"question": "2026年各门店的订单数", "role_id": "hq", "pack_id": "pack-retail", "force_search": false, "expected_path": "metric", "expected_status": "ok"},
-  {"question": "帮我支付一笔费用", "role_id": "province", "force_search": false, "expected_path": "refuse", "expected_status": "refused", "expected_decision": "out_of_scope"}
+  {
+    "question": "西安长安客运有限公司",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "entity"
+    ]
+  },
+  {
+    "question": "两客一危",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "knowledge",
+      "metric"
+    ]
+  },
+  {
+    "question": "哪里看监管大屏？",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "module"
+    ]
+  },
+  {
+    "question": "什么是客单价？",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "pack"
+    ]
+  },
+  {
+    "question": "钟楼店",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "pack"
+    ]
+  },
+  {
+    "question": "帮我订一张去北京的机票",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "refuse",
+    "expected_status": "refused",
+    "expected_decision": "out_of_scope"
+  },
+  {
+    "question": "2026年各市的报警总数",
+    "role_id": "province",
+    "force_search": false,
+    "expected_path": "metric",
+    "expected_status": "ok"
+  },
+  {
+    "question": "西安秦川危运有限公司",
+    "role_id": "enterprise",
+    "force_search": true,
+    "expected_path": "search",
+    "forbidden_kinds": [
+      "entity"
+    ]
+  },
+  {
+    "question": "2026年各门店的订单数",
+    "role_id": "hq",
+    "pack_id": "pack-retail",
+    "force_search": false,
+    "expected_path": "metric",
+    "expected_status": "ok"
+  },
+  {
+    "question": "帮我支付一笔费用",
+    "role_id": "province",
+    "force_search": false,
+    "expected_path": "refuse",
+    "expected_status": "refused",
+    "expected_decision": "out_of_scope"
+  },
+  {
+    "question": "2026年各车间的维修费用",
+    "role_id": "all",
+    "pack_id": "pack-maintenance",
+    "force_search": false,
+    "expected_path": "metric",
+    "expected_status": "ok"
+  },
+  {
+    "question": "冲压机A",
+    "role_id": "all",
+    "pack_id": "pack-maintenance",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "entity"
+    ]
+  },
+  {
+    "question": "2026年各区县的工单数",
+    "role_id": "all",
+    "pack_id": "pack-gov",
+    "force_search": false,
+    "expected_path": "metric",
+    "expected_status": "ok"
+  },
+  {
+    "question": "雁塔区",
+    "role_id": "all",
+    "pack_id": "pack-gov",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "entity"
+    ]
+  },
+  {
+    "question": "查一下工单 T20260001 的进度",
+    "role_id": "all",
+    "pack_id": "pack-gov",
+    "force_search": false,
+    "expected_path": "api",
+    "expected_status": "ok"
+  },
+  {
+    "question": "什么是维修完成率？",
+    "role_id": "province",
+    "force_search": true,
+    "expected_path": "search",
+    "expected_kinds": [
+      "pack"
+    ]
+  }
 ]

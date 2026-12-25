@@ -413,14 +413,19 @@ def engine_capabilities() -> dict:
     }
     active_id = pack_mod.active_pack_id()
     with appdb.db() as conn:
-        packs = [
-            {"id": r["id"], "name": r["name"], "version": r["version"], "active": r["id"] == active_id}
-            for r in conn.execute("SELECT id, name, version FROM packs WHERE tenant_id = ? ORDER BY created_at", (_tenant(),)).fetchall()
-        ]
+        packs = []
+        for r in conn.execute("SELECT id, name, version, description FROM packs WHERE tenant_id = ? ORDER BY created_at", (_tenant(),)).fetchall():
+            counts = {}
+            for key, table in (("metrics", "pack_metrics"), ("dimensions", "pack_dimensions"), ("apis", "pack_apis"), ("faqs", "pack_faqs"), ("roles", "pack_roles")):
+                counts[key] = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE pack_id = ?", (r["id"],)).fetchone()[0]
+            packs.append({
+                "id": r["id"], "name": r["name"], "version": r["version"], "description": r["description"],
+                "active": r["id"] == active_id, **counts,
+            })
     return {
         "name": "智问通用引擎",
         "tagline": "一个通用引擎，服务多个业务系统",
-        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色全部来自业务配置包；换包即换业务，各业务系统通过配置包、REST API、深链、iframe 或 MCP 接入。",
+        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色全部来自业务配置包；换包即换业务。已内置交通监管、零售经营、设备维保、政务热线四个业务包，各业务系统通过配置包、REST API、深链、iframe 或 MCP 接入。",
         "capabilities": [
             {"group": "理解与对话", "items": [
                 {"name": "语义解析", "desc": "时间、粒度、指标、维度、取值、术语、TopN、占比、明细、追问继承", "status": "ready"},
@@ -433,7 +438,7 @@ def engine_capabilities() -> dict:
             ]},
             {"group": "搜索与检索", "items": [
                 {"name": "综合搜索", "desc": "一次提问返回实体卡、指标块、知识卡、功能入口、API 卡、FAQ 多个结果块", "status": "ready"},
-                {"name": "实体检索", "desc": "企业/车辆/门店/商品等实体 LIKE 匹配 + 打分 + 行级权限过滤", "status": "ready"},
+                {"name": "实体检索", "desc": "配置化实体（企业/车辆/门店/商品/设备/区县/工单等）LIKE 匹配 + 打分 + 行级权限过滤", "status": "ready"},
                 {"name": "知识检索", "desc": "知识文档 + FAQ 二元组相似度检索，返回摘要与全文", "status": "ready"},
                 {"name": "功能导航", "desc": "哪里看/怎么打开 → 返回宿主系统功能入口卡", "status": "ready"},
                 {"name": "业务 API 工具", "desc": "关键词 + 参数抽取 + 归属校验 + 深链跳转", "status": "ready"},
@@ -454,13 +459,13 @@ def engine_capabilities() -> dict:
                 {"name": "能力缺口闭环", "desc": "未答问题进入缺口，可转示例或补充配置", "status": "ready"},
                 {"name": "反馈与纠正回流", "desc": "点赞/点踩；纠正 SQL 经护栏后回流为已验证示例", "status": "ready"},
                 {"name": "效果评测", "desc": "闭卷基准，执行准确率 + 路由准确率；按配置包独立评测", "status": "ready"},
-                {"name": "搜索评测", "desc": "10 题搜索/边界基准：实体、知识、功能、跨包、角色过滤与交易拒答", "status": "ready"},
+                {"name": "搜索评测", "desc": "搜索/边界基准：实体、知识、功能、跨包、角色过滤与交易拒答，覆盖四个业务包", "status": "ready"},
                 {"name": "报告导出", "desc": "单条消息/会话导出 Markdown 报告（结论、数据表、SQL、溯源、追问）", "status": "ready"},
             ]},
             {"group": "接入与开放", "items": [
                 {"name": "REST API", "desc": "POST /api/ask 问数、POST /api/search 纯检索，可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
                 {"name": "深链子模块", "desc": "API 工具返回 deep_link，问数结果一键跳转业务子模块", "status": "ready"},
-                {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务", "status": "ready"},
+                {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务（内置交通/零售/设备维保/政务热线）", "status": "ready"},
                 {"name": "iframe / 嵌入", "desc": "工作台可嵌入宿主系统；管理后台独立部署", "status": "ready"},
                 {"name": "企业嵌入 SDK", "desc": "zhiwen-embed.js + HMAC 签名令牌 + 示例宿主 + postMessage 双向通信", "status": "ready"},
                 {"name": "只读 MCP", "desc": "GET/POST /mcp + SSE + stdio 桥接 + OAuth client_credentials，不暴露交易或写操作", "status": "ready"},

@@ -388,7 +388,7 @@ def run_enterprise_http_checks(c: Checker, client: HttpClient) -> None:
     h = {"X-Tenant-Id": "e2e-tenant"}
     status, packs = _req_json(client.base, "GET", "/api/packs", headers=h)
     ids = {p["id"] for p in (packs or [])}
-    c.check("tenant packs cloned", status == 200 and "t-e2e-tenant-pack-demo" in ids and all(p.get("tenant_id") == "e2e-tenant" for p in packs or []), str(ids))
+    c.check("tenant packs cloned", status == 200 and {"t-e2e-tenant-pack-demo", "t-e2e-tenant-pack-retail", "t-e2e-tenant-pack-maintenance", "t-e2e-tenant-pack-gov"} <= ids and all(p.get("tenant_id") == "e2e-tenant" for p in packs or []), str(ids))
     status, active = _req_json(client.base, "GET", "/api/packs/active", headers=h)
     c.eq("tenant active pack", (active or {}).get("id"), "t-e2e-tenant-pack-demo")
     status, msg = _req_json(client.base, "POST", "/api/ask", {"question": "2026年各市的报警总数", "role_id": "province"}, headers=h)
@@ -471,14 +471,14 @@ def run_mcp_oauth_checks(c: Checker, client: HttpClient) -> None:
     ]
     proc = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "mcp_stdio.py"), "--url", client.base + "/mcp", "--token", token],
-        input="\n".join(lines) + "\n", capture_output=True, text=True, timeout=40, cwd=str(ROOT),
+        input="\n".join(lines) + "\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=40, cwd=str(ROOT), env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     out = []
     try:
         out = [json.loads(x) for x in proc.stdout.strip().splitlines() if x.strip()]
     except Exception:
         out = []
-    c.check("mcp stdio bridge real server", proc.returncode == 0 and len(out) == 2 and out[0].get("result", {}).get("serverInfo", {}).get("name") == "zhiwen" and len(out[1].get("result", {}).get("tools", [])) == 4, (proc.stderr or proc.stdout)[:200])
+    c.check("mcp stdio bridge real server", proc.returncode == 0 and len(out) == 2 and out[0].get("result", {}).get("serverInfo", {}).get("name") == "zhiwen" and len(out[1].get("result", {}).get("tools", [])) == 4, (proc.stderr or proc.stdout or "")[:200])
 
 
 def run_real_llm_checks(c: Checker, client: HttpClient, local_db: Path) -> None:
@@ -586,6 +586,18 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.check("retail hq metric", status == 200 and retail_hq.get("status") == "ok" and retail_hq.get("row_count") == 5)
     status, retail_store = client.json("POST", "/api/ask", {"question": "2026年各门店的销售额", "role_id": "store", "pack_id": "pack-retail"})
     c.check("retail store row-level", status == 200 and retail_store.get("row_count") == 1 and retail_store.get("rows", [[None]])[0][0] == "钟楼店")
+    status, maint = client.json("POST", "/api/ask", {"question": "2026年各车间的维修费用", "role_id": "all", "pack_id": "pack-maintenance"})
+    c.check("maintenance metric", status == 200 and maint.get("status") == "ok" and maint.get("row_count") == 4)
+    status, maint_role = client.json("POST", "/api/ask", {"question": "2026年各车间的维修费用", "role_id": "workshop1", "pack_id": "pack-maintenance"})
+    c.check("maintenance row-level", status == 200 and maint_role.get("row_count") == 1 and maint_role.get("rows", [[None]])[0][0] == "一号车间")
+    status, maint_api = client.json("POST", "/api/ask", {"question": "冲压机A现在状态如何？", "role_id": "all", "pack_id": "pack-maintenance"})
+    c.check("maintenance API", status == 200 and maint_api.get("path") == "api" and maint_api.get("status") == "ok")
+    status, gov = client.json("POST", "/api/ask", {"question": "2026年各区县的工单数", "role_id": "all", "pack_id": "pack-gov"})
+    c.check("gov metric", status == 200 and gov.get("status") == "ok" and gov.get("row_count") == 10)
+    status, gov_role = client.json("POST", "/api/ask", {"question": "2026年各区县的工单数", "role_id": "yanta", "pack_id": "pack-gov"})
+    c.check("gov row-level", status == 200 and gov_role.get("row_count") == 1 and gov_role.get("rows", [[None]])[0][0] == "雁塔区")
+    status, gov_api = client.json("POST", "/api/ask", {"question": "查一下工单 T20260001 的进度", "role_id": "all", "pack_id": "pack-gov"})
+    c.check("gov API", status == 200 and gov_api.get("path") == "api" and gov_api.get("status") == "ok")
     status, bad_role = client.json("POST", "/api/ask", {"question": "2026年各市的报警总数", "role_id": "no-such-role"})
     c.eq("unknown role 400", status, 400)
     status, bad_role2 = client.json("POST", "/api/ask", {"question": "2026年各市的报警总数", "role_id": "province", "pack_id": "pack-retail"})
@@ -613,6 +625,10 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.check("eval traffic 35/35", status == 200 and ev1.get("total") == 35 and ev1.get("passed") == 35 and ev1.get("accuracy") == 100.0 and ev1.get("pack_id") == "pack-demo", str(ev1)[:200])
     status, ev2 = client.json("POST", "/api/eval/run", {"mode": "local", "pack_id": "pack-retail"}, timeout=180)
     c.check("eval retail 13/13", status == 200 and ev2.get("total") == 13 and ev2.get("passed") == 13 and ev2.get("accuracy") == 100.0 and ev2.get("pack_id") == "pack-retail", str(ev2)[:200])
+    status, ev3 = client.json("POST", "/api/eval/run", {"mode": "local", "pack_id": "pack-maintenance"}, timeout=180)
+    c.check("eval maintenance 15/15", status == 200 and ev3.get("total") == 15 and ev3.get("passed") == 15 and ev3.get("accuracy") == 100.0 and ev3.get("pack_id") == "pack-maintenance", str(ev3)[:200])
+    status, ev4 = client.json("POST", "/api/eval/run", {"mode": "local", "pack_id": "pack-gov"}, timeout=180)
+    c.check("eval gov 16/16", status == 200 and ev4.get("total") == 16 and ev4.get("passed") == 16 and ev4.get("accuracy") == 100.0 and ev4.get("pack_id") == "pack-gov", str(ev4)[:200])
     status, last_retail = client.json("GET", "/api/eval/last?pack_id=pack-retail")
     c.check("eval last filtered by pack", status == 200 and last_retail.get("pack_id") == "pack-retail" and last_retail.get("passed") == 13)
     status, hist_retail = client.json("GET", "/api/eval/history?pack_id=pack-retail")
@@ -622,9 +638,9 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     status, ev_missing = client.json("POST", "/api/eval/run", {"mode": "local", "pack_id": "pack-missing"})
     c.eq("eval unknown pack 404", status, 404)
     status, sev = client.json("POST", "/api/eval/search", {}, timeout=180)
-    c.check("search eval 10/10", status == 200 and sev.get("total") == 10 and sev.get("passed") == 10 and sev.get("accuracy") == 100.0, str(sev)[:200])
+    c.check("search eval 16/16", status == 200 and sev.get("total") == 16 and sev.get("passed") == 16 and sev.get("accuracy") == 100.0, str(sev)[:200])
     status, sev_last = client.json("GET", "/api/eval/search/last")
-    c.check("search eval last", status == 200 and sev_last.get("total") == 10 and sev_last.get("passed") == 10)
+    c.check("search eval last", status == 200 and sev_last.get("total") == 16 and sev_last.get("passed") == 16)
 
     c.section("HTTP: pack lifecycle / dashboard / submodules / mock APIs")
     status, exported = client.json("GET", "/api/packs/pack-demo/export")
@@ -788,6 +804,16 @@ def run_browser_demo_chat(c: Checker, browser: Browser, base: str) -> None:
     ask_in_page(browser, "2026年各品类的销售额", 1)
     c.check("retail pack answers in UI", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('销售额'))"))
     browser.screenshot("04-retail-pack")
+    browser.eval_js("""(() => { const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'pack-maintenance'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-maintenance' && document.body.innerText.includes('设备维保分析')", 30)
+    ask_in_page(browser, "2026年各车间的维修费用", 1)
+    c.check("maintenance pack answers in UI", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('维修费用'))"))
+    browser.screenshot("18-maintenance-pack")
+    browser.eval_js("""(() => { const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'pack-gov'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-gov' && document.body.innerText.includes('政务服务热线分析')", 30)
+    ask_in_page(browser, "2026年各区县的工单数", 1)
+    c.check("gov pack answers in UI", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('工单数'))"))
+    browser.screenshot("19-gov-pack")
     browser.eval_js("""(() => { const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'pack-demo'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
     browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-demo' && document.body.innerText.includes('企业车辆')", 30)
     c.check("pack switch back to traffic", browser.eval_js("document.querySelector('.pack-select').value === 'pack-demo'"))

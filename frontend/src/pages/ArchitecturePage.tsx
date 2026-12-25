@@ -35,7 +35,7 @@ type Capabilities = {
   systems: SystemItem[];
   integration_modes: IntegrationMode[];
   pack: Record<string, any>;
-  packs: { id: string; name: string; version: string; active: boolean }[];
+  packs: { id: string; name: string; version: string; description?: string; active: boolean; metrics?: number; dimensions?: number; apis?: number; faqs?: number; roles?: number }[];
 };
 
 export default function ArchitecturePage() {
@@ -113,9 +113,11 @@ export default function ArchitecturePage() {
         </Layer>
         <Layer title="⑤ 数据与业务系统" icon={Database}>
           <div className="arch-boxes" style={{ gridTemplateColumns: '1fr' }}>
-            <Box t="交通演示库（pack-demo）" d="陕西「两客一危一重」6 张表：报警事实、车辆月度事实、车辆/企业/地市/驾驶员维度" />
-            <Box t="零售演示库（pack-retail）" d="12 门店、30 商品、30,447 条销售明细；验证「换包即换业务」" accent />
-            <Box t="业务系统 API" d="车辆实时定位、车辆档案、企业档案、驾驶员档案、门店客流、门店档案（演示为 mock://，可切换真实 HTTP）" />
+            {(caps?.packs || []).map((p) => (
+              <Box key={p.id} t={`${p.name}（${p.id}）`} d={p.description || `${p.metrics ?? 0} 指标 · ${p.dimensions ?? 0} 维度 · ${p.apis ?? 0} 业务 API`} accent={p.active} />
+            ))}
+            {!caps && <Box t="业务配置包" d="交通监管、零售经营、设备维保、政务热线四个内置业务包；换包即换业务" />}
+            <Box t="业务系统 API" d="车辆定位/档案、门店客流/档案、设备状态/档案、工单进度/部门值班（演示为 mock://，可切换真实 HTTP）" />
             <Box t="LLM 网关（可选）" d="OpenAI 兼容接口：DeepSeek / Qwen / GPT / vLLM / Ollama；未配置或失败时自动回退本地引擎" />
             <Box t="JimuReport 集成" d="报表/大屏呈现层：问数结果可导出为积木数据集配置，通过 iframe/链接嵌入积木报表与仪表盘" />
           </div>
@@ -166,7 +168,7 @@ export default function ArchitecturePage() {
             <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>已加载业务包：</span>
               {caps.packs.map((p) => (
-                <span key={p.id} className={`context-chip ${p.active ? 'active' : ''}`}>{p.name}{p.active ? '（当前）' : ''}</span>
+                <span key={p.id} className={`context-chip ${p.active ? 'active' : ''}`}>{p.name}{p.active ? '（当前）' : ''}{typeof p.metrics === 'number' ? ` · ${p.metrics} 指标` : ''}</span>
               ))}
             </div>
           </>
@@ -198,7 +200,7 @@ export default function ArchitecturePage() {
           <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9, fontSize: 13 }}>
             <li><strong>确定性优先</strong>：高频问题走配置化语义层，不依赖模型「猜」口径；LLM 只做受控增强。2026 年多项研究（AtScale、dbt、SMQ 语义层智能体）均表明语义层比换模型更能提升准确率。</li>
             <li><strong>可离线</strong>：未配置大模型时，语义解析、综合搜索、对话层、SQL 编译、结论生成全部可运行。</li>
-            <li><strong>业务无关</strong>：引擎代码不含任何交通行业词汇，换一个配置包即可服务零售、保险等场景。</li>
+            <li><strong>业务无关</strong>：引擎代码不含任何行业词汇，换一个配置包即可服务零售、设备维保、政务热线等场景；内置 4 个业务包均通过 100% 基准。</li>
             <li><strong>可解释</strong>：每次路由的候选、得分、阈值、规则命中、结果块与 SQL 全部可追溯。</li>
             <li><strong>可治理</strong>：只读连接 + AST 护栏 + 行级/列级权限 + 全量审计 + 能力缺口闭环。</li>
           </ul>

@@ -7,8 +7,12 @@ from pathlib import Path
 
 from . import appdb, config, datasources, demo_apis, pack  # noqa: F401  (registers demo mock handlers)
 from .demo_pack import build_demo_pack
+from .gov_pack import build_gov_pack
+from .maintenance_pack import build_maintenance_pack
 from .retail_pack import build_retail_pack
 from .seed_demo import build_demo_db
+from .seed_gov import build_gov_db
+from .seed_maintenance import build_maintenance_db
 from .seed_retail import build_retail_db
 
 
@@ -48,6 +52,8 @@ def seed_app(force_demo_data: bool = False) -> None:
 
     _upgrade_demo_pack(demo_pack)
     _seed_retail()
+    _seed_maintenance()
+    _seed_gov()
 
     defaults = {
         "engine_mode": config.DEFAULT_ENGINE_MODE,
@@ -122,6 +128,60 @@ def _seed_retail() -> None:
     pack.insert_pack(data, pack_id="pack-retail", version=data["version"], is_builtin=True)
     pack.snapshot_pack("pack-retail", "初始零售示例配置包")
     _seed_eval_cases("pack-retail", config.BACKEND_DIR / "app" / "retail_benchmark.json")
+
+
+def _seed_maintenance() -> None:
+    db_path = config.DATA_DIR / "demo_maintenance.db"
+    if not db_path.exists():
+        build_maintenance_db(db_path)
+    datasources.register_datasource(
+        "演示数据源 · 设备维保分析", "sqlite", str(db_path),
+        "第三个业务配置包的数据源：4 个车间、24 台设备、约 1,400 条维修工单（2025-01 至 2026-11）",
+        is_demo=True, ds_id="ds-maintenance",
+    )
+    with appdb.db() as conn:
+        exists = conn.execute("SELECT 1 FROM packs WHERE id = 'pack-maintenance'").fetchone() is not None
+    if exists:
+        return
+    conn = sqlite3.connect(db_path)
+    try:
+        data = build_maintenance_pack(conn)
+    finally:
+        conn.close()
+    data["name"] = data["meta"]["name"]
+    data["version"] = data["meta"]["version"]
+    data["description"] = data["meta"]["description"]
+    data["datasource_id"] = "ds-maintenance"
+    pack.insert_pack(data, pack_id="pack-maintenance", version=data["version"], is_builtin=True)
+    pack.snapshot_pack("pack-maintenance", "初始设备维保配置包")
+    _seed_eval_cases("pack-maintenance", config.BACKEND_DIR / "app" / "maintenance_benchmark.json")
+
+
+def _seed_gov() -> None:
+    db_path = config.DATA_DIR / "demo_gov.db"
+    if not db_path.exists():
+        build_gov_db(db_path)
+    datasources.register_datasource(
+        "演示数据源 · 政务服务热线", "sqlite", str(db_path),
+        "第四个业务配置包的数据源：10 个区县、10 个承办部门、约 3,000 条 12345 热线工单（2025-01 至 2026-11）",
+        is_demo=True, ds_id="ds-gov",
+    )
+    with appdb.db() as conn:
+        exists = conn.execute("SELECT 1 FROM packs WHERE id = 'pack-gov'").fetchone() is not None
+    if exists:
+        return
+    conn = sqlite3.connect(db_path)
+    try:
+        data = build_gov_pack(conn)
+    finally:
+        conn.close()
+    data["name"] = data["meta"]["name"]
+    data["version"] = data["meta"]["version"]
+    data["description"] = data["meta"]["description"]
+    data["datasource_id"] = "ds-gov"
+    pack.insert_pack(data, pack_id="pack-gov", version=data["version"], is_builtin=True)
+    pack.snapshot_pack("pack-gov", "初始政务服务热线配置包")
+    _seed_eval_cases("pack-gov", config.BACKEND_DIR / "app" / "gov_benchmark.json")
 
 
 def _seed_eval_cases(pack_id: str, path: Path | None = None) -> None:

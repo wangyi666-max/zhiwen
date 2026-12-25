@@ -1,7 +1,7 @@
 # 07 · 数据模型与 API 设计
 
-> 对应代码：`backend/app/appdb.py`、`seed_demo.py`、`seed_retail.py`、`main.py`、`demo_pack.py`、`retail_pack.py`
-> 三套库：**应用库** `data/app.db`（配置、会话、审计、评测）与两套**演示业务库** `data/demo_transport.db`（交通监管）、`data/demo_retail.db`（零售经营），后两者均为只读分析数据。
+> 对应代码：`backend/app/appdb.py`、`seed_demo.py`、`seed_retail.py`、`seed_maintenance.py`、`seed_gov.py`、`main.py`、`demo_pack.py`、`retail_pack.py`、`maintenance_pack.py`、`gov_pack.py`
+> 五套库：**应用库** `data/app.db`（配置、会话、审计、评测）与四套**演示业务库** `data/demo_transport.db`（交通监管）、`data/demo_retail.db`（零售经营）、`data/demo_maintenance.db`（设备维保）、`data/demo_gov.db`（政务服务热线），后四者均为只读分析数据。
 
 ---
 
@@ -360,9 +360,23 @@ erDiagram
 
 > 零售库用于证明「换包即换业务」：同一套引擎、对话层、管理后台与评测框架，仅切换配置包（`pack-retail`）与数据源（`ds-retail`）。
 
+### 3.5 设备维保演示库（`data/demo_maintenance.db`）
+
+- `dim_workshop`：4 个车间（西安/宝鸡/咸阳/渭南），含负责人。
+- `dim_device`：24 台设备（冲压机/焊接机/包装机/数控机床/注塑机/装配线），含类型、车间、状态、厂商、安装日期。
+- `fact_repair`：约 1,400 条维修工单（2025-01 至 2026-11），含维修类型（大修/小修/保养）、故障类型、费用、维修时长、停机时长、状态、技师。
+- 配置包 `pack-maintenance`：12 指标、8 维度、5 术语、6 示例、2 业务 API（设备状态/设备档案）、3 FAQ、3 角色（全部车间/一号车间主任/系统管理员）、15 题基准。
+
+### 3.6 政务服务热线演示库（`data/demo_gov.db`）
+
+- `dim_district`：10 个区县（雁塔/碑林/莲湖/未央/长安/高新/经开/曲江/浐灞/国际港务区），含人口、区域类型。
+- `dim_department`：10 个承办部门（交通/市场监管/住建/教育/卫健/城管/人社/生态环境/公安/水务），含类别、联系电话。
+- `fact_ticket`：约 3,000 条 12345 热线工单（2025-01 至 2026-11），含受理时间、区县、部门、工单类型、渠道、紧急程度、状态、满意度、办理时长、时限、是否逾期、是否重复投诉。
+- 配置包 `pack-gov`：12 指标、8 维度、6 术语、6 示例、2 业务 API（工单进度查询/部门值班信息）、3 FAQ、3 角色（全部区县/雁塔区专员/系统管理员）、16 题基准。
+
 ---
 
-## 4. 指标口径（内置交通包 24 个 + 零售包 10 个）
+## 4. 指标口径（内置交通 24 + 零售 10 + 设备维保 12 + 政务热线 12）
 
 | # | 指标 | 基表 | 表达式 | 格式/单位 |
 |---|---|---|---|---|
@@ -409,6 +423,14 @@ erDiagram
 | 10 | 门店数 | fact_sales | `COUNT(DISTINCT f.store_id)` | integer / 家 |
 
 零售包同时配置 7 个维度（门店、城市、门店类型、品类、商品、渠道、品牌）、3 个术语（大单、促销商品、会员）、3 个示例、2 个业务 API（门店实时客流、门店档案）、3 条 FAQ、3 个角色（总部运营、钟楼店店长、系统管理员）与 13 道评测题。
+
+### 4.2 设备维保包指标（`pack-maintenance`，12 个）
+
+维修工单数、维修费用、平均维修时长、平均停机时长、维修完成率、待处理工单数、大修费用、平均单次维修费用、单台设备维修费用、故障设备数、保养工单数、设备总数；维度 8 个（车间、城市、设备类型、设备、维修类型、故障类型、工单状态、设备状态）；术语 5 个（大修、小修、保养、待处理、已完成）。
+
+### 4.3 政务热线包指标（`pack-gov`，12 个）
+
+工单数、已办结工单数、按时办结率、平均办理时长、满意度、逾期工单数、重复投诉数、紧急工单数、办理中工单数、按期办结工单数、特急工单数、承办部门数；维度 8 个（区县、承办部门、部门类别、工单类型、渠道、紧急程度、工单状态、区县类型）；术语 6 个（紧急工单、特急工单、逾期工单、重复投诉、已办结、办理中）。
 
 ---
 
@@ -612,11 +634,11 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | POST | `/api/gaps/{id}/dismiss` | 忽略缺口 |
 | POST | `/api/gaps/{id}/to-example` | 缺口转示例。Body：`{sql}`；校验通过后写入示例库 |
 | GET | `/api/feedback?limit=` | 反馈列表（关联问题与路径） |
-| GET | `/api/eval/cases` | 当前包评测题（交通 35 题 / 零售 13 题） |
+| GET | `/api/eval/cases` | 当前包评测题（交通 35 / 零售 13 / 设备维保 15 / 政务热线 16 题） |
 | POST | `/api/eval/run` | 运行评测。Body：`{mode?, pack_id?}`；返回 `{total, passed, accuracy, routing_accuracy, details}`；按 `pack_id` 使用对应配置包与基准题 |
 | GET | `/api/eval/last` | 最近一次评测 |
 | GET | `/api/eval/history` | 评测历史（含各包历史记录） |
-| POST | `/api/eval/search` | 运行搜索/边界基准（10 题）。Body：`{pack_id?}`；返回 `{total, passed, accuracy, details}` |
+| POST | `/api/eval/search` | 运行搜索/边界基准（16 题）。Body：`{pack_id?}`；返回 `{total, passed, accuracy, details}` |
 | GET | `/api/eval/search/last` | 最近一次搜索评测结果 |
 
 ### 5.6 系统与演示宿主
@@ -676,6 +698,8 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | `eval_runs` | 保留最近 100 次 | 随应用库 |
 | 演示库 `demo_transport.db` | 可由 `seed_demo.py` 重建 | 无需备份 |
 | 演示库 `demo_retail.db` | 可由 `seed_retail.py` 重建 | 无需备份 |
+| 演示库 `demo_maintenance.db` | 可由 `seed_maintenance.py` 重建 | 无需备份 |
+| 演示库 `demo_gov.db` | 可由 `seed_gov.py` 重建 | 无需备份 |
 
 ---
 
@@ -710,7 +734,7 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 - 新增 `tenants(id, name, created_at)`。
 - `datasources/packs/sessions/feedback/gaps/audit_logs/eval_cases/eval_runs/search_eval_runs/action_requests` 增加 `tenant_id`（默认 `default`），`init_db()` 自动 `ALTER TABLE` 迁移。
 - 租户设置键：`tenant:<tid>:active_pack_id`；默认租户沿用 `active_pack_id`。
-- 新租户首次访问自动克隆 `pack-demo` / `pack-retail` 为 `t-<tid>-pack-demo` / `t-<tid>-pack-retail`，并复制评测集；演示数据源为共享合成库，生产租户应绑定独立数据源。
+- 新租户首次访问按 `is_builtin` 动态克隆全部内置包（`pack-demo` / `pack-retail` / `pack-maintenance` / `pack-gov`）为 `t-<tid>-<pack_id>`，并复制评测集；演示数据源为共享合成库，生产租户应绑定独立数据源。
 
 ### 8.4 Action 网关 API（`backend/app/actions.py`）
 

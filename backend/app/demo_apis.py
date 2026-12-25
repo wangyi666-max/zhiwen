@@ -176,3 +176,95 @@ register_mock_handler("enterprise_profile", _mock_enterprise_profile)
 register_mock_handler("driver_profile", _mock_driver_profile)
 register_mock_handler("store_traffic", _mock_store_traffic)
 register_mock_handler("store_profile", _mock_store_profile)
+
+
+def _mock_device_status(params: dict, ds: dict) -> dict:
+    device = params.get("device") or params.get("device_name") or ""
+    conn = open_ro_conn(ds)
+    try:
+        row = conn.execute(
+            "SELECT d.device_id, d.device_name, d.device_type, d.status, d.manufacturer, d.install_date, w.workshop_name "
+            "FROM dim_device d LEFT JOIN dim_workshop w ON w.workshop_id = d.workshop_id "
+            "WHERE d.device_name = ? OR d.device_id = ?",
+            (device, device),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"未找到设备：{device}"}
+        did = row["device_id"]
+        last = conn.execute("SELECT MAX(repair_date) FROM fact_repair WHERE device_id = ?", (did,)).fetchone()[0]
+        open_orders = conn.execute("SELECT COUNT(*) FROM fact_repair WHERE device_id = ? AND status != '已完成'", (did,)).fetchone()[0]
+    finally:
+        conn.close()
+    data = dict(row)
+    data.update({"last_repair_date": last or "", "open_orders": open_orders, "source": "设备物联平台（模拟）"})
+    return {"ok": True, "data": data}
+
+
+def _mock_device_profile(params: dict, ds: dict) -> dict:
+    device = params.get("device") or params.get("device_name") or ""
+    conn = open_ro_conn(ds)
+    try:
+        row = conn.execute(
+            "SELECT d.device_id, d.device_name, d.device_type, d.status, d.manufacturer, d.install_date, w.workshop_name, w.city "
+            "FROM dim_device d LEFT JOIN dim_workshop w ON w.workshop_id = d.workshop_id "
+            "WHERE d.device_name = ? OR d.device_id = ?",
+            (device, device),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"未找到设备：{device}"}
+        did = row["device_id"]
+        cnt = conn.execute("SELECT COUNT(*) FROM fact_repair WHERE device_id = ? AND repair_date >= '2026-01-01' AND repair_date < '2027-01-01'", (did,)).fetchone()[0]
+        cost = conn.execute("SELECT COALESCE(SUM(cost), 0) FROM fact_repair WHERE device_id = ? AND repair_date >= '2026-01-01' AND repair_date < '2027-01-01'", (did,)).fetchone()[0]
+    finally:
+        conn.close()
+    data = dict(row)
+    data.update({"repair_count_2026": cnt, "repair_cost_2026": round(float(cost), 2)})
+    return {"ok": True, "data": data}
+
+
+def _mock_ticket_status(params: dict, ds: dict) -> dict:
+    ticket_no = (params.get("ticket_no") or params.get("ticket") or "").upper()
+    conn = open_ro_conn(ds)
+    try:
+        row = conn.execute(
+            "SELECT t.ticket_id, t.status, t.category, t.channel, t.urgency, t.created_date, t.handle_hours, t.satisfaction, "
+            "d.district_name, p.dept_name FROM fact_ticket t "
+            "LEFT JOIN dim_district d ON d.district_id = t.district_id "
+            "LEFT JOIN dim_department p ON p.dept_id = t.dept_id WHERE upper(t.ticket_id) = ?",
+            (ticket_no,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return {"ok": False, "error": f"未找到工单：{ticket_no}（示例：T20260001）"}
+    data = dict(row)
+    data["source"] = "12345 热线工单系统（模拟）"
+    return {"ok": True, "data": data}
+
+
+def _mock_dept_duty(params: dict, ds: dict) -> dict:
+    dept = params.get("dept") or params.get("dept_name") or ""
+    conn = open_ro_conn(ds)
+    try:
+        row = conn.execute(
+            "SELECT dept_id, dept_name, category, contact FROM dim_department WHERE dept_name = ? OR dept_id = ?",
+            (dept, dept),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"未找到承办部门：{dept}"}
+        did = row["dept_id"]
+        today_open = conn.execute(
+            "SELECT COUNT(*) FROM fact_ticket WHERE dept_id = ? AND status = '办理中' AND created_date >= ? AND created_date < ?",
+            (did, config.DATA_AS_OF.isoformat(), (config.DATA_AS_OF + timedelta(days=1)).isoformat()),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    data = dict(row)
+    data.update({"on_duty_person": ["王敏", "李强", "张涛", "刘芳", "陈伟"][hash_int(did, 5)], "today_open_tickets": today_open, "source": "部门值班系统（模拟）"})
+    return {"ok": True, "data": data}
+
+
+register_mock_handler("device_status", _mock_device_status)
+register_mock_handler("device_profile", _mock_device_profile)
+register_mock_handler("ticket_status", _mock_ticket_status)
+register_mock_handler("dept_duty", _mock_dept_duty)

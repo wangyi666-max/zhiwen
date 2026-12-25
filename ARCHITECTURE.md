@@ -1,0 +1,246 @@
+# 智问 ZhiWen · 整体架构说明（给汇报与评审看）
+
+> 一句话：**智问是一个业务无关的「搜索 + 问数 + 分析」引擎，外面套一个独立管理后台；行业差异全部放在业务配置包里，换包即换业务。**
+>
+> 当前内置四个业务包：**交通监管、零售经营、设备维保（制造业）、政务服务热线（12345）**。四个包共用同一套引擎、同一套后台、同一套评测与权限体系，基准全部 100%。
+
+---
+
+## 1. 先用大白话说清楚
+
+智问不是某一个行业的 BI 报表，也不是交易系统。它做三件事：
+
+1. **搜**：输入一句话，同时检索指标、实体（企业/车辆/门店/商品/设备/区县/工单）、知识文档、业务接口、功能入口和 FAQ。
+2. **问**：用中文问数据，引擎按配置好的指标口径编译 SQL、校验护栏、只读执行，返回图表 + 结论 + 可核对的 SQL + 溯源。
+3. **管**：在独立后台里配置指标、维度、术语、示例、API、FAQ、路由、角色、实体、知识、功能入口；支持导入导出、校验、快照、回滚、评测、审计、能力缺口闭环。
+
+**它不做什么**：订票、支付、下单、退款、审批、删除/修改数据等交易或写操作，一律明确拒答；确需写操作时走独立的 **Action 网关**（申请 → 管理员审批 → 执行 → 回滚 → 审计），不混入问数、搜索或 MCP。
+
+---
+
+## 2. 一张总架构图
+
+```mermaid
+flowchart TB
+  subgraph Access["① 接入与交互层"]
+    A1["智能搜索工作台 /chat"]
+    A2["管理后台 /admin（14 模块）"]
+    A3["示例宿主：监管大屏 / 子模块"]
+    A4["企业嵌入 SDK + iframe + postMessage"]
+    A5["开放 REST API /api/ask /api/search"]
+    A6["只读 MCP /mcp（HTTP / SSE / stdio）"]
+    A7["写操作 Action 网关 /actions"]
+  end
+
+  subgraph Dialog["② 对话与综合搜索层（确定性规则）"]
+    D1["闲聊 / 能力卡 / 澄清 / 拒答"]
+    D2["复合问题拆解 / 指代与上下文 / 归因分析"]
+    D3["实体 / 知识 / 功能 / API / FAQ 多源检索"]
+    D4["搜索 / 交易边界"]
+  end
+
+  subgraph Engine["③ 问数引擎（业务无关核心）"]
+    E1["语义解析 planner"]
+    E2["决策路由 retrieval"]
+    E3["执行：语义层 SQL / 受控 Text2SQL / API / 示例 / FAQ"]
+    E4["SQL 护栏 sql_guard"]
+    E5["结果增强：图表 / 结论 / 追问 / 脱敏"]
+  end
+
+  subgraph Config["④ 业务配置包 + 数据源"]
+    C1["指标 / 维度 / 术语 / 示例 / API / FAQ"]
+    C2["路由 / 角色行级列级 / 实体 / 知识 / 功能入口"]
+    C3["数据源：SQLite / PostgreSQL / MySQL / 达梦方言"]
+  end
+
+  subgraph Gov["⑤ 治理与运营"]
+    G1["配置包导入导出 / 校验 / 快照 / 回滚"]
+    G2["审计 / 反馈 / 纠正 SQL / 能力缺口"]
+    G3["效果评测 / 搜索评测 / 报告导出"]
+    G4["SSO / 多租户 / 嵌入令牌 / MCP OAuth / 模型设置"]
+  end
+
+  Access --> Dialog --> Engine --> Config
+  Engine --> Gov
+  Gov --> Config
+```
+
+**五条回答路径**：语义层指标查询（确定性 SQL 编译）、受控 Text2SQL（LLM + 护栏 + 自修复 + 回退）、业务 API 工具（含深链）、示例复用、知识问答；低置信度澄清，超范围拒答并记录能力缺口。
+
+---
+
+## 3. 六个层次分别是什么
+
+| 层 | 负责什么 | 关键代码 |
+|---|---|---|
+| ① 接入与交互 | 工作台、管理后台、示例宿主、嵌入 SDK、REST API、MCP、Action 页 | `frontend/src/`、`backend/app/main.py`、`embed.py`、`mcp.py`、`actions.py` |
+| ② 对话与综合搜索 | 闲聊/能力卡、复合拆解、指代、归因、多源检索、交易边界 | `conversation.py`、`retrieval.py`、`insights.py` |
+| ③ 问数引擎 | 语义解析、路由、SQL 编译、受控 Text2SQL、护栏、结论/图表 | `planner.py`、`engine.py`、`llm.py`、`sql_guard.py` |
+| ④ 业务配置包 | 指标、维度、术语、示例、API、FAQ、路由、角色、实体、知识、功能入口 | `pack.py`、`demo_pack.py`、`retail_pack.py`、`maintenance_pack.py`、`gov_pack.py` |
+| ⑤ 数据源 | SQLite 演示库、PostgreSQL/MySQL、达梦方言适配、真实 HTTP 业务 API | `datasources.py`、`seed_*.py`、`demo_apis.py` |
+| ⑥ 治理与运营 | 配置包生命周期、评测、审计、反馈、缺口、SSO、多租户、嵌入令牌、MCP OAuth | `appdb.py`、`evaluation.py`、`auth.py`、`tenant.py`、`mcp_oauth.py`、`embed.py` |
+
+---
+
+## 4. 一次提问的完整链路
+
+```mermaid
+sequenceDiagram
+  participant U as 用户
+  participant UI as 工作台 / API / 嵌入
+  participant D as 对话与搜索层
+  participant E as 问数引擎
+  participant P as 业务配置包
+  participant DB as 只读数据源
+  participant G as 治理与审计
+
+  U->>UI: 中文问题 + 角色 + 会话
+  UI->>D: /api/ask 或 /api/search
+  D->>D: 交易边界检查 / 闲聊 / 复合拆解 / 指代 / 归因
+  D->>E: 单问题进入引擎
+  E->>P: 读取指标、维度、术语、示例、路由、角色
+  E->>E: 解析 → 候选打分 → 路由裁决
+  E->>DB: 语义层 SQL（护栏校验后只读执行）
+  E->>E: 图表 / 结论 / 追问 / 脱敏
+  E->>G: 写审计、消息、缺口、评测
+  G-->>UI: 结果块 + SQL + 溯源
+  UI-->>U: 图表 / 表格 / 结论 / 可核对 SQL
+```
+
+**关键点**：模型只做「理解与表达」的受控增强；口径与计算由配置包和确定性编译器负责。没有配置大模型时，本地确定性引擎可以完整运行；配置 OpenAI 兼容模型后，低置信度问题才交给受控 Text2SQL，失败自动回退。
+
+---
+
+## 5. 四个内置业务包（同一引擎，不同行业）
+
+| 业务包 | 行业 | 数据源 | 指标 | 维度 | 业务 API | 角色 | 基准 |
+|---|---|---|---:|---:|---:|---:|---|
+| `pack-demo` 陕西省两客一危一重安全监测 | 交通监管 | `demo_transport.db`：6 表、1,500 车、60 企业、52,553 条报警 | 24 | 15 | 4 | 4 | 35/35 |
+| `pack-retail` 零售经营分析 | 零售 | `demo_retail.db`：3 表、12 门店、30 商品、约 3 万条销售明细 | 10 | 7 | 2 | 3 | 13/13 |
+| `pack-maintenance` 设备维保分析 | 制造业 | `demo_maintenance.db`：3 表、4 车间、24 台设备、约 1,400 条维修工单 | 12 | 8 | 2 | 3 | 15/15 |
+| `pack-gov` 政务服务热线分析 | 政务 | `demo_gov.db`：3 表、10 区县、10 部门、约 3,000 条热线工单 | 12 | 8 | 2 | 3 | 16/16 |
+
+另有 **搜索/边界基准 16 题**（实体、知识、功能、跨包、角色过滤、交易拒答、API、新业务包），四个包合计 **79 题闭卷基准全部 100%**。
+
+**每个包都验证了同一组能力**：指标问答、维度分组、TopN、时间趋势、业务术语、业务 API、FAQ、实体检索、行级权限、归因分析、指代追问、复合问题、跨业务频道建议。新增行业不需要改引擎代码，只需要新增一个配置包和数据源。
+
+---
+
+## 6. 为什么说「换包即换业务」
+
+业务配置包是一个可导入导出的 JSON，包含：
+
+- **指标**：名称、别名、口径说明、SQL 表达式、基表、格式、单位
+- **维度**：字段引用、取值字典、取值别名、实体/分类类型
+- **术语与规则**：业务术语 → 筛选条件 / 时间口径（如「两客一危」「大单」「大修」「紧急工单」）
+- **示例问答**：已验证的 Q→SQL，用于示例复用与 LLM few-shot
+- **业务 API 工具**：名称、关键词、参数、返回字段、深链模板
+- **知识文档 / FAQ**：口径解释、业务概念、政策依据
+- **实体 / 功能入口**：企业/车辆/门店/商品/设备/区县/工单等实体卡；宿主系统功能导航
+- **路由与角色权限**：阈值、权重、硬规则；行级规则、列级脱敏
+- **首页文案与示例**：`home_title` / `home_subtitle` / `home_hint` / `home_examples`
+
+**新增一个行业的 5 步**：
+
+1. 准备只读数据源（SQLite 文件或 PostgreSQL/MySQL 连接）。
+2. 在管理后台「业务配置包」里新建/导入配置包，配置指标、维度、术语、示例、API、FAQ、路由、角色。
+3. 在「数据字典」里补表/字段注释，在「角色权限」里配行级/列级规则。
+4. 在「效果评测」里导入 10–50 道闭卷题，跑执行准确率与路由准确率。
+5. 在顶部业务频道切换即可使用；需要嵌入宿主时用 `zhiwen-embed.js` 或 REST API / MCP 接入。
+
+> 现有四个包就是按这个流程接入的；其中设备维保、政务热线是 2.3.0 新增的第三、第四个内置包，用来证明引擎不局限于交通和零售。
+
+---
+
+## 7. 代码目录地图
+
+```text
+zhiwen/
+├─ backend/
+│  ├─ app/
+│  │  ├─ main.py             FastAPI 入口、REST API、静态资源、中间件
+│  │  ├─ engine.py           问数主流程（对话→解析→路由→执行→增强→审计）
+│  │  ├─ conversation.py     闲聊/复合/指代/归因/交易边界
+│  │  ├─ planner.py          语义解析与 SQL 编译
+│  │  ├─ retrieval.py        候选生成与路由打分
+│  │  ├─ sql_guard.py        AST 护栏与只读执行
+│  │  ├─ llm.py              OpenAI 兼容模型与受控 Text2SQL
+│  │  ├─ pack.py             配置包读写、校验、快照、回滚、租户克隆
+│  │  ├─ demo_pack.py        交通业务包
+│  │  ├─ retail_pack.py      零售业务包
+│  │  ├─ maintenance_pack.py 设备维保业务包
+│  │  ├─ gov_pack.py         政务服务热线业务包
+│  │  ├─ seed_demo.py / seed_retail.py / seed_maintenance.py / seed_gov.py
+│  │  ├─ datasources.py      数据源注册与 introspection
+│  │  ├─ demo_apis.py        演示用 mock 业务 API 适配器
+│  │  ├─ auth.py             OIDC / SAML SSO 与会话
+│  │  ├─ tenant.py           多租户上下文
+│  │  ├─ actions.py          写操作 Action 网关
+│  │  ├─ mcp.py / mcp_oauth.py  只读 MCP 与 OAuth
+│  │  ├─ embed.py            嵌入令牌
+│  │  ├─ evaluation.py       基准评测与搜索评测
+│  │  └─ report.py           Markdown 报告导出
+│  └─ tests/                 148 个 pytest 用例（含真实 PostgreSQL/MySQL 条件用例）
+├─ frontend/
+│  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
+│  ├─ src/admin/             后台配置与运营模块
+│  └─ public/                zhiwen-embed.js、embed-demo.html
+├─ scripts/                  启动/重置、E2E、压测、mock OIDC/SAML/JimuReport、MCP stdio
+├─ docs/                     00–18 文档 + 30 张历史截图 + 19 张 E2E 截图
+├─ data/                     运行时数据库（*.db 不入库）
+└─ .github/                  CI、Issue/PR 模板
+```
+
+---
+
+## 8. 部署与集成方式
+
+| 方式 | 适用场景 | 入口 |
+|---|---|---|
+| 单服务部署 | Demo / 试点：FastAPI 同时托管 API 与前端构建产物 | `uvicorn app.main:app --host 127.0.0.1 --port 8000` |
+| REST API | IM、门户、第三方系统、Agent 调用 | `POST /api/ask`、`POST /api/search` |
+| 嵌入 SDK / iframe | 宿主系统内嵌工作台，支持角色/业务包/跳转/结果回调 | `/zhiwen-embed.js`、`/embed-demo.html` |
+| 只读 MCP | 外部 AI 客户端读取搜索、问数、指标、配置包元信息 | `/mcp`、`/mcp/sse`、`scripts/mcp_stdio.py` |
+| Action 网关 | 需要写操作时，独立申请/审批/执行/回滚/审计 | `/actions`、`/api/actions*` |
+| JimuReport 并排 | 报表/大屏呈现层，独立 iframe 并排，不修改其源码 | `/jimu`、`/api/integrations/jimu` |
+
+**生产建议**：HTTPS + 反向代理、`ZHIWEN_AUTH_REQUIRED=1` 接企业 IdP、`ZHIWEN_EMBED_SECRET` 开启嵌入签名令牌、`ZHIWEN_MCP_REQUIRE_AUTH=1` 开启 MCP OAuth、PostgreSQL/MySQL 替换 SQLite、连接池与缓存、日志/监控/备份。
+
+---
+
+## 9. 安全与权限
+
+- **SQL 护栏**：sqlglot AST 校验，只允许单条 SELECT、表白名单、禁止 DDL/DML、自动 LIMIT、只读连接、超时中断。
+- **权限**：行级规则在 SQL 编译阶段注入；列级脱敏；API 与实体检索归属校验；未知角色严格拒绝。
+- **交易边界**：订票、支付、下单、退款、审批、删除/修改数据等明确拒答，所有 `force` 模式不可绕过。
+- **SSO**：OIDC Authorization Code + PKCE + JWKS/ID Token 校验；SAML 2.0 SP 签名断言校验；HMAC 会话 Cookie；SSO 角色不可由请求体提权。
+- **多租户**：`X-Tenant-Id` / 会话 / 嵌入令牌 / MCP token 租户上下文；配置包、会话、审计、缺口、评测、Action 全隔离；新租户自动克隆四个内置包。
+- **嵌入**：HMAC-SHA256 签名令牌；生产模式必须携带有效 token；postMessage origin 校验与 ready 前队列。
+- **审计**：问题、路径、SQL、角色、耗时、候选得分、结果块、上下文全量落库；反馈与纠正 SQL 回流。
+
+---
+
+## 10. 当前完成度与边界
+
+**已完成并验证**：四个内置业务包、综合搜索/对话层、五条回答路径、管理后台 14 模块、配置包生命周期、评测体系、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E。
+
+**仍需外部环境或试点数据**：真实达梦数据库实例与 `dmPython` 驱动；真实 JimuReport Java/MySQL 部署；真实企业 IdP（Keycloak/ADFS/Azure AD）；Firefox/Safari 回归；生产 HTTPS/限流/日志平台；真实客户数据与 50–100 题闭卷评测；真实 LLM 全量基准（当前真实 LLM 已通过连接、受控 Text2SQL、交易拒答 E2E）。
+
+---
+
+## 11. 汇报时三句话怎么讲
+
+1. **能跑**：四个行业业务包、79 题闭卷基准全部 100%，全链路 E2E 232 项通过（真实 LLM 236 项）。
+2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；配置包可导入导出、快照回滚。
+3. **能复制**：引擎不懂业务，换配置包就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
+
+---
+
+## 12. 相关文档
+
+- [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)：当前效果、完成度、缺口清单、汇报脚本与 Q&A
+- [docs/17-功能全景、模块化与全链路验收.md](docs/17-功能全景、模块化与全链路验收.md)：功能全景与验收证据
+- [docs/04-总体架构设计.md](docs/04-总体架构设计.md)：更详细的分层架构与部署设计
+- [docs/06-管理后台与业务配置包规范.md](docs/06-管理后台与业务配置包规范.md)：配置包 JSON 规范与编写指南
+- [docs/07-数据模型与API设计.md](docs/07-数据模型与API设计.md)：数据模型与 REST API 清单
+- [docs/09-评测与验收方案.md](docs/09-评测与验收方案.md)：基准、E2E 与现场闭卷评测流程

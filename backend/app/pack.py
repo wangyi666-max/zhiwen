@@ -150,9 +150,17 @@ def _pack_json_from_db(conn, pack_row) -> dict[str, Any]:
     }
 
 
+def _builtin_pack_ids(conn, tenant_id: str = tenant_mod.DEFAULT_TENANT) -> list[str]:
+    rows = conn.execute(
+        "SELECT id FROM packs WHERE tenant_id = ? AND is_builtin = 1 ORDER BY created_at, id",
+        (tenant_id,),
+    ).fetchall()
+    return [r["id"] for r in rows]
+
+
 def _resolve_pack_row(conn, pack_id: str, tid: str):
     row = conn.execute("SELECT * FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, tid)).fetchone()
-    if not row and tid != tenant_mod.DEFAULT_TENANT and pack_id in ("pack-demo", "pack-retail"):
+    if not row and tid != tenant_mod.DEFAULT_TENANT:
         row = conn.execute("SELECT * FROM packs WHERE id = ? AND tenant_id = ?", (f"t-{tid}-{pack_id}", tid)).fetchone()
     return row
 
@@ -208,7 +216,8 @@ def ensure_tenant(tenant_id: str, name: str | None = None) -> None:
     with appdb.db() as conn:
         conn.execute("INSERT OR IGNORE INTO tenants(id, name, created_at) VALUES(?,?,?)", (tid, name or tid, appdb.now_iso()))
         existing = {r["id"] for r in conn.execute("SELECT id FROM packs WHERE tenant_id = ?", (tid,)).fetchall()}
-    for base in ("pack-demo", "pack-retail"):
+        builtin_ids = _builtin_pack_ids(conn)
+    for base in builtin_ids:
         clone = f"t-{tid}-{base}"
         if clone in existing:
             continue
