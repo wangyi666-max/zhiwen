@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Compass, LayoutDashboard, MessageSquareText, Search, Settings2, Sparkles } from 'lucide-react';
+import { BarChart3, Boxes, Compass, LayoutDashboard, Maximize2, MessageSquareText, Search, Settings2, Sparkles } from 'lucide-react';
 import { api } from './api';
 import type { Role } from './types';
 import ChatPage from './pages/ChatPage';
@@ -12,6 +12,17 @@ import { ToastHost, toast } from './components/ui';
 function parseHash(): string {
   const h = window.location.hash.replace(/^#/, '');
   return h || '/chat';
+}
+
+function parseEmbed() {
+  const p = new URLSearchParams(window.location.search);
+  return {
+    enabled: p.get('embed') === '1',
+    packId: p.get('pack') || '',
+    roleId: p.get('role') || '',
+    token: p.get('token') || '',
+    theme: p.get('theme') || '',
+  };
 }
 
 function PackNotice({ packName, onSwitch }: { packName: string; onSwitch: () => void }) {
@@ -29,13 +40,15 @@ function PackNotice({ packName, onSwitch }: { packName: string; onSwitch: () => 
 }
 
 export default function App() {
+  const embed = useMemo(parseEmbed, []);
   const [route, setRoute] = useState(parseHash());
   const [roles, setRoles] = useState<Role[]>([]);
-  const [roleId, setRoleId] = useState<string>(() => localStorage.getItem('zw_role') || 'province');
+  const [roleId, setRoleId] = useState<string>(() => embed.roleId || localStorage.getItem('zw_role') || 'province');
   const [health, setHealth] = useState<any>(null);
   const [packs, setPacks] = useState<any[]>([]);
   const [pack, setPack] = useState<any>(null);
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  const [embedCtx, setEmbedCtx] = useState({ roleId: embed.roleId, packId: embed.packId, user: '' });
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
@@ -44,31 +57,66 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    api.get<any>('/api/health').then(setHealth).catch(() => {});
-    api.get<any[]>('/api/packs').then(setPacks).catch(() => {});
-    api.get<any>('/api/packs/active').then((p) => {
+    if (!embed.enabled || !embed.token) return;
+    api.post<any>('/api/embed/session', { token: embed.token }).then((s) => {
+      setEmbedCtx({ roleId: s.role_id || embed.roleId, packId: s.pack_id || embed.packId, user: s.user || '' });
+    }).catch((e: any) => toast(e.message || '嵌入令牌无效', 'error'));
+  }, [embed.enabled, embed.token, embed.roleId, embed.packId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      api.get<any>('/api/health').then(setHealth).catch(() => {});
+      api.get<any[]>('/api/packs').then(setPacks).catch(() => {});
+      let p: any = null;
+      if (embed.enabled && embedCtx.packId) {
+        try { p = await api.get<any>(`/api/packs/${embedCtx.packId}/export`); } catch { p = null; }
+      }
+      if (!p) p = await api.get<any>('/api/packs/active');
+      if (cancelled) return;
       setPack(p);
       const rs: Role[] = p.roles || [];
       setRoles(rs);
-      if (rs.length && !rs.some((r) => r.id === (localStorage.getItem('zw_role') || 'province'))) {
+      const wanted = embed.enabled ? (embedCtx.roleId || embed.roleId || 'province') : (localStorage.getItem('zw_role') || 'province');
+      if (rs.length && !rs.some((r) => r.id === wanted)) {
         setRoleId(rs[0].id);
-        localStorage.setItem('zw_role', rs[0].id);
+        if (!embed.enabled) localStorage.setItem('zw_role', rs[0].id);
+      } else {
+        setRoleId(wanted);
+        if (!embed.enabled) localStorage.setItem('zw_role', wanted);
       }
-    }).catch(() => {});
-  }, []);
+    };
+    load().catch(() => {});
+    return () => { cancelled = true; };
+  }, [embed.enabled, embedCtx.packId, embedCtx.roleId, embed.roleId]);
 
   const navigate = (path: string) => {
     window.location.hash = '#' + path;
     setRoute(path);
+    if (embed.enabled) window.parent.postMessage({ source: 'zhiwen', type: 'navigate', path }, '*');
   };
 
   const changeRole = (id: string) => {
     setRoleId(id);
-    localStorage.setItem('zw_role', id);
+    if (!embed.enabled) localStorage.setItem('zw_role', id);
+    if (embed.enabled) window.parent.postMessage({ source: 'zhiwen', type: 'role', roleId: id }, '*');
   };
 
   const switchPack = async (id: string) => {
     if (!id || id === activePackId) return;
+    if (embed.enabled) {
+      try {
+        const p = await api.get<any>(`/api/packs/${id}/export`);
+        setPack(p);
+        const rs: Role[] = p.roles || [];
+        setRoles(rs);
+        if (rs.length && !rs.some((r) => r.id === roleId)) setRoleId(rs[0].id);
+        window.parent.postMessage({ source: 'zhiwen', type: 'pack', packId: id }, '*');
+      } catch (e: any) {
+        toast(e.message || '切换业务包失败', 'error');
+      }
+      return;
+    }
     try {
       await api.post(`/api/packs/${id}/activate`);
       window.location.reload();
@@ -76,6 +124,31 @@ export default function App() {
       toast(e.message || '切换业务包失败', 'error');
     }
   };
+
+  useEffect(() => {
+    if (!embed.enabled) return;
+    const onMsg = (ev: MessageEvent) => {
+      const d = ev.data;
+      if (!d || d.source !== 'zhiwen-host') return;
+      if (d.type === 'zhiwen:ask' && d.question) {
+        setPendingAsk(String(d.question));
+        navigate('/chat');
+      } else if (d.type === 'zhiwen:navigate' && d.path) {
+        navigate(String(d.path));
+      } else if (d.type === 'zhiwen:setRole' && d.roleId) {
+        changeRole(String(d.roleId));
+      } else if (d.type === 'zhiwen:setPack' && d.packId) {
+        switchPack(String(d.packId));
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [embed.enabled, embedCtx.packId, embedCtx.roleId, pack?.id, roleId]);
+
+  useEffect(() => {
+    if (!embed.enabled || !pack) return;
+    window.parent.postMessage({ source: 'zhiwen', type: 'ready', packId: pack.id, roleId, user: embedCtx.user }, '*');
+  }, [embed.enabled, pack, roleId, embedCtx.user]);
 
   const currentRole = useMemo(() => roles.find((r) => r.id === roleId), [roles, roleId]);
   const llmReady = health?.llm?.available;
@@ -94,8 +167,8 @@ export default function App() {
   const subMatch = route.match(/^\/sub\/(vehicle|enterprise)\/(.+)$/);
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
+    <div className={`app-shell ${embed.enabled ? 'embed-mode' : ''}`}>
+      {!embed.enabled && <aside className="sidebar">
         <div className="brand">
           <div className="brand-logo">智</div>
           <div>
@@ -137,10 +210,31 @@ export default function App() {
           <div className="label">数据截至</div>
           <div className="value"><Sparkles size={13} /> {health?.data_as_of || '2026-11-30'}</div>
         </div>
-      </aside>
+      </aside>}
 
       <div className="main">
-        <header className="topbar">
+        {embed.enabled && (
+          <header className="embed-topbar">
+            <div className="embed-brand">
+              <div className="brand-logo">智</div>
+              <div>
+                <div className="brand-name">智问 ZhiWen</div>
+                <div className="brand-sub">{activePackName} · 嵌入模式{embedCtx.user ? ` · ${embedCtx.user}` : ''}</div>
+              </div>
+            </div>
+            <div className="topbar-right">
+              <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)}>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+              <button className="btn sm ghost" onClick={() => window.open(window.location.pathname + '#/chat', '_blank')} title="在新窗口打开完整工作台">
+                <Maximize2 size={14} /> 全屏
+              </button>
+            </div>
+          </header>
+        )}
+        {!embed.enabled && <header className="topbar">
           <h1>{title.t}</h1>
           <span className="crumb">{title.c}</span>
           <div className="topbar-right">
@@ -155,7 +249,7 @@ export default function App() {
             <span className={`pill ${llmReady ? 'ok' : 'warn'}`}>{llmReady ? 'LLM 已配置' : '离线模式'}</span>
             <button className="btn sm ghost" onClick={() => navigate('/admin/settings')} title="模型设置"><Settings2 size={15} /></button>
           </div>
-        </header>
+        </header>}
         <div className="page" style={route.startsWith('/chat') ? { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' } : undefined}>
           {route.startsWith('/chat') && (
             <div style={{ flex: 1, minHeight: 0 }}>

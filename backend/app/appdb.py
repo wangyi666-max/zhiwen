@@ -232,6 +232,14 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     routing_accuracy REAL DEFAULT 0,
     details TEXT DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS search_eval_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    total INTEGER,
+    passed INTEGER,
+    accuracy REAL,
+    details TEXT DEFAULT '[]'
+);
 """
 
 

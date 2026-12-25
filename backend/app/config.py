@@ -24,3 +24,7 @@ DEFAULT_LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 ENV_LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 
 DEFAULT_ENGINE_MODE = "auto"
+
+EMBED_SECRET = os.environ.get("ZHIWEN_EMBED_SECRET", "")
+EMBED_TOKEN_TTL = int(os.environ.get("ZHIWEN_EMBED_TTL", "3600"))
+SEARCH_BENCHMARK_PATH = BACKEND_DIR / "app" / "search_benchmark.json"

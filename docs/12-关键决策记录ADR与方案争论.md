@@ -191,7 +191,7 @@
 - ✅ 交互形态从「问答 BI」变为「综合搜索」：一次提问可返回实体卡、指标块、知识卡、功能入口、API 卡片、FAQ 等多个结果块（`result_type=search`），每块独立带 SQL/图表/溯源；
 - ✅ 对话能力补齐：复合问题拆解（`multi`）、指代消解与上下文条、归因分析（`analysis`，按维度贡献率）、闲聊/能力卡（`chitchat`）、知识检索、功能导航；
 - ✅ 通用性可验证：新增 `pack-retail`（10 指标 / 7 维度 / 3 术语 / 3 示例 / 2 API / 3 FAQ / 3 角色 / 13 题评测），同一引擎跑出 13/13 = 100%，前端顶部一键切换业务包；
-- ✅ 对话层全部为确定性规则，不调用 LLM、不绕过权限/护栏/审计；新增 15 个单测（合计 112 passed）；
+- ✅ 对话层全部为确定性规则，不调用 LLM、不绕过权限/护栏/审计；新增 15 个单测（合计 120 passed）；
 - ⚠️ 对话层（`search`/`multi`/`analysis`/`chitchat`）目前由单测与演示脚本验收，尚未纳入基准题；后续需补独立基准；
 - ⚠️ 归因分析目前只做单指标、最多 2 个维度的贡献率拆解，未做多指标联动归因。
 
@@ -262,6 +262,50 @@
 - ⚠️ 结果块排序目前按构造顺序，后续可引入权威度/混合检索排序。
 
 **Revisit**：当搜索 QPS 或结果规模上升时，再评估独立索引（BM25/向量）与缓存层。
+
+---
+
+## ADR-013：企业嵌入采用 iframe + SDK + HMAC 令牌
+
+**Context**：智问要嵌入向南科技企业系统，宿主有自己的导航、账号与业务页面；直接改造宿主代码或 fork 智问都会带来耦合与升级成本。2026 年企业搜索/Agent 产品（Glean、Databricks Unity Ontology）都强调通过标准接口/MCP 与宿主集成，而不是替换宿主。
+
+**Options**：
+- A. 把智问做成宿主系统的一个页面模块，直接改宿主代码；
+- B. 独立部署智问，通过 iframe + `zhiwen-embed.js` SDK + 签名令牌 + postMessage 集成；
+- C. 只提供 REST API，不做 UI 嵌入。
+
+**Decision**：**B**。宿主保留自己的导航与账号体系；宿主后端用共享密钥签发短时 HMAC token，前端通过 `ZhiWenEmbed.mount()` 嵌入工作台；postMessage 支持提问、切角色、切包、跳转与结果回调；未配置密钥时支持 Demo 模式。
+
+**Consequences**：
+- ✅ 不侵入宿主系统，智问可独立升级；
+- ✅ 角色/配置包随 token 透传，权限仍在引擎侧注入；
+- ✅ 提供 `/embed-demo.html` 示例宿主，便于向南科技快速验证；
+- ⚠️ 生产环境必须配置 `ZHIWEN_EMBED_SECRET`，并规划 OIDC/SAML 与租户隔离；
+- ⚠️ iframe 内跨域 postMessage 需校验 `source` 与 `origin`（当前 Demo 使用 `*`，生产应收紧）。
+
+**Revisit**：若宿主需要更深度的组件化集成，再评估 JS SDK/Web Component；若需要单点登录，接入 OIDC/SAML 并把租户/数据域写入 token claim。
+
+---
+
+## ADR-014：只读 MCP 优先，写操作走独立 Action 网关
+
+**Context**：2026 年 MCP 成为 AI 客户端连接企业工具的事实标准（Glean MCP、Databricks Unity Ontology MCP、Cube 语义层 MCP）。但 Glean 也指出 MCP 只解决连接，不保证工具质量与安全执行；写操作需要授权、审批与审计。智问定位是搜索/问数引擎，不应在问数主链路里执行交易。
+
+**Options**：
+- A. 把问数、搜索、配置修改、交易执行全部暴露为 MCP 工具；
+- B. 先暴露只读 MCP 工具（search/ask/list_metrics/get_pack），写操作另建 Action 网关；
+- C. 不做 MCP，只提供 REST API。
+
+**Decision**：**B**。`/mcp` 提供只读 JSON-RPC 2.0 工具；交易/写操作不暴露，交易类问题仍由搜索/交易边界拒答。未来若需要写操作，独立 Action 网关负责授权、审批、审计与回滚。
+
+**Consequences**：
+- ✅ 外部 AI 客户端可安全使用智问搜索/问数能力；
+- ✅ 与 REST API 共用同一套引擎、权限与交易边界；
+- ✅ 降低误操作与数据泄露风险；
+- ⚠️ MCP 协议版本与认证（OAuth/Token）需在生产环境补齐；
+- ⚠️ 写操作 Action 网关尚未实现，列入 V3+ 路线。
+
+**Revisit**：当宿主明确需要「搜索后办理」且具备审批/回滚机制时，再建设独立 Action 网关。
 
 ---
 
@@ -380,3 +424,5 @@
 | ADR-010 | 以「通用引擎 + 多业务系统」为产品定位 | 00、01、04、11 |
 | ADR-011 | 搜索/问数引擎不做交易执行 | 03、05、07、15 |
 | ADR-012 | 提供独立搜索 API `/api/search` | 05、07、15 |
+| ADR-013 | 企业嵌入采用 iframe + SDK + HMAC 令牌 | 07、16 |
+| ADR-014 | 只读 MCP 优先，写操作走独立 Action 网关 | 07、16 |

@@ -427,6 +427,8 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | DELETE | `/api/sessions/{id}` | 删除会话及消息 |
 | POST | `/api/messages/{id}/feedback` | 反馈。Body：`{rating: 1|-1, comment?, corrected_sql?}`；纠正 SQL 通过护栏后写入示例库 |
 | GET | `/api/messages/{id}/export` | 导出结果为 CSV（UTF-8 BOM） |
+| GET | `/api/messages/{id}/report` | 导出单条消息 Markdown 报告（结论、数据表、SQL、溯源、追问） |
+| GET | `/api/sessions/{id}/report` | 导出会话 Markdown 报告 |
 | POST | `/api/sql/run` | 受控执行 SQL。Body：`{sql, datasource_id?}`；经护栏校验、只读、LIMIT、超时 |
 
 **`POST /api/ask` 响应示例（语义层指标查询）**
@@ -614,6 +616,8 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | POST | `/api/eval/run` | 运行评测。Body：`{mode?, pack_id?}`；返回 `{total, passed, accuracy, routing_accuracy, details}`；按 `pack_id` 使用对应配置包与基准题 |
 | GET | `/api/eval/last` | 最近一次评测 |
 | GET | `/api/eval/history` | 评测历史（含各包历史记录） |
+| POST | `/api/eval/search` | 运行搜索/边界基准（10 题）。Body：`{pack_id?}`；返回 `{total, passed, accuracy, details}` |
+| GET | `/api/eval/search/last` | 最近一次搜索评测结果 |
 
 ### 5.6 系统与演示宿主
 
@@ -630,6 +634,10 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | GET | `/mock-api/vehicle_profile?plate=` | 模拟业务接口：车辆档案 |
 | GET | `/mock-api/enterprise_profile?enterprise_id=` | 模拟业务接口：企业档案 |
 | GET | `/mock-api/driver_profile?plate=` | 模拟业务接口：驾驶员档案 |
+| GET | `/api/embed/config` | 嵌入配置：是否配置密钥、TTL、SDK 与示例宿主路径 |
+| POST | `/api/embed/session` | 校验嵌入 token。Body：`{token}`；返回 `{ok, user, role_id, pack_id, expires_at, claims}`；无效返回 401 |
+| GET | `/mcp` | MCP 服务发现：协议、工具列表、只读标记 |
+| POST | `/mcp` | MCP JSON-RPC 2.0：`initialize` / `tools/list` / `tools/call` / `ping`；支持批量与通知（202） |
 
 ### 5.7 错误码
 

@@ -270,10 +270,14 @@ export default function ChatPage({
         session_id: opts.sessionId !== undefined ? opts.sessionId : activeId,
         role_id: roleId,
         force: opts.force,
+        pack_id: packId,
       });
       setActiveId(msg.session_id);
       setMessages((prev) => [...prev, msg]);
       refreshSessions();
+      if (window.parent !== window) {
+        window.parent.postMessage({ source: 'zhiwen', type: 'result', message: msg }, '*');
+      }
     } catch (e: any) {
       toast(e.message || '问数失败，请稍后重试', 'error');
       setInput(q);
@@ -502,6 +506,9 @@ export default function ChatPage({
                             <Download size={14} /> 导出 CSV
                           </a>
                         )}
+                        <a className="action-btn" href={`/api/messages/${m.id}/report`} target="_blank" rel="noreferrer">
+                          <Download size={14} /> 导出报告
+                        </a>
                         <button className={`action-btn ${exp.trace ? 'on' : ''}`} onClick={() => toggle(m.id, 'trace')}>
                           {exp.trace ? <ChevronDown size={14} /> : <ChevronRight size={14} />} 溯源与依据
                         </button>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>向南科技 · 道路运输安全监测平台（示例宿主）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f1f5f9; color: #0f172a; }
+    .host { display: flex; min-height: 100vh; }
+    .host-side { width: 210px; background: #0b1226; color: #cbd5e1; padding: 18px 14px; flex-shrink: 0; }
+    .host-brand { display: flex; align-items: center; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .host-logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #0ea5e9, #22d3ee); display: grid; place-items: center; color: #fff; font-weight: 800; }
+    .host-brand b { color: #fff; font-size: 15px; display: block; }
+    .host-brand span { font-size: 11px; color: #8ea0c0; }
+    .host-nav { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+    .host-nav a { color: #b6c2d9; text-decoration: none; padding: 9px 10px; border-radius: 8px; font-size: 13px; }
+    .host-nav a.on { background: rgba(14,165,233,.18); color: #fff; }
+    .host-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .host-top { height: 56px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; padding: 0 20px; gap: 12px; }
+    .host-top h1 { font-size: 16px; margin: 0; }
+    .host-top .tag { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 20px; }
+    .host-content { padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+    .host-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; }
+    .host-card h2 { font-size: 14px; margin: 0 0 8px; }
+    .host-card p { font-size: 12.5px; color: #64748b; margin: 0 0 10px; line-height: 1.6; }
+    .host-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .host-actions button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 7px 10px; font-size: 12.5px; cursor: pointer; }
+    .host-actions button:hover { border-color: #0ea5e9; color: #0369a1; }
+    .host-toast { position: fixed; right: 20px; bottom: 20px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .host-toast.show { opacity: 1; }
+    #zhiwen-host { min-height: 620px; }
+  </style>
+</head>
+<body>
+  <div class="host">
+    <aside class="host-side">
+      <div class="host-brand">
+        <div class="host-logo">向</div>
+        <div><b>向南科技</b><span>道路运输安全监测平台</span></div>
+      </div>
+      <nav class="host-nav">
+        <a href="#">运行监测</a>
+        <a href="#" class="on">智能问数（嵌入）</a>
+        <a href="#">企业档案</a>
+        <a href="#">车辆监管</a>
+        <a href="#">系统管理</a>
+      </nav>
+    </aside>
+    <div class="host-main">
+      <header class="host-top">
+        <h1>道路运输安全监测平台</h1>
+        <span class="tag">示例宿主 · 外部嵌入智问工作台</span>
+      </header>
+      <div class="host-content">
+        <div class="host-card">
+          <h2>智能问数（嵌入智问 ZhiWen）</h2>
+     
+          <p>本页模拟向南科技企业系统：宿主保留自己的导航与业务页面，通过 <code>zhiwen-embed.js</code> 把智问工作台嵌入右侧区域；宿主可向智问发送问题、切换角色/业务包，并接收导航与结果事件。</p>
+          <div class="host-actions">
+            <button onclick="ask('2026年各市的报警总数')">问：2026年各市的报警总数</button>
+            <button onclick="ask('陕A00001现在在哪里？')">问：陕A00001现在在哪里？</button>
+            <button onclick="ask('为什么2026年报警总数下降？')">问：为什么2026年报警总数下降？</button>
+            <button onclick="setRole('enterprise')">切换企业安全员</button>
+            <button onclick="setRole('province')">切换省厅角色</button>
+            <button onclick="ask('帮我订一张去北京的机票')">测试交易边界</button>
+            <button onclick="navigate('/dashboard')">跳转监管大屏</button>
+          </div>
+        </div>
+        <div id="zhiwen-host"></div>
+      </div>
+    </div>
+  </div>
+  <div id="host-toast" class="host-toast"></div>
+  <script src="/zhiwen-embed.js"></script>
+  <script>
+    var toastTimer;
+    function toast(text) {
+      var el = document.getElementById('host-toast');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+    }
+    var zw = ZhiWenEmbed.mount({
+      container: '#zhiwen-host',
+      baseUrl: window.location.origin,
+      packId: 'pack-demo',
+      roleId: 'province',
+      height: 'calc(100vh - 260px)',
+      onReady: function (d) { toast('智问已就绪：' + d.packId + ' / ' + d.roleId); },
+      onNavigate: function (path) { toast('宿主收到跳转请求：' + path); },
+      onResult: function (msg) { toast('宿主收到结果：' + (msg.question || '') + '（' + (msg.path || '') + '）'); },
+      onRoleChange: function (roleId) { toast('角色已切换：' + roleId); },
+      onPackChange: function (packId) { toast('业务包已切换：' + packId); }
+    });
+    function ask(q) { zw.ask(q); }
+    function setRole(r) { zw.setRole(r); }
+    function navigate(p) { zw.navigate(p); }
+  </script>
+</body>
+</html>

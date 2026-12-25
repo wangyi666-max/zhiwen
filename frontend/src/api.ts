@@ -40,7 +40,7 @@ export const api = {
   del: <T>(url: string) => request<T>(url, { method: 'DELETE' }),
 };
 
-export const askQuestion = (payload: { question: string; session_id?: string | null; role_id?: string; force?: string }) =>
+export const askQuestion = (payload: { question: string; session_id?: string | null; role_id?: string; force?: string; pack_id?: string }) =>
   api.post<Message>('/api/ask', payload);
 
 export const fetchSessions = () => api.get<Session[]>('/api/sessions');

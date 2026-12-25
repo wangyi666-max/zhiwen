@@ -618,6 +618,18 @@ def ask(
     # 3.5) explicit search-only mode (POST /api/search or force="search")
     if force == "search":
         blocks = _build_search_blocks(pack, ds, question, plan, routing, role, entities)
+        if not blocks:
+            cross = _cross_pack_suggestion(pack, question)
+            if cross:
+                msg = _blank_msg(question, session, role, confidence=round(float(cross.get("score", 0.8)), 3))
+                trace = {
+                    "decision": "search", "chosen": "search", "candidates": routing["candidates"], "thresholds": routing["thresholds"],
+                    "rules_hit": routing["rules_hit"], "plan": plan, "entities": {k: v for k, v in entities.items() if v},
+                    "role": role_trace, "context": {},
+                }
+                _apply_cross_pack(msg, trace, pack, question, cross)
+                msg["blocks"] = trace["blocks"]
+                return _finalize(msg, trace, t0, persist=persist, role=role, session=session)
         msg = _blank_msg(question, session, role, confidence=max([float(b.get("score", 0)) for b in blocks], default=0.0))
         msg.update({
             "path": "search", "engine": "rule", "result_type": "search",

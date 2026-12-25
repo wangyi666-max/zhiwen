@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import apis, appdb, config, dashboard, datasources, engine, evaluation, insights, llm, pack as pack_mod, planner, seed_app, sql_guard
+from . import apis, appdb, config, dashboard, datasources, embed, engine, evaluation, insights, llm, mcp, pack as pack_mod, planner, report, seed_app, sql_guard
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -71,6 +71,30 @@ def health() -> dict:
         "datasource": {"id": ds["id"], "name": ds["name"]} if ds else None,
         "data_as_of": config.DATA_AS_OF.isoformat(),
     }
+
+
+@app.get("/api/embed/config")
+def embed_config() -> dict:
+    return {
+        "secret_configured": bool(embed.get_secret()),
+        "ttl_seconds": config.EMBED_TOKEN_TTL,
+        "demo_mode": not bool(embed.get_secret()),
+        "sdk": "/zhiwen-embed.js",
+        "demo_host": "/embed-demo.html",
+    }
+
+
+class EmbedSessionIn(BaseModel):
+    token: str
+
+
+@app.post("/api/embed/session")
+def embed_session(body: EmbedSessionIn) -> dict:
+    try:
+        data = embed.verify_token(body.token)
+    except ValueError as exc:
+        raise HTTPException(401, str(exc))
+    return {"ok": True, **data}
 
 
 @app.get("/api/settings")
@@ -220,6 +244,29 @@ def export_message_csv(message_id: str) -> Response:
     data = "\ufeff" + buf.getvalue()
     filename = f"zhiwen_result_{message_id}.csv"
     return Response(content=data.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/messages/{message_id}/report")
+def export_message_report(message_id: str) -> Response:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "消息不存在")
+    md = report.message_to_markdown(_parse_message(row))
+    filename = f"zhiwen_report_{message_id}.md"
+    return Response(content=md.encode("utf-8"), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/sessions/{session_id}/report")
+def export_session_report(session_id: str) -> Response:
+    with appdb.db() as conn:
+        s = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        if not s:
+            raise HTTPException(404, "会话不存在")
+        rows = conn.execute("SELECT * FROM messages WHERE session_id = ? ORDER BY seq", (session_id,)).fetchall()
+    md = report.session_to_markdown(dict(s), [_parse_message(r) for r in rows])
+    filename = f"zhiwen_session_{session_id}.md"
+    return Response(content=md.encode("utf-8"), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 class SqlRunIn(BaseModel):
@@ -1093,6 +1140,20 @@ def eval_history() -> list[dict]:
     return evaluation.eval_history()
 
 
+class SearchEvalIn(BaseModel):
+    pack_id: str | None = None
+
+
+@app.post("/api/eval/search")
+def search_eval_run(body: SearchEvalIn = Body(default=SearchEvalIn())) -> dict:
+    return evaluation.run_search_eval(pack_id=body.pack_id)
+
+
+@app.get("/api/eval/search/last")
+def search_eval_last() -> dict | None:
+    return evaluation.last_search_eval_run()
+
+
 # ---------------------------------------------------------------------------
 # dashboard & sub-module pages (demo host app)
 # ---------------------------------------------------------------------------
@@ -1134,6 +1195,38 @@ def mock_api(name: str, request: Request) -> dict:
     if not handler:
         raise HTTPException(404, f"未找到模拟接口：{name}")
     return handler(dict(request.query_params), _ds_for(_active()))
+
+
+# ---------------------------------------------------------------------------
+# MCP (read-only JSON-RPC 2.0)
+# ---------------------------------------------------------------------------
+
+@app.get("/mcp")
+def mcp_info() -> dict:
+    return {
+        "name": mcp.SERVER_INFO["name"], "version": mcp.SERVER_INFO["version"],
+        "protocol": mcp.DEFAULT_PROTOCOL, "transport": "POST /mcp (JSON-RPC 2.0)",
+        "tools": [t["name"] for t in mcp.TOOLS],
+        "read_only": True,
+    }
+
+
+@app.post("/mcp")
+async def mcp_rpc(request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
+    if isinstance(payload, list):
+        results = [mcp.handle_rpc(p) for p in payload]
+        results = [r for r in results if r is not None]
+        if not results:
+            return Response(status_code=202)
+        return JSONResponse(results)
+    result = mcp.handle_rpc(payload)
+    if result is None:
+        return Response(status_code=202)
+    return JSONResponse(result)
 
 
 # ---------------------------------------------------------------------------

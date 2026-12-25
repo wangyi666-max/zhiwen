@@ -18,6 +18,7 @@
 - **管理后台**：把指标、维度、术语规则、示例问答、业务 API、FAQ、路由策略、角色权限、实体/知识/功能检索配置、表/字段注释全部沉淀为可导入导出、可快照回滚的**业务配置包**；并提供效果评测、审计日志、用户反馈、能力缺口闭环、模型设置。
 - **搜索/交易边界**：智问是搜索与问数引擎，不是交易系统；订票、支付、下单、退款、审批、删除/修改数据等交易或写操作会明确拒答，不调用 LLM 生成 SQL。
 - **独立搜索 API**：`POST /api/search` 只做多源检索，返回实体/指标/知识/功能/接口结果块，支持 `role_id` 行级过滤与 `pack_id` 切换，适合被宿主系统、IM 或 Agent 直接调用。
+- **企业嵌入 V2/V3**：`zhiwen-embed.js` SDK + `embed-demo.html` 向南科技示例宿主 + HMAC 签名嵌入令牌；支持 postMessage 提问/切角色/切包/跳转；`/api/messages/{id}/report` 导出 Markdown 报告；`/mcp` 提供只读 MCP 工具（search/ask/list_metrics/get_pack）。
 - **示例宿主**：监管大屏 + 车辆/企业子模块，演示「通用搜索入口 + 业务子模块」定位；问数结果中的深链可跳转到业务子模块。
 - **两个内置业务包**：交通监管（6 表、1,500 车、60 企业、52,553 条报警）与零售经营（3 表、12 门店、30 商品、约 3 万条销售明细），顶部下拉即可切换。
 
@@ -142,7 +143,7 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     seed_retail.py       零售演示库生成器（合成数据）
     evaluation.py        基准评测
     dashboard.py         监管大屏与子模块数据
-  tests/                 112 个 pytest 用例
+  tests/                 120 个 pytest 用例
 frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构
   src/admin/             后台各配置与运营模块
@@ -163,7 +164,7 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 112 passed
+python -m pytest tests -q          # 120 passed
 python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 90%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
@@ -173,7 +174,7 @@ python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pac
 
 ## 文档索引
 
-见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖` → `15-2026前沿研究与同行系统蒸馏`。
+见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖` → `15-2026前沿研究与同行系统蒸馏` → `16-企业嵌入与V2V3升级`。
 
 ## 项目全流程
 

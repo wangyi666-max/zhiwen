@@ -85,3 +85,14 @@ def test_eval_restores_engine_mode():
         assert appdb.get_setting("engine_mode", "auto") == "auto"
     finally:
         appdb.set_setting("engine_mode", before)
+
+
+def test_search_eval_and_endpoints(client):
+    r = client.post("/api/eval/search", json={})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total"] >= 10 and data["accuracy"] == 100.0
+    last = client.get("/api/eval/search/last").json()
+    assert last["total"] == data["total"] and last["passed"] == data["passed"]
+    cross = client.post("/api/search", json={"query": "什么是客单价？", "role_id": "province"}).json()
+    assert any(b["kind"] == "pack" for b in cross["blocks"])

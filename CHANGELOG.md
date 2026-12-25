@@ -2,6 +2,33 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.0.0] - 2026-12-25
+
+本轮把智问从「通用搜索/问数 Demo」升级为可嵌入企业系统的 V2/V3 版本：企业嵌入 SDK、向南科技示例宿主、签名令牌、报告导出、搜索评测与只读 MCP。
+
+### 新增
+
+- **企业嵌入 SDK**：新增 `frontend/public/zhiwen-embed.js`，提供 `ZhiWenEmbed.mount()`，支持 iframe 嵌入、提问、切角色、切包、跳转与结果回调；`frontend/src/App.tsx` 支持 `?embed=1&pack=&role=&token=` 嵌入模式，隐藏侧栏/顶栏/会话栏并显示紧凑嵌入顶栏。
+- **签名嵌入令牌**：新增 `backend/app/embed.py`（HMAC-SHA256 签发/校验）、`GET /api/embed/config`、`POST /api/embed/session`；支持 `ZHIWEN_EMBED_SECRET` 与 `ZHIWEN_EMBED_TOKEN_TTL`，未配置密钥时启用 Demo 模式。
+- **向南科技示例宿主**：新增 `frontend/public/embed-demo.html`，模拟企业系统嵌入智问，演示提问、角色切换、交易边界拒答与跳转。
+- **报告导出**：新增 `backend/app/report.py`、`GET /api/messages/{id}/report`、`GET /api/sessions/{id}/report`，导出 Markdown 报告（结论、数据表、SQL、溯源、追问）。
+- **搜索评测**：新增 `backend/app/search_benchmark.json`（10 题搜索/边界基准）、`search_eval_runs` 表、`evaluation.run_search_eval()`、`POST /api/eval/search`、`GET /api/eval/search/last`；当前 10/10 = 100%。
+- **只读 MCP**：新增 `backend/app/mcp.py` 与 `GET/POST /mcp`（JSON-RPC 2.0），暴露 `zhiwen_search`、`zhiwen_ask`、`zhiwen_list_metrics`、`zhiwen_get_pack`；不暴露交易/写操作。
+- **文档**：新增 `docs/16-企业嵌入与V2V3升级.md`；新增 ADR-013「企业嵌入采用 iframe + SDK + HMAC 令牌」、ADR-014「只读 MCP 优先，写操作走独立 Action 网关」；同步更新 `README.md`、`docs/00`、`docs/03`、`docs/07`、`docs/09`、`docs/12`、`docs/13`、`docs/14`、`docs/15`、`docs/README.md`。
+
+### 测试与构建
+
+- 新增 `backend/tests/test_embed.py`（3）、`test_report.py`（1）、`test_mcp.py`（3），`test_search.py` 扩至 7 例（含搜索评测端点）。
+- 后端测试 112 → **120 passed**，总覆盖率保持 **90%**（4602 statements / 448 missed）；`embed.py` 92%、`mcp.py` 91%、`report.py` 92%、`main.py` 97%、`evaluation.py` 85%。
+- 交通 35/35、零售 13/13、搜索基准 10/10。
+- 前端 `pnpm build` 通过，生成 `dist/zhiwen-embed.js` 与 `dist/embed-demo.html`（构建产物不入库）。
+
+### 安全与边界
+
+- 嵌入 token 使用 HMAC-SHA256 短时签名；生产环境必须配置 `ZHIWEN_EMBED_SECRET`，并收紧 postMessage `origin`、规划 OIDC/SAML 与租户隔离。
+- MCP 仅只读；订票、支付、下单、退款、审批、删除/修改数据等交易/写操作仍由搜索/交易边界拒答。
+- 真实 LLM Key 仅保存在本机 `data/app.db`，不进入仓库、文档或日志。
+
 ## [1.2.0] - 2026-12-25
 
 本轮聚焦「搜索/问数引擎定位校准 + 2026 前沿调研 + 搜索能力开放」。

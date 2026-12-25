@@ -146,3 +146,83 @@ def eval_history(limit: int = 10) -> list[dict]:
     with appdb.db() as conn:
         rows = conn.execute("SELECT id, created_at, engine, mode, total, passed, accuracy, routing_accuracy FROM eval_runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
+
+
+def run_search_eval(pack_id: str | None = None) -> dict:
+    """Search/QA boundary benchmark: entity, knowledge, module, cross-pack, role, transaction."""
+    appdb.init_db()
+    path = config.SEARCH_BENCHMARK_PATH
+    cases = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    details: list[dict] = []
+    passed = 0
+    t0 = time.perf_counter()
+    for case in cases:
+        started = time.perf_counter()
+        question = case.get("question", "")
+        expected_path = case.get("expected_path", "search")
+        detail: dict[str, Any] = {
+            "question": question, "expected_path": expected_path, "expected_kinds": case.get("expected_kinds") or [],
+            "forbidden_kinds": case.get("forbidden_kinds") or [], "passed": False, "actual_path": "", "status": "",
+            "decision": "", "kinds": [], "error": "",
+        }
+        try:
+            force = "search" if case.get("force_search", True) else None
+            msg = engine.ask(
+                question,
+                role_id=case.get("role_id", "province"),
+                pack_id=case.get("pack_id") or pack_id,
+                force=force,
+                persist=False,
+            )
+            detail["actual_path"] = msg.get("path", "")
+            detail["status"] = msg.get("status", "")
+            detail["decision"] = (msg.get("trace") or {}).get("decision", "")
+            blocks = msg.get("blocks") or (msg.get("trace") or {}).get("blocks") or []
+            kinds = [b.get("kind") for b in blocks]
+            detail["kinds"] = kinds
+            ok = detail["actual_path"] == expected_path
+            if case.get("expected_status"):
+                ok = ok and detail["status"] == case["expected_status"]
+            if case.get("expected_decision"):
+                ok = ok and detail["decision"] == case["expected_decision"]
+            for k in detail["expected_kinds"]:
+                if k not in kinds:
+                    ok = False
+                    detail["error"] = f"缺少结果块：{k}"
+            for k in detail["forbidden_kinds"]:
+                if k in kinds:
+                    ok = False
+                    detail["error"] = f"出现禁止结果块：{k}"
+            detail["passed"] = ok
+        except Exception as exc:  # pragma: no cover
+            detail["error"] = str(exc)
+        if detail["passed"]:
+            passed += 1
+        detail["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 1)
+        details.append(detail)
+    total = len(cases)
+    summary = {
+        "created_at": appdb.now_iso(),
+        "total": total,
+        "passed": passed,
+        "accuracy": round(passed / total * 100, 2) if total else 0.0,
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
+        "details": details,
+    }
+    with appdb.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO search_eval_runs(created_at, total, passed, accuracy, details) VALUES(?,?,?,?,?)",
+            (summary["created_at"], total, passed, summary["accuracy"], json.dumps(details, ensure_ascii=False)),
+        )
+        summary["id"] = int(cur.lastrowid)
+    return summary
+
+
+def last_search_eval_run() -> dict | None:
+    with appdb.db() as conn:
+        row = conn.execute("SELECT * FROM search_eval_runs ORDER BY id DESC LIMIT 1").fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    d["details"] = appdb.json_loads(d.get("details"), [])
+    return d
