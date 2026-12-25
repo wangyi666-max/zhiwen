@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
+from decimal import Decimal
 import time
 from pathlib import Path
 from typing import Any
@@ -23,14 +24,14 @@ FORBIDDEN_NODE_NAMES = {
 BANNED_FUNCTIONS = {"load_extension", "readfile", "writefile", "edit", "fts3_tokenizer", "zeroblob"}
 
 
-def validate_sql(sql: str, allowed_tables: set[str], max_rows: int | None = None) -> dict[str, Any]:
+def validate_sql(sql: str, allowed_tables: set[str], max_rows: int | None = None, dialect: str = "sqlite") -> dict[str, Any]:
     max_rows = max_rows or config.MAX_RESULT_ROWS
     raw = (sql or "").strip()
     if not raw:
         raise SqlGuardError("SQL 为空")
     raw = raw.rstrip(";").strip()
     try:
-        statements = sqlglot.parse(raw, read="sqlite")
+        statements = sqlglot.parse(raw, read=dialect)
     except Exception as exc:
         raise SqlGuardError(f"SQL 语法解析失败：{exc}") from exc
     statements = [s for s in statements if s is not None]
@@ -66,7 +67,7 @@ def validate_sql(sql: str, allowed_tables: set[str], max_rows: int | None = None
     limit_node = stmt.args.get("limit")
     if limit_node is None:
         stmt.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
-        guarded = stmt.sql(dialect="sqlite")
+        guarded = stmt.sql(dialect=dialect)
     else:
         current = None
         try:
@@ -75,7 +76,7 @@ def validate_sql(sql: str, allowed_tables: set[str], max_rows: int | None = None
             current = None
         if current is None or current > max_rows:
             stmt.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
-            guarded = stmt.sql(dialect="sqlite")
+            guarded = stmt.sql(dialect=dialect)
         else:
             guarded = raw
     return {"sql": guarded, "tables": sorted(set(tables)), "limit": max_rows}
@@ -87,9 +88,22 @@ def _clean_value(v: Any) -> Any:
             return v.decode("utf-8", errors="replace")
         except Exception:
             return str(v)
+    if isinstance(v, Decimal):
+        return float(v)
     if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
         return None
     return v
+
+
+def _dialect_for(datasource: dict) -> str:
+    kind = (datasource.get("kind") or "").lower()
+    if kind in ("postgresql", "postgres", "pg"):
+        return "postgres"
+    if kind in ("mysql", "mariadb"):
+        return "mysql"
+    if kind == "dm":
+        return "postgres"
+    return "sqlite"
 
 
 def execute_sql(datasource: dict, sql: str, max_rows: int | None = None, timeout: float | None = None) -> dict[str, Any]:
@@ -98,7 +112,8 @@ def execute_sql(datasource: dict, sql: str, max_rows: int | None = None, timeout
     allowed = datasources.table_names(datasource)
     if not allowed:
         raise SqlGuardError("数据源不可用或没有任何表")
-    guard = validate_sql(sql, allowed, max_rows=max_rows)
+    dialect = _dialect_for(datasource)
+    guard = validate_sql(sql, allowed, max_rows=max_rows, dialect=dialect)
     start = time.perf_counter()
     if datasource["kind"] == "sqlite":
         path: Path = datasources.sqlite_path(datasource)
@@ -132,10 +147,16 @@ def execute_sql(datasource: dict, sql: str, max_rows: int | None = None, timeout
         from sqlalchemy import create_engine, text
     except Exception as exc:  # pragma: no cover
         raise SqlGuardError("服务端缺少 sqlalchemy 驱动，无法查询该数据源") from exc
+    engine = None
     try:  # pragma: no cover
         engine = create_engine(datasource["location"], pool_pre_ping=True)
         with engine.connect() as cn:
-            result = cn.execute(text(guard["sql"]).execution_options(timeout=timeout))
+            if dialect == "postgres":
+                try:
+                    cn.execute(text(f"SET LOCAL statement_timeout = {int(timeout * 1000)}"))
+                except Exception:
+                    pass
+            result = cn.execute(text(guard["sql"]))
             columns = list(result.keys())
             fetched = [list(r) for r in result.fetchmany(max_rows + 1)]
         truncated = len(fetched) > max_rows
@@ -147,3 +168,6 @@ def execute_sql(datasource: dict, sql: str, max_rows: int | None = None, timeout
         }
     except Exception as exc:  # pragma: no cover
         raise SqlGuardError(f"SQL 执行失败：{exc}") from exc
+    finally:
+        if engine is not None:
+            engine.dispose()

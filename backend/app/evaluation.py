@@ -5,7 +5,7 @@ import json
 import time
 from typing import Any
 
-from . import appdb, config, datasources, demo_apis, engine, pack as pack_mod, sql_guard  # noqa: F401  (demo mock handlers)
+from . import appdb, config, datasources, demo_apis, engine, pack as pack_mod, sql_guard, tenant as tenant_mod  # noqa: F401  (demo mock handlers)
 
 
 def _norm_cell(v: Any) -> Any:
@@ -60,6 +60,7 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
     if not config.APP_DB_PATH.exists():
         from . import seed_app
         seed_app.seed_app()
+    appdb.init_db()
     pack = pack_mod.load_pack(pack_id) if pack_id else pack_mod.active_pack()
     ds = datasources.get_datasource(pack.datasource_id)
     default_role = pack.role(None)["id"]
@@ -127,19 +128,20 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
     }
     with appdb.db() as conn:
         cur = conn.execute(
-            "INSERT INTO eval_runs(created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy, details) VALUES(?,?,?,?,?,?,?,?,?)",
-            (summary["created_at"], summary["engine"], summary["mode"], pack.id, total, passed, summary["accuracy"], summary["routing_accuracy"], json.dumps(details, ensure_ascii=False)),
+            "INSERT INTO eval_runs(created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy, details, tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (summary["created_at"], summary["engine"], summary["mode"], pack.id, total, passed, summary["accuracy"], summary["routing_accuracy"], json.dumps(details, ensure_ascii=False), tenant_mod.current_tenant()),
         )
         summary["id"] = int(cur.lastrowid)
     return summary
 
 
 def last_eval_run(pack_id: str | None = None) -> dict | None:
+    tid = tenant_mod.current_tenant()
     with appdb.db() as conn:
         if pack_id:
-            row = conn.execute("SELECT * FROM eval_runs WHERE pack_id = ? ORDER BY id DESC LIMIT 1", (pack_id,)).fetchone()
+            row = conn.execute("SELECT * FROM eval_runs WHERE pack_id = ? AND tenant_id = ? ORDER BY id DESC LIMIT 1", (pack_id, tid)).fetchone()
         else:
-            row = conn.execute("SELECT * FROM eval_runs ORDER BY id DESC LIMIT 1").fetchone()
+            row = conn.execute("SELECT * FROM eval_runs WHERE tenant_id = ? ORDER BY id DESC LIMIT 1", (tid,)).fetchone()
     if not row:
         return None
     d = dict(row)
@@ -148,11 +150,12 @@ def last_eval_run(pack_id: str | None = None) -> dict | None:
 
 
 def eval_history(limit: int = 10, pack_id: str | None = None) -> list[dict]:
+    tid = tenant_mod.current_tenant()
     with appdb.db() as conn:
         if pack_id:
-            rows = conn.execute("SELECT id, created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy FROM eval_runs WHERE pack_id = ? ORDER BY id DESC LIMIT ?", (pack_id, limit)).fetchall()
+            rows = conn.execute("SELECT id, created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy FROM eval_runs WHERE pack_id = ? AND tenant_id = ? ORDER BY id DESC LIMIT ?", (pack_id, tid, limit)).fetchall()
         else:
-            rows = conn.execute("SELECT id, created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy FROM eval_runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            rows = conn.execute("SELECT id, created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy FROM eval_runs WHERE tenant_id = ? ORDER BY id DESC LIMIT ?", (tid, limit)).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -221,8 +224,8 @@ def run_search_eval(pack_id: str | None = None) -> dict:
     }
     with appdb.db() as conn:
         cur = conn.execute(
-            "INSERT INTO search_eval_runs(created_at, total, passed, accuracy, details) VALUES(?,?,?,?,?)",
-            (summary["created_at"], total, passed, summary["accuracy"], json.dumps(details, ensure_ascii=False)),
+            "INSERT INTO search_eval_runs(created_at, total, passed, accuracy, details, tenant_id) VALUES(?,?,?,?,?,?)",
+            (summary["created_at"], total, passed, summary["accuracy"], json.dumps(details, ensure_ascii=False), tenant_mod.current_tenant()),
         )
         summary["id"] = int(cur.lastrowid)
     return summary
@@ -230,7 +233,7 @@ def run_search_eval(pack_id: str | None = None) -> dict:
 
 def last_search_eval_run() -> dict | None:
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM search_eval_runs ORDER BY id DESC LIMIT 1").fetchone()
+        row = conn.execute("SELECT * FROM search_eval_runs WHERE tenant_id = ? ORDER BY id DESC LIMIT 1", (tenant_mod.current_tenant(),)).fetchone()
     if not row:
         return None
     d = dict(row)

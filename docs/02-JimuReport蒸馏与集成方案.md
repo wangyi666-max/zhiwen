@@ -208,6 +208,23 @@ flowchart LR
 | 与现有监管平台集成 | 智问作为独立微服务，网关统一鉴权；前端以 iframe/微前端嵌入监管平台；业务 API 指向真实接口 |
 | 信创 / 离线 | 智问 `engine_mode=local` 完全离线；如需 LLM，部署 vLLM/Ollama + 开源模型（Qwen/DeepSeek 蒸馏版）在内网 |
 
+### 3.6 并排集成落地与验证（2.2.0）
+
+智问已提供可运行的 JimuReport 并排集成能力，不修改、不打包 JimuReport 源码：
+
+- **后端配置**：`GET /api/integrations/jimu` 返回 `enabled/url/public_url/report_id/view_url/mode/license_note`；环境变量：
+  - `ZHIWEN_JIMUREPORT_URL`：JimuReport 服务地址（如 `http://127.0.0.1:8085`）
+  - `ZHIWEN_JIMUREPORT_PUBLIC_URL`：浏览器可访问地址（与后端内网地址不同时配置）
+  - `ZHIWEN_JIMUREPORT_REPORT_ID`：默认报表 ID，自动拼接 `/jmreport/view/<id>`
+- **前端并排页**：`/jimu`（`frontend/src/pages/JimuReportPage.tsx`）以独立 iframe 并排展示报表服务，支持刷新、新窗口打开、未配置时的部署说明；不读取/不修改 JimuReport 内部 DOM（跨域 iframe 正常行为）。
+- **本地可复现验证**：`scripts/e2e_verify.py` 启动本地模拟报表服务（`/jmreport/view/rpt-e2e`），验证 `/api/integrations/jimu`、`/jimu` 页面、iframe 可见、CDP 子 frame URL、模拟报表内容与无控制台错误。
+- **真实 JimuReport 部署步骤（试点环境）**：
+  1. 按 JimuReport 官方文档部署独立 Java 服务与 MySQL（建议独立库/账号，遵循 GPLv3 及补充条款，保留版权标识）。
+  2. 在 JimuReport 中创建报表并发布，记录报表 ID。
+  3. 启动智问时设置 `ZHIWEN_JIMUREPORT_URL`（及可选 `ZHIWEN_JIMUREPORT_PUBLIC_URL`、`ZHIWEN_JIMUREPORT_REPORT_ID`）。
+  4. 打开智问 `/jimu` 验证并排 iframe；如需从问数结果跳转报表，可在配置包 API 工具 `deep_link_template` 中指向 JimuReport 报表 URL。
+- **边界说明**：本机无 Java/Maven 环境，未启动真实 JimuReport 进程；已用模拟报表服务完成并排集成全链路验证，真实 Java/MySQL 部署需在试点环境完成最终联调。
+
 ---
 
 ## 4. 蒸馏结论

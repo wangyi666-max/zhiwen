@@ -8,7 +8,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
-from . import apis, appdb, conversation, datasources, insights, llm, pack as pack_mod, planner, retrieval, sql_guard
+from . import apis, appdb, conversation, datasources, insights, llm, pack as pack_mod, planner, retrieval, sql_guard, tenant as tenant_mod
 from .pack import PackConfig
 
 
@@ -17,17 +17,18 @@ def _json(v: Any) -> str:
 
 
 def _get_session(session_id: str | None, pack_id: str, role_id: str, question: str) -> dict:
+    tid = tenant_mod.current_tenant()
     with appdb.db() as conn:
         if session_id:
-            row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+            row = conn.execute("SELECT * FROM sessions WHERE id = ? AND tenant_id = ?", (session_id, tid)).fetchone()
             if row:
                 conn.execute("UPDATE sessions SET updated_at = ?, role_id = ? WHERE id = ?", (appdb.now_iso(), role_id, session_id))
                 return dict(row)
         sid = uuid.uuid4().hex[:16]
         now = appdb.now_iso()
         title = question.strip()[:36] or "新会话"
-        conn.execute("INSERT INTO sessions(id, title, pack_id, role_id, created_at, updated_at) VALUES(?,?,?,?,?,?)", (sid, title, pack_id, role_id, now, now))
-        return {"id": sid, "title": title, "pack_id": pack_id, "role_id": role_id, "created_at": now, "updated_at": now}
+        conn.execute("INSERT INTO sessions(id, title, pack_id, role_id, created_at, updated_at, tenant_id) VALUES(?,?,?,?,?,?,?)", (sid, title, pack_id, role_id, now, now, tid))
+        return {"id": sid, "title": title, "pack_id": pack_id, "role_id": role_id, "created_at": now, "updated_at": now, "tenant_id": tid}
 
 
 def _session_context(session_id: str) -> tuple[dict | None, list[dict], dict]:
@@ -79,21 +80,23 @@ def _persist_message(msg: dict) -> None:
 def _audit(msg: dict, role_id: str) -> None:
     with appdb.db() as conn:
         conn.execute(
-            "INSERT INTO audit_logs(created_at, session_id, message_id, question, path, engine, sql, status, row_count, elapsed_ms, confidence, role_id, error, trace) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audit_logs(created_at, session_id, message_id, question, path, engine, sql, status, row_count, elapsed_ms, confidence, role_id, error, trace, tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 msg["created_at"], msg["session_id"], msg["id"], msg["question"], msg.get("path", ""), msg.get("engine", ""),
                 msg.get("sql", ""), msg.get("status", ""), msg.get("row_count", 0), msg.get("elapsed_ms", 0),
                 msg.get("confidence", 0), role_id, msg.get("error", ""), _json({"decision": msg.get("trace", {}).get("decision"), "candidates": msg.get("trace", {}).get("candidates", [])}),
+                tenant_mod.current_tenant(),
             ),
         )
 
 
 def _log_gap(question: str, reason: str, path: str, confidence: float) -> None:
+    tid = tenant_mod.current_tenant()
     with appdb.db() as conn:
-        existing = conn.execute("SELECT id FROM gaps WHERE question = ? AND status = 'open'", (question,)).fetchone()
+        existing = conn.execute("SELECT id FROM gaps WHERE question = ? AND status = 'open' AND tenant_id = ?", (question, tid)).fetchone()
         if existing:
             return
-        conn.execute("INSERT INTO gaps(question, reason, path, confidence, status, created_at) VALUES(?,?,?,?,?,?)", (question, reason, path, confidence, "open", appdb.now_iso()))
+        conn.execute("INSERT INTO gaps(question, reason, path, confidence, status, created_at, tenant_id) VALUES(?,?,?,?,?,?,?)", (question, reason, path, confidence, "open", appdb.now_iso(), tid))
 
 
 def _metric_result(pack: PackConfig, ds: dict, plan: dict, role: dict, question: str, *, engine: str = "local", explanation: str = "") -> dict:
@@ -856,8 +859,12 @@ def ask(
 
 
 def add_feedback(message_id: str, rating: int, comment: str = "", corrected_sql: str | None = None) -> dict:
+    tid = tenant_mod.current_tenant()
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+        row = conn.execute(
+            "SELECT m.* FROM messages m JOIN sessions s ON s.id = m.session_id WHERE m.id = ? AND s.tenant_id = ?",
+            (message_id, tid),
+        ).fetchone()
     if not row:
         raise KeyError("message not found")
     msg = dict(row)
@@ -873,10 +880,10 @@ def add_feedback(message_id: str, rating: int, comment: str = "", corrected_sql:
                     "INSERT INTO pack_examples(pack_id, question, sql, path, verified, source, created_at) VALUES(?,?,?,?,?,?,?)",
                     (pack.id, msg["question"], res["sql"], "sql", 1, "feedback", appdb.now_iso()),
                 )
-                conn.execute("UPDATE gaps SET status = 'converted' WHERE question = ? AND status = 'open'", (msg["question"],))
+                conn.execute("UPDATE gaps SET status = 'converted' WHERE question = ? AND status = 'open' AND tenant_id = ?", (msg["question"], tid))
             example_added = True
     with appdb.db() as conn:
-        conn.execute("INSERT INTO feedback(message_id, rating, comment, created_at) VALUES(?,?,?,?)", (message_id, int(rating), comment or "", appdb.now_iso()))
+        conn.execute("INSERT INTO feedback(message_id, rating, comment, created_at, tenant_id) VALUES(?,?,?,?,?)", (message_id, int(rating), comment or "", appdb.now_iso(), tid))
         if int(rating) > 0:
-            conn.execute("UPDATE gaps SET status = 'converted' WHERE question = ? AND status = 'open'", (msg["question"],))
+            conn.execute("UPDATE gaps SET status = 'converted' WHERE question = ? AND status = 'open' AND tenant_id = ?", (msg["question"], tid))
     return {"ok": True, "example_added": example_added}

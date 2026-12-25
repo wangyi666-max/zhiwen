@@ -676,3 +676,70 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | `eval_runs` | 保留最近 100 次 | 随应用库 |
 | 演示库 `demo_transport.db` | 可由 `seed_demo.py` 重建 | 无需备份 |
 | 演示库 `demo_retail.db` | 可由 `seed_retail.py` 重建 | 无需备份 |
+
+---
+
+## 8. 2.2.0 增补：企业认证、多租户、Action 网关与 MCP 生产化
+
+### 8.1 通用请求头与租户上下文
+
+| 请求头 / 来源 | 说明 |
+|---|---|
+| `X-Tenant-Id` | 租户 ID（`[A-Za-z0-9_-]{1,64}`）；非法值回退 `default`；会话/嵌入令牌/MCP token 中的租户优先 |
+| `X-Role-Id` | 非 SSO 场景角色（SSO 会话角色由断言决定，不可由请求体切换） |
+| `Authorization: Bearer <token>` | MCP OAuth access token（scope `mcp:read`） |
+| Cookie `zhiwen_session` | SSO / 嵌入会话 HMAC Cookie |
+
+### 8.2 认证 API（`backend/app/auth.py`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/auth/config` | 返回 `auth_required`、OIDC/SAML 是否启用与登录入口 |
+| GET | `/api/auth/me` | 当前会话用户；未登录返回 `authenticated=false` |
+| GET | `/api/auth/oidc/login?redirect=/` | 生成 state/nonce/PKCE，302 到 IdP authorization_endpoint |
+| GET | `/api/auth/oidc/callback` | 校验 state、交换 code、JWKS 校验 ID Token、映射角色/租户、写会话 Cookie |
+| GET | `/api/auth/saml/metadata` | SP metadata XML |
+| GET | `/api/auth/saml/login?redirect=/` | 生成 AuthnRequest（Redirect 绑定），302 到 IdP SSO |
+| POST | `/api/auth/saml/acs` | 校验 XMLDSig 签名/Status/Conditions/Audience/RelayState，写会话 Cookie |
+| POST | `/api/auth/logout` | 清除会话 Cookie |
+
+环境变量：`ZHIWEN_AUTH_REQUIRED`、`ZHIWEN_AUTH_SECRET`、`ZHIWEN_AUTH_TTL`、`ZHIWEN_COOKIE_SECURE`、`ZHIWEN_OIDC_ISSUER/CLIENT_ID/CLIENT_SECRET/REDIRECT_URI/SCOPES/DISCOVERY_URL/ROLE_CLAIM/TENANT_CLAIM/PACK_CLAIM/DEFAULT_ROLE/DEFAULT_TENANT`、`ZHIWEN_SAML_IDP_ENTITY_ID/IDP_SSO_URL/IDP_X509_CERT/SP_ENTITY_ID/ACS_URL/DEFAULT_ROLE/DEFAULT_TENANT/CLOCK_SKEW`。
+
+### 8.3 多租户数据模型
+
+- 新增 `tenants(id, name, created_at)`。
+- `datasources/packs/sessions/feedback/gaps/audit_logs/eval_cases/eval_runs/search_eval_runs/action_requests` 增加 `tenant_id`（默认 `default`），`init_db()` 自动 `ALTER TABLE` 迁移。
+- 租户设置键：`tenant:<tid>:active_pack_id`；默认租户沿用 `active_pack_id`。
+- 新租户首次访问自动克隆 `pack-demo` / `pack-retail` 为 `t-<tid>-pack-demo` / `t-<tid>-pack-retail`，并复制评测集；演示数据源为共享合成库，生产租户应绑定独立数据源。
+
+### 8.4 Action 网关 API（`backend/app/actions.py`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/actions?status=` | 当前配置包写操作目录 + 当前租户申请记录 |
+| POST | `/api/actions/{name}/request` | 申请写操作：`{params, reason, role_id?}`；校验动作/角色/参数；状态 `pending` |
+| POST | `/api/actions/{id}/approve` | 管理员审批：`{approve, comment, role_id?}`；`approved` / `rejected` |
+| POST | `/api/actions/{id}/execute` | 管理员执行：仅 `approved`；幂等；`executed` / `failed` |
+| POST | `/api/actions/{id}/rollback` | 管理员回滚：仅 `executed`；`rolled_back` |
+
+配置包 `routing.actions[]` 字段：`name/title/description/risk/approval_required/roles/params[{name,type,required,max_length,desc}]/handler/rollback_url/enabled`。`handler` 支持 `mock://notify_enterprise`、`mock://create_followup_task` 与 `http(s)://`（POST JSON，带 `X-Idempotency-Key`）。所有状态迁移写 `audit_logs`（`path=action`、`engine=action-gateway`）。
+
+### 8.5 MCP OAuth / SSE / stdio
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/.well-known/oauth-protected-resource` | 受保护资源元数据 |
+| GET | `/.well-known/oauth-authorization-server` | 授权服务器元数据 |
+| POST | `/api/oauth/token` | `grant_type=client_credentials`；支持 form / JSON / Basic；返回 Bearer token（含 `tenant_id`、`scope`） |
+| GET | `/mcp` | 服务发现；OAuth 开启时需 Bearer |
+| POST | `/mcp` | JSON-RPC 2.0（Streamable HTTP） |
+| GET | `/mcp/sse` | SSE 传输：先返回 `event: endpoint`，再推送 `event: message` |
+| POST | `/mcp/messages?session_id=` | 向 SSE 会话提交 JSON-RPC，返回 202 |
+| CLI | `scripts/mcp_stdio.py` | stdin/stdout 与 HTTP MCP 桥接，支持 `--url/--token/--tenant` |
+
+环境变量：`ZHIWEN_MCP_CLIENT_ID`、`ZHIWEN_MCP_CLIENT_SECRET`、`ZHIWEN_MCP_TOKEN_TTL`、`ZHIWEN_MCP_REQUIRE_AUTH`。
+
+### 8.6 真实数据源与 JimuReport 配置
+
+- `POST /api/datasources` 的 `kind` 支持 `sqlite` / `url` / `postgresql` / `mysql` / `dm`；非 SQLite 使用 SQLAlchemy URL（如 `postgresql+psycopg2://...`、`mysql+pymysql://...`、`dm+dmPython://...`）；SQL 护栏按方言编译。
+- `GET /api/integrations/jimu` 返回 JimuReport 并排集成配置；环境变量 `ZHIWEN_JIMUREPORT_URL`、`ZHIWEN_JIMUREPORT_PUBLIC_URL`、`ZHIWEN_JIMUREPORT_REPORT_ID`。

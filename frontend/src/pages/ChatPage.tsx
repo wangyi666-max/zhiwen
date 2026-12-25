@@ -3,7 +3,7 @@ import {
   BookOpen, Building2, Check, ChevronDown, ChevronRight, Compass, Copy, Database, Download, Edit3, GitBranch, Layers,
   MessageSquarePlus, Play, Plus, Search, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, TrendingUp, Wrench, X,
 } from 'lucide-react';
-import { askQuestion, exportCsvUrl, fetchSession, fetchSessions, formatTime, removeSession, runSql, sendFeedback } from '../api';
+import { askQuestion, exportCsvUrl, fetchSession, fetchSessions, formatTime, removeSession, reportUrl, runSql, sendFeedback } from '../api';
 import type { Message, Role, Session } from '../types';
 import ResultView from '../components/ResultView';
 import { EngineTag, Modal, PathTag, toast } from '../components/ui';
@@ -508,7 +508,7 @@ export default function ChatPage({
                             <Download size={14} /> 导出 CSV
                           </a>
                         )}
-                        <a className="action-btn" href={`/api/messages/${m.id}/report`} target="_blank" rel="noreferrer">
+                        <a className="action-btn" href={reportUrl(m.id)} target="_blank" rel="noreferrer">
                           <Download size={14} /> 导出报告
                         </a>
                         <button className={`action-btn ${exp.trace ? 'on' : ''}`} onClick={() => toggle(m.id, 'trace')}>

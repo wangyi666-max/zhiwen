@@ -28,3 +28,44 @@ DEFAULT_ENGINE_MODE = "auto"
 EMBED_SECRET = os.environ.get("ZHIWEN_EMBED_SECRET", "")
 EMBED_TOKEN_TTL = int(os.environ.get("ZHIWEN_EMBED_TTL", "3600"))
 SEARCH_BENCHMARK_PATH = BACKEND_DIR / "app" / "search_benchmark.json"
+
+# ---- enterprise auth / SSO ----
+AUTH_REQUIRED = os.environ.get("ZHIWEN_AUTH_REQUIRED", "0").lower() in ("1", "true", "yes", "on")
+AUTH_SESSION_SECRET = os.environ.get("ZHIWEN_AUTH_SECRET", "")
+AUTH_SESSION_TTL = int(os.environ.get("ZHIWEN_AUTH_TTL", "28800"))
+AUTH_COOKIE_NAME = os.environ.get("ZHIWEN_AUTH_COOKIE", "zhiwen_session")
+AUTH_COOKIE_SECURE = os.environ.get("ZHIWEN_COOKIE_SECURE", "0").lower() in ("1", "true", "yes", "on")
+AUTH_ADMIN_ROLES = [r.strip() for r in os.environ.get("ZHIWEN_ADMIN_ROLES", "admin,platform_admin").split(",") if r.strip()]
+PUBLIC_URL = os.environ.get("ZHIWEN_PUBLIC_URL", "http://127.0.0.1:8000").rstrip("/")
+
+OIDC_ISSUER = os.environ.get("ZHIWEN_OIDC_ISSUER", "").rstrip("/")
+OIDC_CLIENT_ID = os.environ.get("ZHIWEN_OIDC_CLIENT_ID", "")
+OIDC_CLIENT_SECRET = os.environ.get("ZHIWEN_OIDC_CLIENT_SECRET", "")
+OIDC_REDIRECT_URI = os.environ.get("ZHIWEN_OIDC_REDIRECT_URI", f"{PUBLIC_URL}/api/auth/oidc/callback")
+OIDC_SCOPES = os.environ.get("ZHIWEN_OIDC_SCOPES", "openid profile email")
+OIDC_DISCOVERY_URL = os.environ.get("ZHIWEN_OIDC_DISCOVERY_URL", "")
+OIDC_ROLE_CLAIM = os.environ.get("ZHIWEN_OIDC_ROLE_CLAIM", "role_id")
+OIDC_TENANT_CLAIM = os.environ.get("ZHIWEN_OIDC_TENANT_CLAIM", "tenant_id")
+OIDC_PACK_CLAIM = os.environ.get("ZHIWEN_OIDC_PACK_CLAIM", "pack_id")
+OIDC_DEFAULT_ROLE = os.environ.get("ZHIWEN_OIDC_DEFAULT_ROLE", "province")
+OIDC_DEFAULT_TENANT = os.environ.get("ZHIWEN_OIDC_DEFAULT_TENANT", "default")
+
+SAML_IDP_ENTITY_ID = os.environ.get("ZHIWEN_SAML_IDP_ENTITY_ID", "")
+SAML_IDP_SSO_URL = os.environ.get("ZHIWEN_SAML_IDP_SSO_URL", "")
+SAML_IDP_X509_CERT = os.environ.get("ZHIWEN_SAML_IDP_X509_CERT", "")
+SAML_SP_ENTITY_ID = os.environ.get("ZHIWEN_SAML_SP_ENTITY_ID", f"{PUBLIC_URL}/api/auth/saml/metadata")
+SAML_ACS_URL = os.environ.get("ZHIWEN_SAML_ACS_URL", f"{PUBLIC_URL}/api/auth/saml/acs")
+SAML_DEFAULT_ROLE = os.environ.get("ZHIWEN_SAML_DEFAULT_ROLE", "province")
+SAML_DEFAULT_TENANT = os.environ.get("ZHIWEN_SAML_DEFAULT_TENANT", "default")
+SAML_CLOCK_SKEW = int(os.environ.get("ZHIWEN_SAML_CLOCK_SKEW", "120"))
+
+# ---- MCP OAuth ----
+MCP_OAUTH_CLIENT_ID = os.environ.get("ZHIWEN_MCP_CLIENT_ID", "")
+MCP_OAUTH_CLIENT_SECRET = os.environ.get("ZHIWEN_MCP_CLIENT_SECRET", "")
+MCP_OAUTH_TOKEN_TTL = int(os.environ.get("ZHIWEN_MCP_TOKEN_TTL", "3600"))
+MCP_REQUIRE_AUTH = os.environ.get("ZHIWEN_MCP_REQUIRE_AUTH", "0").lower() in ("1", "true", "yes", "on")
+
+# ---- JimuReport side-by-side integration ----
+JIMUREPORT_URL = os.environ.get("ZHIWEN_JIMUREPORT_URL", "")
+JIMUREPORT_PUBLIC_URL = os.environ.get("ZHIWEN_JIMUREPORT_PUBLIC_URL", "")
+JIMUREPORT_REPORT_ID = os.environ.get("ZHIWEN_JIMUREPORT_REPORT_ID", "")

@@ -306,3 +306,19 @@
 - 不做完整 BI 设计器（复用 JimuReport）
 - 不做实时流式数据（API 工具可接实时接口，但引擎本身面向分析型数据）
 - 不做跨库联邦查询（单配置包绑定单数据源；多数据源通过多配置包/多 API 工具）
+
+---
+
+## 8. 2.2.0 需求增补（企业级边界）
+
+| 编号 | 需求 | 验收 |
+|---|---|---|
+| FR-SSO | 支持 OIDC Authorization Code + PKCE 与 SAML 2.0 SP 登录；角色/租户/配置包由 claim 映射；SSO 角色不可提权；支持退出 | `test_auth_sso.py`、E2E OIDC/SAML 浏览器登录 |
+| FR-TENANT | 支持多租户上下文（`X-Tenant-Id`/会话/嵌入令牌/MCP token）；配置包、会话、审计、缺口、评测、Action 隔离 | `test_tenant_actions.py`、E2E 租户 |
+| FR-ACTION | 写操作走独立 Action 网关：申请→管理员审批→执行→回滚；幂等、审计；不暴露给问数/搜索/MCP | `test_tenant_actions.py`、E2E Action UI |
+| FR-MCP-PROD | MCP 支持 OAuth client_credentials、Bearer、SSE、stdio 桥接；仍只读 | `test_mcp_enterprise.py`、E2E MCP |
+| FR-DB-REAL | 数据源支持 PostgreSQL/MySQL/达梦方言；真实 HTTP 业务 API | `test_real_datasources.py` |
+| FR-EMBED-X | 跨域 iframe 宿主与 `hostOrigin/allowedOrigins/targetOrigin` 校验 | E2E 跨域宿主 |
+| FR-JIMU | JimuReport 并排集成页与配置 API；不修改源码 | E2E JimuReport 模拟报表 |
+| NFR-PERF | 200 请求 / 20 并发压测 0 错误并记录延迟 | `scripts/load_test.py` |
+| NFR-MOBILE | 390×844 移动端无横向溢出、侧栏折叠、结果表可见 | E2E 移动端 |

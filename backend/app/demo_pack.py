@@ -303,6 +303,27 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
             {"name": "审计与缺口", "route": "/admin/logs", "keywords": ["审计", "日志", "缺口", "反馈"], "description": "问数审计日志、能力缺口与用户反馈"},
             {"name": "方案架构", "route": "/arch", "keywords": ["架构", "方案", "设计", "原理"], "description": "总体架构、核心链路与配置包说明"},
         ],
+        "actions": [
+            {
+                "name": "notify_enterprise", "title": "发送企业预警通知", "risk": "medium", "approval_required": True,
+                "description": "向指定运输企业发送安全预警通知（写操作，需管理员审批后执行，可回滚审计）",
+                "roles": ["province", "admin"], "handler": "mock://notify_enterprise",
+                "params": [
+                    {"name": "enterprise", "type": "string", "required": True, "desc": "企业名称"},
+                    {"name": "message", "type": "string", "required": True, "max_length": 500, "desc": "通知内容"},
+                ],
+            },
+            {
+                "name": "create_followup_task", "title": "创建督办工单", "risk": "high", "approval_required": True,
+                "description": "为高风险企业创建督办工单（高风险写操作，仅管理员可申请与审批）",
+                "roles": ["admin"], "handler": "mock://create_followup_task",
+                "params": [
+                    {"name": "enterprise", "type": "string", "required": True, "desc": "企业名称"},
+                    {"name": "title", "type": "string", "required": True, "max_length": 200, "desc": "工单标题"},
+                    {"name": "due_date", "type": "string", "required": False, "desc": "截止日期"},
+                ],
+            },
+        ],
         "diagnose_dimensions": ["报警类型", "地市", "报警等级", "车辆类型"],
     }
 

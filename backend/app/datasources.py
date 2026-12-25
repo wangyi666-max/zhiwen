@@ -5,35 +5,39 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import appdb
+from . import appdb, tenant as tenant_mod
 
 
-def register_datasource(name: str, kind: str, location: str, description: str = "", is_demo: bool = False, ds_id: str | None = None) -> str:
+def register_datasource(name: str, kind: str, location: str, description: str = "", is_demo: bool = False, ds_id: str | None = None, tenant_id: str | None = None) -> str:
     ds_id = ds_id or f"ds-{uuid.uuid4().hex[:8]}"
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
         conn.execute(
-            "INSERT INTO datasources(id, name, kind, location, description, is_demo, created_at) VALUES(?,?,?,?,?,?,?) "
+            "INSERT INTO datasources(id, name, kind, location, description, is_demo, created_at, tenant_id) VALUES(?,?,?,?,?,?,?,?) "
             "ON CONFLICT(id) DO UPDATE SET name=excluded.name, kind=excluded.kind, location=excluded.location, description=excluded.description",
-            (ds_id, name, kind, location, description, 1 if is_demo else 0, appdb.now_iso()),
+            (ds_id, name, kind, location, description, 1 if is_demo else 0, appdb.now_iso(), tid),
         )
     return ds_id
 
 
-def list_datasources() -> list[dict]:
+def list_datasources(tenant_id: str | None = None) -> list[dict]:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
-        rows = conn.execute("SELECT * FROM datasources ORDER BY created_at").fetchall()
+        rows = conn.execute("SELECT * FROM datasources WHERE tenant_id = ? OR is_demo = 1 ORDER BY created_at", (tid,)).fetchall()
     return [dict(r) for r in rows]
 
 
-def get_datasource(ds_id: str) -> dict | None:
+def get_datasource(ds_id: str, tenant_id: str | None = None) -> dict | None:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM datasources WHERE id = ?", (ds_id,)).fetchone()
+        row = conn.execute("SELECT * FROM datasources WHERE id = ? AND (tenant_id = ? OR is_demo = 1)", (ds_id, tid)).fetchone()
     return dict(row) if row else None
 
 
-def delete_datasource(ds_id: str) -> None:
+def delete_datasource(ds_id: str, tenant_id: str | None = None) -> None:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
-        conn.execute("DELETE FROM datasources WHERE id = ? AND is_demo = 0", (ds_id,))
+        conn.execute("DELETE FROM datasources WHERE id = ? AND is_demo = 0 AND tenant_id = ?", (ds_id, tid))
 
 
 def sqlite_path(ds: dict) -> Path:
@@ -90,20 +94,24 @@ def _sqlalchemy_tables(ds: dict) -> list[dict]:
     except Exception as exc:  # pragma: no cover
         raise RuntimeError("缺少 sqlalchemy，无法读取该数据源") from exc
     engine = create_engine(ds["location"], pool_pre_ping=True)
-    insp = inspect(engine)
-    out = []
-    for name in insp.get_table_names():
-        cols = []
-        for c in insp.get_columns(name):
-            cols.append({"name": c["name"], "type": str(c.get("type", "")), "pk": bool(c.get("primary_key")), "notnull": bool(c.get("nullable") is False), "sample_values": []})
-        count = 0
-        try:
-            with engine.connect() as cn:
-                count = int(cn.execute(text(f"SELECT COUNT(*) FROM ({insp.get_quoted_name(name, None) if hasattr(insp, 'get_quoted_name') else name}) t")).scalar() or 0)
-        except Exception:
+    try:
+        insp = inspect(engine)
+        out = []
+        for name in insp.get_table_names():
+            cols = []
+            for c in insp.get_columns(name):
+                cols.append({"name": c["name"], "type": str(c.get("type", "")), "pk": bool(c.get("primary_key")), "notnull": bool(c.get("nullable") is False), "sample_values": []})
             count = 0
-        out.append({"table_name": name, "row_count": count, "columns": cols})
-    return out
+            try:
+                quoted = engine.dialect.identifier_preparer.quote(name)
+                with engine.connect() as cn:
+                    count = int(cn.execute(text(f"SELECT COUNT(*) FROM {quoted}")).scalar() or 0)
+            except Exception:
+                count = 0
+            out.append({"table_name": name, "row_count": count, "columns": cols})
+        return out
+    finally:
+        engine.dispose()
 
 
 def introspect(ds: dict) -> list[dict]:

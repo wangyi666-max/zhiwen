@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
 import sqlite3
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -11,11 +13,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import apis, appdb, config, dashboard, datasources, embed, engine, evaluation, insights, llm, mcp, pack as pack_mod, planner, report, seed_app, sql_guard
+from . import actions, apis, appdb, auth, config, dashboard, datasources, embed, engine, evaluation, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, report, seed_app, sql_guard, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -25,6 +27,39 @@ async def _lifespan(_app: FastAPI):
 
 app = FastAPI(title="智问 ZhiWen · 通用智能问数平台", version="1.0.0", lifespan=_lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth.router)
+app.include_router(mcp_oauth.router)
+
+
+@app.middleware("http")
+async def tenant_auth_middleware(request: Request, call_next):
+    user = auth.current_user(request)
+    request.state.user = user
+    if user and user.get("tenant_id"):
+        tid = user["tenant_id"]
+    else:
+        tid = request.headers.get("X-Tenant-Id") or request.query_params.get("tenant_id") or tenant_mod.DEFAULT_TENANT
+    tid = tenant_mod.normalize_tenant(tid)
+    token = tenant_mod.set_tenant(tid)
+    request.state.tenant_id = tid
+    try:
+        if tid != tenant_mod.DEFAULT_TENANT:
+            try:
+                pack_mod.ensure_tenant(tid)
+            except Exception:
+                pass
+        if config.AUTH_REQUIRED:
+            path = request.url.path
+            public = (
+                path.startswith("/api/auth/") or path in ("/api/health", "/api/embed/config", "/api/embed/session")
+                or path.startswith("/api/oauth/") or path.startswith("/.well-known/")
+                or path.startswith("/mcp") or path.startswith("/mock-api/") or not path.startswith("/api/")
+            )
+            if not public and not user:
+                return JSONResponse({"detail": "未登录或会话已过期"}, status_code=401)
+        return await call_next(request)
+    finally:
+        tenant_mod.reset_tenant(token)
 
 
 # ---------------------------------------------------------------------------
@@ -33,6 +68,26 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, 
 
 def _active() -> pack_mod.PackConfig:
     return pack_mod.active_pack()
+
+
+def _tenant() -> str:
+    return tenant_mod.current_tenant()
+
+
+def _role_from_request(request: Request, body_role: str | None = None) -> str:
+    user = getattr(request.state, "user", None)
+    if user and user.get("role_id") and user.get("auth_method") in ("oidc", "saml"):
+        if body_role and body_role != user["role_id"]:
+            raise HTTPException(403, "角色由 SSO 会话决定，不能自行切换")
+        return str(user["role_id"])
+    return body_role or request.headers.get("X-Role-Id") or (user or {}).get("role_id") or "province"
+
+
+def _user_name(request: Request) -> str:
+    user = getattr(request.state, "user", None)
+    if user:
+        return str(user.get("name") or user.get("email") or user.get("sub") or "sso-user")
+    return request.headers.get("X-User") or "anonymous"
 
 
 def _ds_for(pack: pack_mod.PackConfig) -> dict:
@@ -70,6 +125,8 @@ def health() -> dict:
         "active_pack": {"id": p.id, "name": p.name, "version": p.version},
         "datasource": {"id": ds["id"], "name": ds["name"]} if ds else None,
         "data_as_of": config.DATA_AS_OF.isoformat(),
+        "tenant_id": _tenant(),
+        "auth_required": config.AUTH_REQUIRED,
     }
 
 
@@ -89,21 +146,34 @@ class EmbedSessionIn(BaseModel):
 
 
 @app.post("/api/embed/session")
-def embed_session(body: EmbedSessionIn) -> dict:
+def embed_session(body: EmbedSessionIn, response: Response) -> dict:
     try:
         data = embed.verify_token(body.token)
     except ValueError as exc:
         raise HTTPException(401, str(exc))
+    tid = tenant_mod.normalize_tenant(data.get("tenant_id") or _tenant())
+    if tid != tenant_mod.DEFAULT_TENANT:
+        pack_mod.ensure_tenant(tid)
     pack_id = data.get("pack_id")
     role_id = data.get("role_id")
+    resolved_pack = None
     if pack_id:
         try:
-            p = pack_mod.load_pack(pack_id)
+            resolved_pack = pack_mod.load_pack(pack_id, tenant_id=tid)
         except KeyError:
             raise HTTPException(401, "令牌中的业务配置包不存在")
-        if role_id and not any(r["id"] == role_id for r in p.roles):
+        if role_id and not any(r["id"] == role_id for r in resolved_pack.roles):
             raise HTTPException(401, "令牌中的角色不存在")
-    return {"ok": True, **data}
+    user = {
+        "sub": str(data.get("user") or "embed-user"), "name": str(data.get("user") or "嵌入用户"),
+        "role_id": role_id or "province", "tenant_id": tid,
+        "pack_id": resolved_pack.id if resolved_pack else pack_id, "auth_method": "embed",
+    }
+    auth.set_session_cookie(response, user)
+    out = {"ok": True, **data, "tenant_id": tid}
+    if resolved_pack:
+        out["pack_id"] = resolved_pack.id
+    return out
 
 
 @app.get("/api/settings")
@@ -158,9 +228,10 @@ class AskIn(BaseModel):
 
 
 @app.post("/api/ask")
-def ask(body: AskIn) -> dict:
+def ask(body: AskIn, request: Request) -> dict:
+    role_id = _role_from_request(request, body.role_id)
     try:
-        return engine.ask(body.question, session_id=body.session_id, role_id=body.role_id, force=body.force, pack_id=body.pack_id)
+        return engine.ask(body.question, session_id=body.session_id, role_id=role_id, force=body.force, pack_id=body.pack_id)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except KeyError as exc:
@@ -174,10 +245,11 @@ class SearchIn(BaseModel):
 
 
 @app.post("/api/search")
-def search(body: SearchIn) -> dict:
+def search(body: SearchIn, request: Request) -> dict:
     """Search-only endpoint: multi-source retrieval without transaction execution."""
+    role_id = _role_from_request(request, body.role_id)
     try:
-        msg = engine.ask(body.query, role_id=body.role_id, pack_id=body.pack_id, force="search", persist=False)
+        msg = engine.ask(body.query, role_id=role_id, pack_id=body.pack_id, force="search", persist=False)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except KeyError as exc:
@@ -199,7 +271,8 @@ def list_sessions() -> list[dict]:
     with appdb.db() as conn:
         rows = conn.execute(
             "SELECT s.*, (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count "
-            "FROM sessions s ORDER BY s.updated_at DESC LIMIT 100"
+            "FROM sessions s WHERE s.tenant_id = ? ORDER BY s.updated_at DESC LIMIT 100",
+            (_tenant(),),
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -207,7 +280,7 @@ def list_sessions() -> list[dict]:
 @app.get("/api/sessions/{session_id}")
 def get_session(session_id: str) -> dict:
     with appdb.db() as conn:
-        s = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        s = conn.execute("SELECT * FROM sessions WHERE id = ? AND tenant_id = ?", (session_id, _tenant())).fetchone()
         if not s:
             raise HTTPException(404, "会话不存在")
         rows = conn.execute("SELECT * FROM messages WHERE session_id = ? ORDER BY seq", (session_id,)).fetchall()
@@ -217,8 +290,11 @@ def get_session(session_id: str) -> dict:
 @app.delete("/api/sessions/{session_id}")
 def delete_session(session_id: str) -> dict:
     with appdb.db() as conn:
+        row = conn.execute("SELECT id FROM sessions WHERE id = ? AND tenant_id = ?", (session_id, _tenant())).fetchone()
+        if not row:
+            raise HTTPException(404, "会话不存在")
         conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
-        conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+        conn.execute("DELETE FROM sessions WHERE id = ? AND tenant_id = ?", (session_id, _tenant()))
     return {"ok": True}
 
 
@@ -241,7 +317,7 @@ def post_feedback(message_id: str, body: FeedbackIn) -> dict:
 @app.get("/api/messages/{message_id}/export")
 def export_message_csv(message_id: str) -> Response:
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+        row = conn.execute("SELECT m.* FROM messages m JOIN sessions s ON s.id = m.session_id WHERE m.id = ? AND s.tenant_id = ?", (message_id, _tenant())).fetchone()
     if not row:
         raise HTTPException(404, "消息不存在")
     m = _parse_message(row)
@@ -258,7 +334,7 @@ def export_message_csv(message_id: str) -> Response:
 @app.get("/api/messages/{message_id}/report")
 def export_message_report(message_id: str) -> Response:
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+        row = conn.execute("SELECT m.* FROM messages m JOIN sessions s ON s.id = m.session_id WHERE m.id = ? AND s.tenant_id = ?", (message_id, _tenant())).fetchone()
     if not row:
         raise HTTPException(404, "消息不存在")
     md = report.message_to_markdown(_parse_message(row))
@@ -269,7 +345,7 @@ def export_message_report(message_id: str) -> Response:
 @app.get("/api/sessions/{session_id}/report")
 def export_session_report(session_id: str) -> Response:
     with appdb.db() as conn:
-        s = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        s = conn.execute("SELECT * FROM sessions WHERE id = ? AND tenant_id = ?", (session_id, _tenant())).fetchone()
         if not s:
             raise HTTPException(404, "会话不存在")
         rows = conn.execute("SELECT * FROM messages WHERE session_id = ? ORDER BY seq", (session_id,)).fetchall()
@@ -304,7 +380,7 @@ def run_sql(body: SqlRunIn) -> dict:
 def list_packs() -> list[dict]:
     active_id = pack_mod.active_pack_id()
     with appdb.db() as conn:
-        rows = conn.execute("SELECT * FROM packs ORDER BY created_at").fetchall()
+        rows = conn.execute("SELECT * FROM packs WHERE tenant_id = ? ORDER BY created_at", (_tenant(),)).fetchall()
         out = []
         for r in rows:
             d = dict(r)
@@ -317,7 +393,7 @@ def list_packs() -> list[dict]:
 
 @app.get("/api/packs/active")
 def get_active_pack() -> dict:
-    return pack_mod.export_pack(pack_mod.active_pack_id())
+    return pack_mod.export_pack(pack_mod.active_pack_id(), tenant_id=_tenant())
 
 
 @app.get("/api/engine/capabilities")
@@ -333,12 +409,13 @@ def engine_capabilities() -> dict:
         "knowledge": len(routing.get("knowledge") or []),
         "modules": len(routing.get("modules") or []),
         "home_examples": len(routing.get("home_examples") or []),
+        "actions": len(routing.get("actions") or []),
     }
     active_id = pack_mod.active_pack_id()
     with appdb.db() as conn:
         packs = [
             {"id": r["id"], "name": r["name"], "version": r["version"], "active": r["id"] == active_id}
-            for r in conn.execute("SELECT id, name, version FROM packs ORDER BY created_at").fetchall()
+            for r in conn.execute("SELECT id, name, version FROM packs WHERE tenant_id = ? ORDER BY created_at", (_tenant(),)).fetchall()
         ]
     return {
         "name": "智问通用引擎",
@@ -386,7 +463,11 @@ def engine_capabilities() -> dict:
                 {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务", "status": "ready"},
                 {"name": "iframe / 嵌入", "desc": "工作台可嵌入宿主系统；管理后台独立部署", "status": "ready"},
                 {"name": "企业嵌入 SDK", "desc": "zhiwen-embed.js + HMAC 签名令牌 + 示例宿主 + postMessage 双向通信", "status": "ready"},
-                {"name": "只读 MCP", "desc": "GET/POST /mcp：search/ask/list_metrics/get_pack，不暴露交易或写操作", "status": "ready"},
+                {"name": "只读 MCP", "desc": "GET/POST /mcp + SSE + stdio 桥接 + OAuth client_credentials，不暴露交易或写操作", "status": "ready"},
+                {"name": "SSO / OIDC / SAML", "desc": "OIDC Authorization Code + PKCE、SAML 2.0 SP 签名断言校验、HMAC 会话 Cookie、角色/租户映射", "status": "ready"},
+                {"name": "多租户隔离", "desc": "X-Tenant-Id / 会话 / 嵌入令牌租户上下文；配置包、会话、审计、缺口、评测、Action 全隔离", "status": "ready"},
+                {"name": "写操作 Action 网关", "desc": "申请 → 管理员审批 → 执行 → 回滚，全链路审计；不暴露给问数、搜索或 MCP", "status": "ready"},
+                {"name": "JimuReport 并排集成", "desc": "积木报表并排嵌入与深链跳转，不修改 JimuReport 源码", "status": "ready"},
             ]},
         ],
         "systems": [
@@ -429,23 +510,26 @@ def import_pack(body: PackImportIn) -> dict:
     if body.name:
         data["name"] = body.name
     p = _active()
-    ds = _ds_for(p)
+    ds_id = data.get("datasource_id") or p.datasource_id
+    ds = datasources.get_datasource(ds_id)
+    if not ds:
+        raise HTTPException(400, f"配置包绑定的数据源不存在：{ds_id}")
     known = datasources.table_names(ds)
     issues = pack_mod.validate_pack(data, known)
     if issues["errors"]:
         raise HTTPException(400, {"message": "配置包校验未通过", "issues": issues})
-    data.setdefault("datasource_id", p.datasource_id)
+    data["datasource_id"] = ds_id
     new_id = pack_mod.insert_pack(data)
     pack_mod.snapshot_pack(new_id, "导入配置包")
     if body.activate:
-        appdb.set_setting("active_pack_id", new_id)
+        appdb.set_tenant_setting("active_pack_id", new_id)
     return {"ok": True, "pack_id": new_id, "issues": issues}
 
 
 @app.post("/api/packs/{pack_id}/activate")
 def activate_pack(pack_id: str) -> dict:
     _pack_or_404(pack_id)
-    appdb.set_setting("active_pack_id", pack_id)
+    appdb.set_tenant_setting("active_pack_id", pack_id)
     return {"ok": True, "active_pack_id": pack_id}
 
 
@@ -459,18 +543,18 @@ class PackMetaIn(BaseModel):
 def update_pack_meta(pack_id: str, body: PackMetaIn) -> dict:
     _pack_or_404(pack_id)
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM packs WHERE id = ?", (pack_id,)).fetchone()
+        row = conn.execute("SELECT * FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, _tenant())).fetchone()
         conn.execute(
-            "UPDATE packs SET name = ?, version = ?, description = ?, updated_at = ? WHERE id = ?",
+            "UPDATE packs SET name = ?, version = ?, description = ?, updated_at = ? WHERE id = ? AND tenant_id = ?",
             (body.name if body.name is not None else row["name"], body.version if body.version is not None else row["version"],
-             body.description if body.description is not None else row["description"], appdb.now_iso(), pack_id),
+             body.description if body.description is not None else row["description"], appdb.now_iso(), pack_id, _tenant()),
         )
     return {"ok": True}
 
 
 @app.post("/api/packs/{pack_id}/validate")
 def validate_pack(pack_id: str) -> dict:
-    data = pack_mod.export_pack(pack_id)
+    data = pack_mod.export_pack(pack_id, tenant_id=_tenant())
     p = _pack_or_404(pack_id)
     ds = datasources.get_datasource(p.datasource_id)
     known = datasources.table_names(ds) if ds else set()
@@ -491,7 +575,10 @@ def create_snapshot(pack_id: str, body: SnapshotIn) -> dict:
 
 @app.get("/api/packs/{pack_id}/snapshots")
 def get_snapshots(pack_id: str) -> list[dict]:
-    return pack_mod.list_snapshots(pack_id)
+    try:
+        return pack_mod.list_snapshots(pack_id)
+    except KeyError:
+        raise HTTPException(404, "配置包不存在")
 
 
 class RestoreIn(BaseModel):
@@ -512,8 +599,9 @@ def restore_snapshot(pack_id: str, body: RestoreIn) -> dict:
 # ---------------------------------------------------------------------------
 
 def _touch(pack_id: str) -> None:
+    _pack_or_404(pack_id)
     with appdb.db() as conn:
-        conn.execute("UPDATE packs SET updated_at = ? WHERE id = ?", (appdb.now_iso(), pack_id))
+        conn.execute("UPDATE packs SET updated_at = ? WHERE id = ? AND tenant_id = ?", (appdb.now_iso(), pack_id, _tenant()))
 
 
 @app.get("/api/packs/{pack_id}/metrics")
@@ -550,6 +638,7 @@ def update_metric(metric_id: int, body: MetricIn) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_metrics WHERE id = ?", (metric_id,)).fetchone()
         if not row:
             raise HTTPException(404, "指标不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute(
             "UPDATE pack_metrics SET name=?, aliases=?, description=?, expression=?, base_table=?, format=?, unit=?, sort_no=? WHERE id=?",
             (body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.expression, body.base_table, body.format, body.unit, body.sort_no, metric_id),
@@ -564,6 +653,7 @@ def delete_metric(metric_id: int) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_metrics WHERE id = ?", (metric_id,)).fetchone()
         if not row:
             raise HTTPException(404, "指标不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("DELETE FROM pack_metrics WHERE id = ?", (metric_id,))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -603,6 +693,7 @@ def update_dimension(dim_id: int, body: DimensionIn) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_dimensions WHERE id = ?", (dim_id,)).fetchone()
         if not row:
             raise HTTPException(404, "维度不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute(
             "UPDATE pack_dimensions SET name=?, aliases=?, column_ref=?, kind=?, values_json=?, value_aliases_json=?, description=?, sort_no=? WHERE id=?",
             (body.name, json.dumps(body.aliases, ensure_ascii=False), body.column_ref, body.kind, json.dumps(body.values, ensure_ascii=False), json.dumps(body.value_aliases, ensure_ascii=False), body.description, body.sort_no, dim_id),
@@ -617,6 +708,7 @@ def delete_dimension(dim_id: int) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_dimensions WHERE id = ?", (dim_id,)).fetchone()
         if not row:
             raise HTTPException(404, "维度不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("DELETE FROM pack_dimensions WHERE id = ?", (dim_id,))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -654,6 +746,7 @@ def update_term(term_id: int, body: TermIn) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_terms WHERE id = ?", (term_id,)).fetchone()
         if not row:
             raise HTTPException(404, "术语不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute(
             "UPDATE pack_terms SET name=?, aliases=?, description=?, apply_kind=?, apply_value=?, sort_no=? WHERE id=?",
             (body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.apply_kind, body.apply_value, body.sort_no, term_id),
@@ -668,6 +761,7 @@ def delete_term(term_id: int) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_terms WHERE id = ?", (term_id,)).fetchone()
         if not row:
             raise HTTPException(404, "术语不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("DELETE FROM pack_terms WHERE id = ?", (term_id,))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -708,6 +802,7 @@ def update_example(example_id: int, body: ExampleIn) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_examples WHERE id = ?", (example_id,)).fetchone()
         if not row:
             raise HTTPException(404, "示例不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute(
             "UPDATE pack_examples SET question=?, sql=?, path=?, verified=? WHERE id=?",
             (body.question, body.sql, body.path, 1 if body.verified else 0, example_id),
@@ -722,6 +817,7 @@ def delete_example(example_id: int) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_examples WHERE id = ?", (example_id,)).fetchone()
         if not row:
             raise HTTPException(404, "示例不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("DELETE FROM pack_examples WHERE id = ?", (example_id,))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -763,6 +859,7 @@ def update_api(api_id: int, body: ApiIn) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_apis WHERE id = ?", (api_id,)).fetchone()
         if not row:
             raise HTTPException(404, "API 不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute(
             "UPDATE pack_apis SET name=?, aliases=?, description=?, method=?, url=?, params_json=?, response_fields_json=?, deep_link_template=?, enabled=?, sort_no=? WHERE id=?",
             (body.name, json.dumps(body.aliases, ensure_ascii=False), body.description, body.method, body.url, json.dumps(body.params, ensure_ascii=False), json.dumps(body.response_fields, ensure_ascii=False), body.deep_link_template, 1 if body.enabled else 0, body.sort_no, api_id),
@@ -777,6 +874,7 @@ def delete_api(api_id: int) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_apis WHERE id = ?", (api_id,)).fetchone()
         if not row:
             raise HTTPException(404, "API 不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("DELETE FROM pack_apis WHERE id = ?", (api_id,))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -833,6 +931,7 @@ def update_faq(faq_id: int, body: FaqIn) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_faqs WHERE id = ?", (faq_id,)).fetchone()
         if not row:
             raise HTTPException(404, "知识问答不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("UPDATE pack_faqs SET question=?, answer=?, aliases=?, sort_no=? WHERE id=?", (body.question, body.answer, json.dumps(body.aliases, ensure_ascii=False), body.sort_no, faq_id))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -844,6 +943,7 @@ def delete_faq(faq_id: int) -> dict:
         row = conn.execute("SELECT pack_id FROM pack_faqs WHERE id = ?", (faq_id,)).fetchone()
         if not row:
             raise HTTPException(404, "知识问答不存在")
+        _pack_or_404(row["pack_id"])
         conn.execute("DELETE FROM pack_faqs WHERE id = ?", (faq_id,))
     _touch(row["pack_id"])
     return {"ok": True}
@@ -973,14 +1073,19 @@ class DatasourceIn(BaseModel):
 
 @app.post("/api/datasources")
 def create_datasource(body: DatasourceIn) -> dict:
-    if body.kind not in ("sqlite", "url"):
-        raise HTTPException(400, "kind 仅支持 sqlite 或 url")
+    if body.kind not in ("sqlite", "url", "postgresql", "mysql", "dm"):
+        raise HTTPException(400, "kind 仅支持 sqlite / url / postgresql / mysql / dm")
     if body.kind == "sqlite":
         p = Path(body.location)
         if not p.is_absolute():
             p = config.ROOT_DIR / p
         if not p.exists():
             raise HTTPException(400, f"SQLite 文件不存在：{p}")
+    else:
+        loc = body.location.strip()
+        expected = {"postgresql": ("postgresql", "postgres"), "mysql": ("mysql", "mariadb"), "dm": ("dm", "dm+dmPython", "dm+dmPython")}.get(body.kind)
+        if expected and not loc.lower().startswith(tuple(f"{e}" for e in expected)):
+            raise HTTPException(400, f"{body.kind} 数据源 URL 需以 {expected[0]}:// 或 SQLAlchemy 方言开头")
     ds_id = datasources.register_datasource(body.name, body.kind, body.location, body.description)
     ds = datasources.get_datasource(ds_id)
     try:
@@ -1016,19 +1121,20 @@ def datasource_schema(ds_id: str) -> dict:
 
 @app.get("/api/overview")
 def overview() -> dict:
+    tid = _tenant()
     with appdb.db() as conn:
-        total = conn.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0]
-        ok = conn.execute("SELECT COUNT(*) FROM audit_logs WHERE status = 'ok'").fetchone()[0]
-        avg_ms = conn.execute("SELECT COALESCE(AVG(elapsed_ms), 0) FROM audit_logs").fetchone()[0]
-        sessions = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
-        open_gaps = conn.execute("SELECT COUNT(*) FROM gaps WHERE status = 'open'").fetchone()[0]
-        fb_total = conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
-        fb_pos = conn.execute("SELECT COUNT(*) FROM feedback WHERE rating > 0").fetchone()[0]
-        path_rows = conn.execute("SELECT path, COUNT(*) AS c FROM audit_logs GROUP BY path ORDER BY c DESC").fetchall()
-        recent = conn.execute("SELECT id, created_at, question, path, engine, status, elapsed_ms, row_count, confidence FROM audit_logs ORDER BY id DESC LIMIT 8").fetchall()
-        top_q = conn.execute("SELECT question, COUNT(*) AS c FROM audit_logs GROUP BY question ORDER BY c DESC LIMIT 8").fetchall()
+        total = conn.execute("SELECT COUNT(*) FROM audit_logs WHERE tenant_id = ?", (tid,)).fetchone()[0]
+        ok = conn.execute("SELECT COUNT(*) FROM audit_logs WHERE status = 'ok' AND tenant_id = ?", (tid,)).fetchone()[0]
+        avg_ms = conn.execute("SELECT COALESCE(AVG(elapsed_ms), 0) FROM audit_logs WHERE tenant_id = ?", (tid,)).fetchone()[0]
+        sessions = conn.execute("SELECT COUNT(*) FROM sessions WHERE tenant_id = ?", (tid,)).fetchone()[0]
+        open_gaps = conn.execute("SELECT COUNT(*) FROM gaps WHERE status = 'open' AND tenant_id = ?", (tid,)).fetchone()[0]
+        fb_total = conn.execute("SELECT COUNT(*) FROM feedback WHERE tenant_id = ?", (tid,)).fetchone()[0]
+        fb_pos = conn.execute("SELECT COUNT(*) FROM feedback WHERE rating > 0 AND tenant_id = ?", (tid,)).fetchone()[0]
+        path_rows = conn.execute("SELECT path, COUNT(*) AS c FROM audit_logs WHERE tenant_id = ? GROUP BY path ORDER BY c DESC", (tid,)).fetchall()
+        recent = conn.execute("SELECT id, created_at, question, path, engine, status, elapsed_ms, row_count, confidence FROM audit_logs WHERE tenant_id = ? ORDER BY id DESC LIMIT 8", (tid,)).fetchall()
+        top_q = conn.execute("SELECT question, COUNT(*) AS c FROM audit_logs WHERE tenant_id = ? GROUP BY question ORDER BY c DESC LIMIT 8", (tid,)).fetchall()
         examples = conn.execute("SELECT COUNT(*) FROM pack_examples WHERE pack_id = ?", (pack_mod.active_pack_id(),)).fetchone()[0]
-        gaps_rows = conn.execute("SELECT question, reason, created_at FROM gaps WHERE status = 'open' ORDER BY id DESC LIMIT 5").fetchall()
+        gaps_rows = conn.execute("SELECT question, reason, created_at FROM gaps WHERE status = 'open' AND tenant_id = ? ORDER BY id DESC LIMIT 5", (tid,)).fetchall()
     last_eval = evaluation.last_eval_run()
     return {
         "total_queries": total,
@@ -1049,8 +1155,8 @@ def overview() -> dict:
 
 @app.get("/api/logs")
 def list_logs(limit: int = Query(100, ge=1, le=500), path: str | None = None, status: str | None = None) -> list[dict]:
-    sql = "SELECT * FROM audit_logs WHERE 1=1"
-    args: list[Any] = []
+    sql = "SELECT * FROM audit_logs WHERE tenant_id = ?"
+    args: list[Any] = [_tenant()]
     if path:
         sql += " AND path = ?"
         args.append(path)
@@ -1071,10 +1177,10 @@ def list_logs(limit: int = Query(100, ge=1, le=500), path: str | None = None, st
 
 @app.get("/api/gaps")
 def list_gaps(status: str | None = None) -> list[dict]:
-    sql = "SELECT * FROM gaps"
-    args: list[Any] = []
+    sql = "SELECT * FROM gaps WHERE tenant_id = ?"
+    args: list[Any] = [_tenant()]
     if status:
-        sql += " WHERE status = ?"
+        sql += " AND status = ?"
         args.append(status)
     sql += " ORDER BY id DESC LIMIT 200"
     with appdb.db() as conn:
@@ -1085,7 +1191,7 @@ def list_gaps(status: str | None = None) -> list[dict]:
 @app.post("/api/gaps/{gap_id}/dismiss")
 def dismiss_gap(gap_id: int) -> dict:
     with appdb.db() as conn:
-        conn.execute("UPDATE gaps SET status = 'dismissed' WHERE id = ?", (gap_id,))
+        conn.execute("UPDATE gaps SET status = 'dismissed' WHERE id = ? AND tenant_id = ?", (gap_id, _tenant()))
     return {"ok": True}
 
 
@@ -1098,7 +1204,7 @@ def gap_to_example(gap_id: int, body: GapExampleIn) -> dict:
     p = _active()
     ds = _ds_for(p)
     with appdb.db() as conn:
-        gap = conn.execute("SELECT * FROM gaps WHERE id = ?", (gap_id,)).fetchone()
+        gap = conn.execute("SELECT * FROM gaps WHERE id = ? AND tenant_id = ?", (gap_id, _tenant())).fetchone()
     if not gap:
         raise HTTPException(404, "缺口不存在")
     try:
@@ -1110,7 +1216,7 @@ def gap_to_example(gap_id: int, body: GapExampleIn) -> dict:
             "INSERT INTO pack_examples(pack_id, question, sql, path, verified, source, created_at) VALUES(?,?,?,?,?,?,?)",
             (p.id, gap["question"], res["sql"], "sql", 1, "gap", appdb.now_iso()),
         )
-        conn.execute("UPDATE gaps SET status = 'converted' WHERE id = ?", (gap_id,))
+        conn.execute("UPDATE gaps SET status = 'converted' WHERE id = ? AND tenant_id = ?", (gap_id, _tenant()))
     _touch(p.id)
     return {"ok": True, "row_count": res["row_count"]}
 
@@ -1119,8 +1225,8 @@ def gap_to_example(gap_id: int, body: GapExampleIn) -> dict:
 def list_feedback(limit: int = 100) -> list[dict]:
     with appdb.db() as conn:
         rows = conn.execute(
-            "SELECT f.*, m.question AS question, m.path AS path FROM feedback f LEFT JOIN messages m ON m.id = f.message_id ORDER BY f.id DESC LIMIT ?",
-            (limit,),
+            "SELECT f.*, m.question AS question, m.path AS path FROM feedback f LEFT JOIN messages m ON m.id = f.message_id WHERE f.tenant_id = ? ORDER BY f.id DESC LIMIT ?",
+            (_tenant(), limit),
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -1222,32 +1328,207 @@ def mock_api(name: str, request: Request) -> dict:
 # MCP (read-only JSON-RPC 2.0)
 # ---------------------------------------------------------------------------
 
+MCP_SSE_SESSIONS: dict[str, asyncio.Queue] = {}
+
+
+def _mcp_auth(request: Request):
+    claims = mcp_oauth.check_request(request)
+    if claims:
+        token = tenant_mod.set_tenant(claims.get("tenant_id") or _tenant())
+        return claims, token
+    return None, None
+
+
 @app.get("/mcp")
-def mcp_info() -> dict:
-    return {
-        "name": mcp.SERVER_INFO["name"], "version": mcp.SERVER_INFO["version"],
-        "protocol": mcp.DEFAULT_PROTOCOL, "transport": "POST /mcp (JSON-RPC 2.0)",
-        "tools": [t["name"] for t in mcp.TOOLS],
-        "read_only": True,
-    }
+def mcp_info(request: Request) -> dict:
+    claims, token = _mcp_auth(request)
+    try:
+        return {
+            "name": mcp.SERVER_INFO["name"], "version": mcp.SERVER_INFO["version"],
+            "protocol": mcp.DEFAULT_PROTOCOL,
+            "transport": "POST /mcp (JSON-RPC 2.0); GET /mcp/sse + POST /mcp/messages (SSE); scripts/mcp_stdio.py (stdio bridge)",
+            "transports": ["streamable-http", "sse", "stdio-bridge"],
+            "tools": [t["name"] for t in mcp.TOOLS],
+            "read_only": True,
+            "auth_required": mcp_oauth.auth_required(),
+            "oauth": {"enabled": mcp_oauth.oauth_enabled(), "token_endpoint": "/api/oauth/token", "metadata": "/.well-known/oauth-protected-resource"},
+            "tenant_id": _tenant(),
+        }
+    finally:
+        if token is not None:
+            tenant_mod.reset_tenant(token)
 
 
 @app.post("/mcp")
 async def mcp_rpc(request: Request):
+    claims, token = _mcp_auth(request)
     try:
-        payload = await request.json()
-    except Exception:
-        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
-    if isinstance(payload, list):
-        results = [mcp.handle_rpc(p) for p in payload]
-        results = [r for r in results if r is not None]
-        if not results:
+        try:
+            payload = await request.json()
+        except Exception:
+            return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
+        if isinstance(payload, list):
+            results = [mcp.handle_rpc(p) for p in payload]
+            results = [r for r in results if r is not None]
+            if not results:
+                return Response(status_code=202)
+            return JSONResponse(results)
+        result = mcp.handle_rpc(payload)
+        if result is None:
             return Response(status_code=202)
-        return JSONResponse(results)
-    result = mcp.handle_rpc(payload)
-    if result is None:
+        return JSONResponse(result)
+    finally:
+        if token is not None:
+            tenant_mod.reset_tenant(token)
+
+
+@app.get("/mcp/sse")
+async def mcp_sse(request: Request):
+    claims, token = _mcp_auth(request)
+    if token is not None:
+        tenant_mod.reset_tenant(token)
+    session_id = uuid.uuid4().hex
+    queue: asyncio.Queue = asyncio.Queue()
+    MCP_SSE_SESSIONS[session_id] = queue
+    tid = claims.get("tenant_id") if claims else _tenant()
+
+    async def event_stream():
+        t = tenant_mod.set_tenant(tid)
+        try:
+            yield f"event: endpoint\ndata: /mcp/messages?session_id={session_id}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    yield f"event: message\ndata: {json.dumps(item, ensure_ascii=False)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+        finally:
+            MCP_SSE_SESSIONS.pop(session_id, None)
+            tenant_mod.reset_tenant(t)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"})
+
+
+@app.post("/mcp/messages")
+async def mcp_messages(request: Request, session_id: str = Query("")) -> Response:
+    claims, token = _mcp_auth(request)
+    try:
+        queue = MCP_SSE_SESSIONS.get(session_id)
+        if not queue:
+            raise HTTPException(404, "SSE 会话不存在或已断开")
+        try:
+            payload = await request.json()
+        except Exception:
+            return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
+        if isinstance(payload, list):
+            results = [mcp.handle_rpc(p) for p in payload]
+            results = [r for r in results if r is not None]
+            for r in results:
+                queue.put_nowait(r)
+        else:
+            result = mcp.handle_rpc(payload)
+            if result is not None:
+                queue.put_nowait(result)
         return Response(status_code=202)
-    return JSONResponse(result)
+    finally:
+        if token is not None:
+            tenant_mod.reset_tenant(token)
+
+
+# ---------------------------------------------------------------------------
+# Action Gateway (write operations: request -> approve -> execute -> rollback)
+# ---------------------------------------------------------------------------
+
+class ActionRequestIn(BaseModel):
+    params: dict[str, Any] = {}
+    reason: str = ""
+    role_id: str | None = None
+    requester: str | None = None
+
+
+@app.get("/api/actions")
+def list_actions(status: str | None = None) -> dict:
+    p = _active()
+    return {"catalog": actions.list_catalog(p), "requests": actions.list_requests(status=status)}
+
+
+@app.post("/api/actions/{name}/request")
+def request_action(name: str, body: ActionRequestIn, request: Request) -> dict:
+    p = _active()
+    role_id = _role_from_request(request, body.role_id)
+    requester = body.requester or _user_name(request)
+    try:
+        return actions.request_action(p, name, body.params, body.reason, requester, role_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+class ActionDecisionIn(BaseModel):
+    approve: bool = True
+    comment: str = ""
+    role_id: str | None = None
+
+
+@app.post("/api/actions/{request_id}/approve")
+def approve_action(request_id: str, body: ActionDecisionIn, request: Request) -> dict:
+    role_id = _role_from_request(request, body.role_id)
+    try:
+        return actions.approve_request(request_id, body.approve, _user_name(request), role_id, body.comment)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+class ActionExecIn(BaseModel):
+    role_id: str | None = None
+
+
+@app.post("/api/actions/{request_id}/execute")
+def execute_action(request_id: str, request: Request, body: ActionExecIn = Body(default=ActionExecIn())) -> dict:
+    role_id = _role_from_request(request, body.role_id)
+    try:
+        return actions.execute_request(request_id, role_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/actions/{request_id}/rollback")
+def rollback_action(request_id: str, request: Request, body: ActionExecIn = Body(default=ActionExecIn())) -> dict:
+    role_id = _role_from_request(request, body.role_id)
+    try:
+        return actions.rollback_request(request_id, role_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/integrations/jimu")
+def jimu_config() -> dict:
+    url = config.JIMUREPORT_PUBLIC_URL or config.JIMUREPORT_URL
+    view_url = ""
+    if url and config.JIMUREPORT_REPORT_ID:
+        view_url = f"{url.rstrip('/')}/jmreport/view/{config.JIMUREPORT_REPORT_ID}"
+    return {
+        "enabled": bool(url), "url": url, "public_url": config.JIMUREPORT_PUBLIC_URL,
+        "report_id": config.JIMUREPORT_REPORT_ID, "view_url": view_url,
+        "mode": "side-by-side iframe", "license_note": "JimuReport 以独立服务并排集成，不修改其源码；遵循 GPLv3 及补充条款。",
+    }
 
 
 # ---------------------------------------------------------------------------

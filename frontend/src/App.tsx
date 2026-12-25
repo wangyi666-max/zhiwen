@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Compass, LayoutDashboard, Maximize2, MessageSquareText, Search, Settings2, Sparkles } from 'lucide-react';
-import { api } from './api';
+import { BarChart3, Boxes, Compass, FileBarChart, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { api, setTenant } from './api';
 import type { Role } from './types';
 import ChatPage from './pages/ChatPage';
 import DashboardPage from './pages/DashboardPage';
 import AdminPage from './pages/AdminPage';
 import SubModulePage from './pages/SubModulePage';
 import ArchitecturePage from './pages/ArchitecturePage';
+import ActionsPage from './pages/ActionsPage';
+import JimuReportPage from './pages/JimuReportPage';
 import { ToastHost, toast } from './components/ui';
 
 function parseHash(): string {
@@ -59,7 +61,11 @@ export default function App() {
   const [packs, setPacks] = useState<any[]>([]);
   const [pack, setPack] = useState<any>(null);
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
-  const [embedCtx, setEmbedCtx] = useState({ roleId: embed.roleId, packId: embed.packId, user: '' });
+  const [embedCtx, setEmbedCtx] = useState({ roleId: embed.roleId, packId: embed.packId, user: '', tenantId: '' });
+  const [authReady, setAuthReady] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [authConfig, setAuthConfig] = useState<any>(null);
+  const [authUser, setAuthUser] = useState<any>(null);
   const [embedAuth, setEmbedAuth] = useState<'pending' | 'ok' | 'error'>(() => (embed.enabled ? 'pending' : 'ok'));
   const [embedError, setEmbedError] = useState('');
   const hostOrigin = useMemo(() => safeOrigin(embed.hostOrigin), [embed.hostOrigin]);
@@ -85,7 +91,8 @@ export default function App() {
         if (embed.token) {
           const s = await api.post<any>('/api/embed/session', { token: embed.token });
           if (cancelled) return;
-          setEmbedCtx({ roleId: s.role_id || embed.roleId, packId: s.pack_id || embed.packId, user: s.user || '' });
+          setTenant(s.tenant_id || '');
+          setEmbedCtx({ roleId: s.role_id || embed.roleId, packId: s.pack_id || embed.packId, user: s.user || '', tenantId: s.tenant_id || '' });
           setEmbedAuth('ok');
         } else if (cfg.secret_configured) {
           if (cancelled) return;
@@ -107,7 +114,36 @@ export default function App() {
   }, [embed.enabled, embed.token, embed.roleId, embed.packId]);
 
   useEffect(() => {
+    if (embed.enabled) { setAuthReady(true); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const cfg = await api.get<any>('/api/auth/config');
+        const me = await api.get<any>('/api/auth/me');
+        if (cancelled) return;
+        setAuthConfig(cfg);
+        setAuthRequired(!!cfg.auth_required);
+        if (me.authenticated && me.user) {
+          setAuthUser(me.user);
+          setTenant(me.user.tenant_id || '');
+          if (me.user.role_id) setRoleId(me.user.role_id);
+        } else {
+          setAuthUser(null);
+          setTenant('');
+        }
+      } catch {
+        // auth endpoints unavailable: keep demo mode
+      } finally {
+        if (!cancelled) setAuthReady(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [embed.enabled]);
+
+  useEffect(() => {
+    if (!authReady) return;
     if (embed.enabled && embedAuth !== 'ok') return;
+    if (!embed.enabled && authRequired && !authUser) return;
     let cancelled = false;
     const load = async () => {
       api.get<any>('/api/health').then(setHealth).catch(() => {});
@@ -121,7 +157,7 @@ export default function App() {
       setPack(p);
       const rs: Role[] = p.roles || [];
       setRoles(rs);
-      const wanted = embed.enabled ? (embedCtx.roleId || embed.roleId || 'province') : (localStorage.getItem('zw_role') || 'province');
+      const wanted = embed.enabled ? (embedCtx.roleId || embed.roleId || 'province') : (authUser?.role_id || localStorage.getItem('zw_role') || 'province');
       if (rs.length && !rs.some((r) => r.id === wanted)) {
         setRoleId(rs[0].id);
         if (!embed.enabled) localStorage.setItem('zw_role', rs[0].id);
@@ -132,7 +168,7 @@ export default function App() {
     };
     load().catch(() => {});
     return () => { cancelled = true; };
-  }, [embed.enabled, embedAuth, embedCtx.packId, embedCtx.roleId, embed.roleId]);
+  }, [embed.enabled, embedAuth, embedCtx.packId, embedCtx.roleId, embed.roleId, authReady, authRequired, authUser]);
 
   const navigate = (path: string) => {
     window.location.hash = '#' + path;
@@ -200,20 +236,64 @@ export default function App() {
   }, [embed.enabled, embedAuth, hostOrigin, pack, roleId, embedCtx.user]);
 
   const currentRole = useMemo(() => roles.find((r) => r.id === roleId), [roles, roleId]);
+  const ssoLocked = !!(authUser && ['oidc', 'saml'].includes(authUser.auth_method));
   const llmReady = health?.llm?.available;
   const activePackId = pack?.id || health?.active_pack?.id || '';
   const activePackName = pack?.name || health?.active_pack?.name || '加载中…';
-  const isTrafficPack = activePackId === 'pack-demo';
+  const isTrafficPack = activePackId === 'pack-demo' || activePackId.endsWith('-pack-demo');
+  const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
     if (route.startsWith('/admin')) return { t: '问数管理后台', c: '业务配置 · 路由策略 · 评测 · 审计' };
+    if (route.startsWith('/actions')) return { t: '写操作 Action 网关', c: '申请 · 审批 · 执行 · 回滚 · 审计' };
+    if (route.startsWith('/jimu')) return { t: 'JimuReport 并排集成', c: '报表服务并排嵌入 · 不修改源码' };
     if (route.startsWith('/arch')) return { t: '方案架构', c: '总体设计与核心链路' };
     if (route.startsWith('/sub/')) return { t: '业务子模块', c: '由问数结果深链跳转进入' };
     return { t: '智能搜索', c: '对话式搜索 · 指标 / 实体 / 接口 / 知识 / 功能' };
   }, [route]);
 
   const subMatch = route.match(/^\/sub\/(vehicle|enterprise)\/(.+)$/);
+
+  if (!embed.enabled && (!authReady || (authRequired && !authUser))) {
+    if (!authReady) {
+      return (
+        <div className="app-shell">
+          <div className="embed-auth-card">
+            <div className="brand-logo">智</div>
+            <h3>正在检查登录状态…</h3>
+            <p>正在读取企业 SSO 配置与会话。</p>
+          </div>
+        </div>
+      );
+    }
+    const providers = authConfig?.providers || {};
+    return (
+      <div className="app-shell" data-testid="auth-login">
+        <div className="embed-auth-card" style={{ maxWidth: 460 }}>
+          <div className="brand-logo">智</div>
+          <h3>登录智问 ZhiWen</h3>
+          <p>当前为企业 SSO 模式，请通过组织身份提供方登录；登录后角色与租户由 SSO 断言映射，不能在页面自行切换。</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+            {providers.oidc?.enabled && (
+              <button className="btn primary" onClick={() => { window.location.href = '/api/auth/oidc/login?redirect=' + encodeURIComponent('/'); }}>
+                <LogIn size={15} /> 使用 OIDC 登录
+              </button>
+            )}
+            {providers.saml?.enabled && (
+              <button className="btn primary" onClick={() => { window.location.href = '/api/auth/saml/login?redirect=' + encodeURIComponent('/'); }}>
+                <ShieldAlert size={15} /> 使用 SAML 2.0 登录
+              </button>
+            )}
+            {!providers.oidc?.enabled && !providers.saml?.enabled && (
+              <div className="small muted">尚未配置 OIDC 或 SAML 身份提供方，请联系管理员配置 ZHIWEN_OIDC_* 或 ZHIWEN_SAML_* 环境变量。</div>
+            )}
+          </div>
+        </div>
+        <ToastHost />
+      </div>
+    );
+  }
 
   if (embed.enabled && embedAuth !== 'ok') {
     return (
@@ -249,11 +329,31 @@ export default function App() {
         <button className={`nav-item ${route.startsWith('/admin') ? 'active' : ''}`} onClick={() => navigate('/admin')}>
           <Boxes size={17} /> <span>管理后台</span>
         </button>
+        <div className="nav-section">企业集成</div>
+        <button className={`nav-item ${route.startsWith('/actions') ? 'active' : ''}`} onClick={() => navigate('/actions')}>
+          <ShieldAlert size={17} /> <span>写操作网关</span>
+        </button>
+        <button className={`nav-item ${route.startsWith('/jimu') ? 'active' : ''}`} onClick={() => navigate('/jimu')}>
+          <FileBarChart size={17} /> <span>报表并排（JimuReport）</span>
+        </button>
         <div className="nav-section">方案</div>
         <button className={`nav-item ${route.startsWith('/arch') ? 'active' : ''}`} onClick={() => navigate('/arch')}>
           <BarChart3 size={17} /> <span>方案架构</span>
         </button>
         <div className="sidebar-spacer" />
+        {authUser && (
+          <div className="sidebar-card" data-testid="auth-user-card">
+            <div className="label">当前登录用户（SSO）</div>
+            <div className="value" style={{ display: 'block' }}>
+              <div style={{ fontWeight: 700 }}>{authUser.name || authUser.email || authUser.sub}</div>
+              <div className="small muted">{authUser.email || authUser.sub}</div>
+              <div className="small muted">角色：{authUser.role_id} · 租户：{authUser.tenant_id}</div>
+            </div>
+            <button className="btn sm ghost" style={{ marginTop: 8 }} onClick={async () => { try { await api.post('/api/auth/logout'); } catch { /* ignore */ } setTenant(''); window.location.reload(); }}>
+              <LogOut size={13} /> 退出登录
+            </button>
+          </div>
+        )}
         <div className="sidebar-card">
           <div className="label">引擎状态</div>
           <div className="value">
@@ -263,11 +363,15 @@ export default function App() {
         </div>
         <div className="sidebar-card">
           <div className="label">当前身份（数据权限演示）</div>
-          <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)}>
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
+          {ssoLocked ? (
+            <div className="value">{currentRole?.name || roleId}</div>
+          ) : (
+            <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)}>
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="sidebar-card" style={{ marginBottom: 0 }}>
           <div className="label">数据截至</div>
@@ -333,14 +437,16 @@ export default function App() {
           {route.startsWith('/dashboard') && (
             isTrafficPack
               ? <DashboardPage onAsk={(q) => { setPendingAsk(q); navigate('/chat'); }} />
-              : <PackNotice packName={activePackName} onSwitch={() => switchPack('pack-demo')} />
+              : <PackNotice packName={activePackName} onSwitch={() => switchPack(trafficPackId)} />
           )}
           {route.startsWith('/admin') && <AdminPage initialSection={route.split('/')[2]} />}
+          {route.startsWith('/actions') && <ActionsPage roleId={roleId} />}
+          {route.startsWith('/jimu') && <JimuReportPage />}
           {route.startsWith('/arch') && <ArchitecturePage />}
           {subMatch && (
             isTrafficPack
               ? <SubModulePage key={`${subMatch[1]}:${subMatch[2]}`} kind={subMatch[1] as 'vehicle' | 'enterprise'} id={subMatch[2]} onNavigate={navigate} onBack={() => navigate('/chat')} />
-              : <PackNotice packName={activePackName} onSwitch={() => switchPack('pack-demo')} />
+              : <PackNotice packName={activePackName} onSwitch={() => switchPack(trafficPackId)} />
           )}
         </div>
       </div>

@@ -85,6 +85,21 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 > 真实 LLM 验证（2026-12-25 在新目录重新配置并复测）：已接入 OpenAI 兼容接口的 `deepseek-v4.1-flash-free`（Key 仅保存在本机 `data/app.db`，接口脱敏显示）。连接测试成功（约 2.7s）；受控 Text2SQL 在「各市平均每企业报警数」「报警总数除以车辆数」「各市报警总数占全省比例」「各月报警总数环比增长率」等题上生成并执行成功（engine=llm，约 7–19s）；企业角色下模型自动带上 `e.enterprise_name = '西安长安客运有限公司'` 行级约束；坏 SQL 自动修复一次成功；结论润色成功；模型主动拒答（如订机票）转为拒答；LLM 不可用时自动回退语义层。免费模型响应约 7–27 秒，生产建议换更快的模型或内网模型。
 
+### 企业级配置（可选）
+
+完整变量见 [.env.example](.env.example)；常用：
+
+| 场景 | 变量 |
+|---|---|
+| 嵌入生产模式 | `ZHIWEN_EMBED_SECRET`、`ZHIWEN_EMBED_TTL` |
+| 企业 SSO | `ZHIWEN_AUTH_REQUIRED=1`、`ZHIWEN_AUTH_SECRET`、`ZHIWEN_OIDC_*` 或 `ZHIWEN_SAML_*` |
+| 多租户 | 请求头 `X-Tenant-Id`；会话/嵌入令牌/MCP token 的 `tenant_id` |
+| MCP OAuth | `ZHIWEN_MCP_CLIENT_ID`、`ZHIWEN_MCP_CLIENT_SECRET`、`ZHIWEN_MCP_REQUIRE_AUTH=1` |
+| JimuReport 并排 | `ZHIWEN_JIMUREPORT_URL`、`ZHIWEN_JIMUREPORT_PUBLIC_URL`、`ZHIWEN_JIMUREPORT_REPORT_ID` |
+| 真实 MySQL 测试 | `ZHIWEN_TEST_MYSQL_URL=mysql+pymysql://user:pass@127.0.0.1:3306/zhiwen_test` |
+
+本地联调可用 `scripts/mock_oidc.py`、`scripts/mock_saml_idp.py` 启动 mock IdP；MCP 本地 stdio 客户端可用 `scripts/mcp_stdio.py --url http://127.0.0.1:8000/mcp --token ...`。
+
 ## 演示问题（可直接复制）
 
 | 类型 | 问题 |
@@ -120,6 +135,14 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 - **反馈闭环**：点赞/点踩；「纠正 SQL」校验通过后一键回流为已验证示例；未答问题进入「能力缺口」，可转为示例或忽略。
 - **内置评测**：交通 35 题 + 13 题零售闭卷基准（执行准确率 + 路由准确率），本地确定性引擎基线均 **100%**。
 - **通用引擎能力地图**：`GET /api/engine/capabilities` 与「方案架构」页展示 5 类能力域（理解与对话、搜索与检索、分析与执行、治理与运营、接入与开放）、6 个接入系统、5 种接入模式——一个通用引擎，服务多个业务系统。
+- **企业级边界（2.2.0）**：
+  - **SSO**：OIDC Authorization Code + PKCE + JWKS/ID Token 校验；SAML 2.0 SP metadata/login/ACS 签名断言校验；HMAC 会话 Cookie；`ZHIWEN_AUTH_REQUIRED=1` 门禁；前端登录页/用户卡/退出。
+  - **多租户**：`X-Tenant-Id` / 会话 / 嵌入令牌 / MCP token 租户上下文；配置包、会话、审计、缺口、评测、Action 全隔离；新租户自动克隆内置包与评测集。
+  - **MCP 生产化**：OAuth 2.0 client_credentials + Bearer + scope `mcp:read` + 租户；`/mcp/sse` + `/mcp/messages`；`scripts/mcp_stdio.py`；仍严格只读。
+  - **Action 网关**：配置化写操作；申请 → 管理员审批 → 执行 → 回滚；幂等、HTTP handler/rollback、全链路审计；不暴露给问数/搜索/MCP；前端 `/actions` 页面。
+  - **真实数据库/业务 API**：PostgreSQL 18.6、MariaDB 11.4.5 真实查询通过；达梦 `dm+dmPython` 方言适配（本机无达梦服务，未真实联调）；真实 HTTP 业务 API 测试通过。
+  - **跨域 iframe / JimuReport**：不同 origin 宿主页 E2E 通过；`/jimu` 并排页 + 模拟报表服务 E2E 通过（真实 JimuReport Java/MySQL 部署需试点环境联调）。
+  - **真实 LLM E2E / 压测 / 移动端**：`--with-real-llm` 117 项通过；200 请求 / 20 并发 0 错误（12.0 QPS，P95 1.94s）；390×844 移动端 E2E 通过。
 - **研究依据**：2026 同行与顶刊蒸馏见 [docs/01 第 7 节](docs/01-行业与文献研究.md)（AtScale 2026、dbt 2026 语义层基准、SMQ 语义层智能体、BIRD-Interact、DABstep、ThoughtSpot Spotter Semantics、Snowflake Cortex Analyst、Cube/dbt MCP 等）。
 
 ## 目录结构
@@ -143,13 +166,20 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     seed_retail.py       零售演示库生成器（合成数据）
     evaluation.py        基准评测
     dashboard.py         监管大屏与子模块数据
-  tests/                 125 个 pytest 用例
+    auth.py              企业 SSO：OIDC / SAML 2.0 SP / HMAC 会话
+    tenant.py            多租户上下文
+    actions.py           写操作 Action 网关（申请/审批/执行/回滚/审计）
+    mcp_oauth.py         MCP OAuth 2.0 client_credentials
+    embed.py             嵌入令牌
+    report.py            Markdown 报告
+    mcp.py               只读 MCP JSON-RPC
+  tests/                 140 个 pytest 用例
 frontend/                React 18 + TypeScript + Vite + ECharts
-  src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构
+  src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构 / Action 网关 / JimuReport 并排
   src/admin/             后台各配置与运营模块
 docs/                    项目式交付文档（研究、架构、PRD、API、评测、路线图、答辩、全流程复盘）
   screenshots/           运行截图（30 张）
-scripts/                 启动、开发、重置、基准生成、全链路 E2E 验收脚本（Windows PowerShell / macOS / Linux）
+scripts/                 启动、开发、重置、基准生成、全链路 E2E、压测、mock OIDC/SAML、MCP stdio 桥接
 data/                    运行时数据（演示库、应用库；*.db 不进入 Git，见 data/README.md）
 .github/                 CI（后端测试 + 双基准 + 前端构建）、Issue 模板、PR 模板
 CONTRIBUTING.md          贡献指南
@@ -164,8 +194,8 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 125 passed
-python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 90%
+python -m pytest tests -q          # 140 passed（含真实 PostgreSQL；设置 ZHIWEN_TEST_MYSQL_URL 后同时跑真实 MariaDB）
+python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 89%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
 python -c "from app import evaluation; r = evaluation.run_search_eval(); print(r['accuracy'])"                                  # 搜索 10 题 100%
@@ -176,10 +206,12 @@ python -c "from app import evaluation; r = evaluation.run_search_eval(); print(r
 ```bash
 # 在仓库根目录执行；Windows 用 backend/.venv/Scripts/python.exe，macOS/Linux 用 backend/.venv/bin/python
 backend/.venv/Scripts/python.exe scripts/e2e_verify.py
-# 可选：--no-browser 只跑 HTTP；--keep-temp 保留临时数据；--screenshots-dir 指定截图目录
+# 可选：--no-browser 只跑 HTTP；--with-real-llm 跑真实 LLM E2E（只读本机 data/app.db，不打印 Key）；--keep-temp 保留临时数据
+# 压测：200 请求 / 20 并发
+backend/.venv/Scripts/python.exe scripts/load_test.py --requests 200 --workers 20
 ```
 
-E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、双业务包、搜索 API、双基准与搜索评测、配置包导出/校验/快照/回滚/导入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；当前 **167 项检查全部通过**。
+E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、双业务包、搜索 API、双基准与搜索评测、配置包导出/校验/快照/回滚/导入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；2.2.0 新增多租户隔离、Action 网关、MCP OAuth/SSE/stdio、跨域 iframe、JimuReport 并排、移动端、OIDC/SAML 浏览器登录；当前 **222 项检查全部通过**；全量 `--with-real-llm` **226 项全部通过**（`--no-browser --with-real-llm` 为 117 项）。
 
 > `mode='local'` 强制使用本地确定性引擎，不调用 LLM；不传 `mode` 时按后台当前引擎模式运行（未配置 LLM 自动回退本地）。
 

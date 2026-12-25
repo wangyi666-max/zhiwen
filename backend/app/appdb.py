@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Iterator
 
-from . import config
+from . import config, tenant as tenant_mod
 
 _lock = threading.RLock()
 
@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS datasources (
     location TEXT NOT NULL,
     description TEXT DEFAULT '',
     is_demo INTEGER DEFAULT 0,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS packs (
     id TEXT PRIMARY KEY,
@@ -33,7 +34,8 @@ CREATE TABLE IF NOT EXISTS packs (
     datasource_id TEXT NOT NULL,
     is_builtin INTEGER DEFAULT 0,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS pack_metrics (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -154,7 +156,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     pack_id TEXT NOT NULL,
     role_id TEXT DEFAULT 'province',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS messages (
     id TEXT PRIMARY KEY,
@@ -184,7 +187,8 @@ CREATE TABLE IF NOT EXISTS feedback (
     message_id TEXT NOT NULL,
     rating INTEGER NOT NULL,
     comment TEXT DEFAULT '',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS gaps (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -193,7 +197,8 @@ CREATE TABLE IF NOT EXISTS gaps (
     path TEXT DEFAULT '',
     confidence REAL DEFAULT 0,
     status TEXT DEFAULT 'open',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS audit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -210,7 +215,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     confidence REAL DEFAULT 0,
     role_id TEXT DEFAULT '',
     error TEXT DEFAULT '',
-    trace TEXT DEFAULT '{}'
+    trace TEXT DEFAULT '{}',
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS eval_cases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -219,7 +225,8 @@ CREATE TABLE IF NOT EXISTS eval_cases (
     expected_sql TEXT NOT NULL,
     expected_path TEXT DEFAULT 'metric',
     category TEXT DEFAULT '',
-    difficulty TEXT DEFAULT '基础'
+    difficulty TEXT DEFAULT '基础',
+    tenant_id TEXT DEFAULT 'default'
 );
 CREATE TABLE IF NOT EXISTS eval_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -231,7 +238,32 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     passed INTEGER,
     accuracy REAL,
     routing_accuracy REAL DEFAULT 0,
-    details TEXT DEFAULT '[]'
+    details TEXT DEFAULT '[]',
+    tenant_id TEXT DEFAULT 'default'
+);
+
+CREATE TABLE IF NOT EXISTS tenants (
+    id TEXT PRIMARY KEY,
+    name TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS action_requests (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT DEFAULT 'default',
+    action_name TEXT NOT NULL,
+    pack_id TEXT DEFAULT '',
+    title TEXT DEFAULT '',
+    params_json TEXT DEFAULT '{}',
+    reason TEXT DEFAULT '',
+    requester TEXT DEFAULT '',
+    role_id TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',
+    approver TEXT DEFAULT '',
+    comment TEXT DEFAULT '',
+    result_json TEXT DEFAULT '{}',
+    rollback_json TEXT DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS search_eval_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -239,7 +271,8 @@ CREATE TABLE IF NOT EXISTS search_eval_runs (
     total INTEGER,
     passed INTEGER,
     accuracy REAL,
-    details TEXT DEFAULT '[]'
+    details TEXT DEFAULT '[]',
+    tenant_id TEXT DEFAULT 'default'
 );
 """
 
@@ -276,6 +309,14 @@ def init_db() -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(eval_runs)").fetchall()}
         if "pack_id" not in cols:
             conn.execute("ALTER TABLE eval_runs ADD COLUMN pack_id TEXT DEFAULT ''")
+        for table in ("datasources", "packs", "sessions", "feedback", "gaps", "audit_logs", "eval_cases", "eval_runs", "search_eval_runs"):
+            tcols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            if "tenant_id" not in tcols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN tenant_id TEXT DEFAULT 'default'")
+        acols = {r["name"] for r in conn.execute("PRAGMA table_info(action_requests)").fetchall()}
+        if "pack_id" not in acols:
+            conn.execute("ALTER TABLE action_requests ADD COLUMN pack_id TEXT DEFAULT ''")
+        conn.execute("INSERT OR IGNORE INTO tenants(id, name, created_at) VALUES('default', '默认租户', ?)", (now_iso(),))
 
 
 def rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
@@ -310,3 +351,15 @@ def json_loads(value: str | None, default: Any) -> Any:
         return json.loads(value)
     except (ValueError, TypeError):
         return default
+
+
+def get_tenant_setting(key: str, default: str | None = None, tenant_id: str | None = None) -> str | None:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
+    full = key if tid == tenant_mod.DEFAULT_TENANT else f"tenant:{tid}:{key}"
+    return get_setting(full, default)
+
+
+def set_tenant_setting(key: str, value: str, tenant_id: str | None = None) -> None:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
+    full = key if tid == tenant_mod.DEFAULT_TENANT else f"tenant:{tid}:{key}"
+    set_setting(full, value)

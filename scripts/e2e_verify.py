@@ -15,6 +15,7 @@ import argparse
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import shutil
@@ -22,11 +23,17 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mock_oidc import MockOIDCServer  # noqa: E402
+from mock_saml_idp import MockSAMLIdP  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -109,9 +116,10 @@ class HttpClient:
 
 
 class Server:
-    def __init__(self, data_dir: str, secret: str | None = None) -> None:
+    def __init__(self, data_dir: str, secret: str | None = None, env_extra: dict | None = None) -> None:
         self.data_dir = data_dir
         self.secret = secret
+        self.env_extra = env_extra or {}
         self.port = free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         self.proc: subprocess.Popen | None = None
@@ -126,6 +134,7 @@ class Server:
             env["ZHIWEN_EMBED_SECRET"] = self.secret
         else:
             env.pop("ZHIWEN_EMBED_SECRET", None)
+        env.update({str(k): str(v) for k, v in self.env_extra.items()})
         self._log = open(self.log_path, "w", encoding="utf-8", errors="replace")
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(self.port)],
@@ -278,6 +287,14 @@ class Browser:
                 out.append("log: " + str(ev["params"]["entry"].get("text", ""))[:300])
         return out
 
+    def set_viewport(self, width: int, height: int, mobile: bool = False, scale: float = 1.0) -> None:
+        self.send("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": scale, "mobile": mobile})
+        self.send("Emulation.setTouchEmulationEnabled", {"enabled": mobile, "maxTouchPoints": 5 if mobile else 1})
+
+    def clear_viewport(self) -> None:
+        self.send("Emulation.clearDeviceMetricsOverride")
+        self.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+
     def screenshot(self, name: str) -> None:
         if not self.screenshots_dir:
             return
@@ -298,6 +315,201 @@ class Browser:
             except Exception:
                 self.proc.kill()
         shutil.rmtree(self.user_dir, ignore_errors=True)
+
+
+class StaticHtmlServer:
+    def __init__(self, pages: dict[str, str]) -> None:
+        self.pages = pages
+        self.port = free_port()
+        self.base = f"http://127.0.0.1:{self.port}"
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_GET(self):
+                path = urllib.parse.urlparse(self.path).path
+                body = outer.pages.get(path) or outer.pages.get("/") or "<html><body>ok</body></html>"
+                data = body.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def cross_origin_host_html(zhiwen_base: str) -> str:
+    return f"""<!doctype html><html><head><meta charset="utf-8"><title>Cross-Origin Host</title>
+<style>body{{font-family:system-ui;margin:16px;background:#f8fafc}}#host-status{{padding:8px 12px;background:#eef2ff;border-radius:8px;margin-bottom:10px}}</style></head>
+<body><h2>跨域宿主系统（不同 origin）</h2><div id="host-status">loading</div><div id="mount"></div>
+<script src="{zhiwen_base}/zhiwen-embed.js"></script>
+<script>
+window.__ready = false; window.__result = null;
+var embed = ZhiWenEmbed.mount({{
+  container: '#mount', baseUrl: '{zhiwen_base}', hostOrigin: window.location.origin,
+  packId: 'pack-demo', roleId: 'province', height: '640px',
+  onReady: function (d) {{ window.__ready = true; document.getElementById('host-status').textContent = 'ready:' + d.packId + ':' + d.roleId; }},
+  onResult: function (m) {{ window.__result = m; document.getElementById('host-status').textContent = 'result:' + m.status + ':' + m.row_count; }},
+  onNavigate: function (p) {{ document.getElementById('host-status').textContent = 'navigate:' + p; }}
+}});
+window.__embed = embed;
+</script></body></html>"""
+
+
+def _req_json(base: str, method: str, path: str, body=None, headers=None):
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    hdrs = dict(headers or {})
+    if data is not None:
+        hdrs["Content-Type"] = "application/json"
+    r = urllib.request.Request(base + path, data=data, method=method, headers=hdrs)
+    try:
+        with urllib.request.urlopen(r, timeout=90) as resp:
+            raw = resp.read()
+            return resp.status, (json.loads(raw.decode("utf-8")) if raw else None)
+    except urllib.error.HTTPError as exc:
+        raw = exc.read()
+        try:
+            return exc.code, json.loads(raw.decode("utf-8"))
+        except Exception:
+            return exc.code, raw.decode("utf-8", errors="replace")
+
+
+def run_enterprise_http_checks(c: Checker, client: HttpClient) -> None:
+    c.section("HTTP: multi-tenant isolation")
+    h = {"X-Tenant-Id": "e2e-tenant"}
+    status, packs = _req_json(client.base, "GET", "/api/packs", headers=h)
+    ids = {p["id"] for p in (packs or [])}
+    c.check("tenant packs cloned", status == 200 and "t-e2e-tenant-pack-demo" in ids and all(p.get("tenant_id") == "e2e-tenant" for p in packs or []), str(ids))
+    status, active = _req_json(client.base, "GET", "/api/packs/active", headers=h)
+    c.eq("tenant active pack", (active or {}).get("id"), "t-e2e-tenant-pack-demo")
+    status, msg = _req_json(client.base, "POST", "/api/ask", {"question": "2026年各市的报警总数", "role_id": "province"}, headers=h)
+    c.check("tenant ask ok", status == 200 and (msg or {}).get("status") == "ok" and (msg or {}).get("row_count") == 10)
+    sid = (msg or {}).get("session_id")
+    status, sessions = _req_json(client.base, "GET", "/api/sessions", headers=h)
+    c.check("tenant session visible", status == 200 and any(x["id"] == sid for x in sessions or []))
+    status, _ = _req_json(client.base, "GET", f"/api/sessions/{sid}")
+    c.eq("tenant session isolated from default", status, 404)
+    status, logs = _req_json(client.base, "GET", "/api/logs", headers=h)
+    c.check("tenant audit isolated", status == 200 and bool(logs) and all(x.get("tenant_id") == "e2e-tenant" for x in logs))
+
+    c.section("HTTP: Action Gateway")
+    status, cat = _req_json(client.base, "GET", "/api/actions", headers=h)
+    names = {a["name"] for a in (cat or {}).get("catalog", [])}
+    c.check("action catalog", status == 200 and {"notify_enterprise", "create_followup_task"} <= names, str(names))
+    status, act = _req_json(client.base, "POST", "/api/actions/notify_enterprise/request", {"params": {"enterprise": "西安长安客运有限公司", "message": "E2E 督办"}, "reason": "E2E"}, headers={**h, "X-Role-Id": "province"})
+    c.check("action request pending", status == 200 and (act or {}).get("status") == "pending")
+    rid = (act or {}).get("id")
+    status, _ = _req_json(client.base, "POST", f"/api/actions/{rid}/approve", {"approve": True}, headers={**h, "X-Role-Id": "province"})
+    c.eq("action approve requires admin", status, 403)
+    status, act = _req_json(client.base, "POST", f"/api/actions/{rid}/approve", {"approve": True, "comment": "同意"}, headers={**h, "X-Role-Id": "admin"})
+    c.check("action approved", status == 200 and (act or {}).get("status") == "approved")
+    status, act = _req_json(client.base, "POST", f"/api/actions/{rid}/execute", {}, headers={**h, "X-Role-Id": "admin"})
+    c.check("action executed", status == 200 and (act or {}).get("status") == "executed" and (act or {}).get("result", {}).get("ok") is True)
+    status, act = _req_json(client.base, "POST", f"/api/actions/{rid}/rollback", {}, headers={**h, "X-Role-Id": "admin"})
+    c.check("action rolled back", status == 200 and (act or {}).get("status") == "rolled_back")
+    status, tx = _req_json(client.base, "POST", "/api/ask", {"question": "帮我订一张去北京的机票", "role_id": "province"}, headers=h)
+    c.check("transaction still refused", status == 200 and (tx or {}).get("status") == "refused" and (tx or {}).get("trace", {}).get("decision") == "out_of_scope")
+    status, jimu = client.json("GET", "/api/integrations/jimu")
+    c.check("jimu config enabled", status == 200 and jimu.get("enabled") is True and jimu.get("report_id") == "rpt-e2e", str(jimu))
+
+
+def _sse_roundtrip(base: str, token: str) -> tuple[str, dict]:
+    parsed = urllib.parse.urlparse(base)
+    conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=20)
+    conn.request("GET", "/mcp/sse", headers={"Authorization": f"Bearer {token}", "Accept": "text/event-stream"})
+    resp = conn.getresponse()
+    endpoint = ""
+    while True:
+        line = resp.readline().decode("utf-8", errors="replace").strip()
+        if line.startswith("data:"):
+            endpoint = line.split("data:", 1)[1].strip()
+            break
+    status, _ = _req_json(base, "POST", endpoint, {"jsonrpc": "2.0", "id": 77, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}, headers={"Authorization": f"Bearer {token}"})
+    got = {}
+    while True:
+        line = resp.readline().decode("utf-8", errors="replace").strip()
+        if line.startswith("data:"):
+            got = json.loads(line.split("data:", 1)[1])
+            break
+    conn.close()
+    return endpoint, {"post_status": status, "response": got}
+
+
+def run_mcp_oauth_checks(c: Checker, client: HttpClient) -> None:
+    c.section("HTTP: MCP OAuth / SSE / stdio bridge")
+    status, _ = client.json("GET", "/mcp")
+    c.eq("mcp requires bearer", status, 401)
+    status, meta = client.json("GET", "/.well-known/oauth-protected-resource")
+    c.check("oauth protected resource metadata", status == 200 and meta.get("resource", "").endswith("/mcp"))
+    status, tok = client.json("POST", "/api/oauth/token", {"grant_type": "client_credentials", "client_id": "e2e-mcp", "client_secret": "e2e-mcp-secret", "tenant_id": "e2e-tenant"})
+    c.check("oauth token issued", status == 200 and tok.get("token_type") == "Bearer" and tok.get("tenant_id") == "e2e-tenant")
+    token = (tok or {}).get("access_token", "")
+    h = {"Authorization": f"Bearer {token}"}
+    status, info = _req_json(client.base, "GET", "/mcp", headers=h)
+    c.check("mcp info with bearer", status == 200 and (info or {}).get("tenant_id") == "e2e-tenant" and (info or {}).get("auth_required") is True)
+    status, rpc = _req_json(client.base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=h)
+    c.check("mcp tools list with bearer", status == 200 and len((rpc or {}).get("result", {}).get("tools", [])) == 4)
+    status, rpc = _req_json(client.base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "zhiwen_get_pack", "arguments": {}}}, headers=h)
+    payload = json.loads(rpc["result"]["content"][0]["text"]) if status == 200 else {}
+    c.check("mcp token tenant isolation", payload.get("id") == "t-e2e-tenant-pack-demo", str(payload.get("id")))
+    endpoint, sse = _sse_roundtrip(client.base, token)
+    c.check("mcp sse endpoint event", endpoint.startswith("/mcp/messages?session_id="), endpoint)
+    c.check("mcp sse message roundtrip", sse["post_status"] == 202 and sse["response"].get("id") == 77 and sse["response"].get("result", {}).get("serverInfo", {}).get("name") == "zhiwen", str(sse)[:200])
+    lines = [
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}),
+        json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+    ]
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "mcp_stdio.py"), "--url", client.base + "/mcp", "--token", token],
+        input="\n".join(lines) + "\n", capture_output=True, text=True, timeout=40, cwd=str(ROOT),
+    )
+    out = []
+    try:
+        out = [json.loads(x) for x in proc.stdout.strip().splitlines() if x.strip()]
+    except Exception:
+        out = []
+    c.check("mcp stdio bridge real server", proc.returncode == 0 and len(out) == 2 and out[0].get("result", {}).get("serverInfo", {}).get("name") == "zhiwen" and len(out[1].get("result", {}).get("tools", [])) == 4, (proc.stderr or proc.stdout)[:200])
+
+
+def run_real_llm_checks(c: Checker, client: HttpClient, local_db: Path) -> None:
+    c.section("HTTP: real LLM E2E (key read from local app.db, never printed)")
+    if not local_db.exists():
+        c.skip("real LLM", "local data/app.db not found")
+        return
+    import sqlite3
+    conn = sqlite3.connect(f"file:{local_db.as_posix()}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings").fetchall()}
+    finally:
+        conn.close()
+    base_url = (rows.get("llm_base_url") or "").strip()
+    model = (rows.get("llm_model") or "").strip()
+    api_key = (rows.get("llm_api_key") or "").strip()
+    if not (base_url and model and api_key):
+        c.skip("real LLM", "local app.db has no complete LLM configuration")
+        return
+    try:
+        status, _ = client.json("PUT", "/api/settings", {"base_url": base_url, "model": model, "api_key": api_key, "mode": "auto"})
+        c.eq("real LLM settings saved", status, 200)
+        status, test = client.json("POST", "/api/settings/test")
+        c.check("real LLM connection test", status == 200 and test.get("ok") is True, str(test)[:160])
+        status, msg = client.json("POST", "/api/ask", {"question": "各月报警总数环比增长率", "role_id": "province", "force": "llm_sql"})
+        c.check("real LLM llm_sql answer", status == 200 and msg.get("status") == "ok" and msg.get("row_count", 0) >= 1 and (msg.get("engine") in ("llm", "llm_sql") or msg.get("path") == "llm_sql"), f"status={msg.get('status')} path={msg.get('path')} engine={msg.get('engine')} rows={msg.get('row_count')} err={str(msg.get('error'))[:120]}")
+        status, tx = client.json("POST", "/api/ask", {"question": "帮我订一张去北京的机票", "role_id": "province"})
+        c.check("real LLM transaction refused", status == 200 and tx.get("status") == "refused" and tx.get("trace", {}).get("decision") == "out_of_scope")
+    finally:
+        client.json("PUT", "/api/settings", {"api_key": "__clear__", "mode": "local"})
 
 
 def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -> None:
@@ -762,11 +974,134 @@ def run_browser_token_mode(c: Checker, browser: Browser, base: str, secret: str)
     c.check("token host no console errors", not browser.errors(), str(browser.errors())[:300])
 
 
+def run_browser_cross_origin(c: Checker, browser: Browser, host_base: str, zhiwen_base: str) -> None:
+    c.section("Browser: cross-origin iframe host")
+    browser.goto(host_base + "/")
+    browser.wait_for("window.__ready === true", 40)
+    c.check("cross-origin host ready", browser.eval_js("window.__ready === true"))
+    c.check("cross-origin iframe src", browser.eval_js("document.querySelector('iframe').src.startsWith(" + json.dumps(zhiwen_base) + ")"))
+    c.check("cross-origin origins differ", browser.eval_js("new URL(document.querySelector('iframe').src).origin !== window.location.origin"))
+    browser.eval_js("window.__embed.ask('2026年各市的报警总数')")
+    browser.wait_for("window.__result && window.__result.status === 'ok'", 45)
+    c.check("cross-origin ask result", browser.eval_js("window.__result.row_count === 10"))
+    c.check("cross-origin host status updated", browser.eval_js("document.getElementById('host-status').innerText.includes('result:ok:10')"))
+    c.check("cross-origin result payload", browser.eval_js("JSON.stringify(window.__result).includes('西安市')"))
+    c.check("cross-origin no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("12-cross-origin-host")
+
+
+def run_browser_jimu(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: JimuReport side-by-side")
+    browser.goto(base + "/#/jimu")
+    browser.wait_for("!!document.querySelector('[data-testid=jimu-iframe]')", 30)
+    browser.wait_for("document.querySelector('[data-testid=jimu-iframe]').src.includes('/jmreport/view/rpt-e2e')", 30)
+    c.check("jimu iframe src", browser.eval_js("document.querySelector('[data-testid=jimu-iframe]').src.includes('/jmreport/view/rpt-e2e')"))
+    c.check("jimu iframe visible", browser.eval_js("(() => { const r = document.querySelector('[data-testid=jimu-iframe]').getBoundingClientRect(); return r.width > 300 && r.height > 300; })()"))
+    tree = browser.send("Page.getFrameTree")
+    frame_urls = []
+    def walk(node):
+        frame_urls.append(node.get("frame", {}).get("url", ""))
+        for child in node.get("childFrames", []) or []:
+            walk(child)
+    walk(tree.get("frameTree", {}))
+    c.check("jimu child frame loaded", any("/jmreport/view/rpt-e2e" in u for u in frame_urls), str(frame_urls))
+    src = browser.eval_js("document.querySelector('[data-testid=jimu-iframe]').src")
+    try:
+        with urllib.request.urlopen(src, timeout=10) as resp:
+            html = resp.read().decode("utf-8", errors="replace")
+        c.check("jimu mock report served", "JimuReport Mock" in html and "rpt-e2e" in html)
+    except Exception as exc:
+        c.check("jimu mock report served", False, str(exc))
+    c.check("jimu page note", browser.eval_js("document.body.innerText.includes('不修改 JimuReport 源码')"))
+    c.check("jimu no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("13-jimu-side-by-side")
+
+
+def run_browser_actions(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: Action Gateway page")
+    browser.goto(base + "/")
+    browser.wait_for("!!document.querySelector('.role-select')", 20)
+    browser.eval_js("""(() => { const el = document.querySelector('.role-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'admin'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+    browser.wait_for("document.querySelector('.role-select')?.value === 'admin'", 10)
+    browser.goto(base + "/#/actions")
+    browser.wait_for("!!document.querySelector('[data-testid=action-requests-table]')", 25)
+    browser.wait_for("!!document.querySelector('input[placeholder=enterprise]')", 15)
+    browser.eval_js(js_set_input("input[placeholder=enterprise]", "西安长安客运有限公司"))
+    browser.eval_js(js_set_input("input[placeholder=message]", "浏览器 E2E 预警通知"))
+    browser.eval_js(js_set_input("textarea", "浏览器 E2E 申请"))
+    browser.eval_js("document.querySelector('[data-testid=action-request-submit]').click()")
+    browser.wait_for("document.querySelector('[data-testid=action-requests-table]').innerText.includes('待审批')", 20)
+    c.check("action request visible", browser.eval_js("document.querySelector('[data-testid=action-requests-table]').innerText.includes('待审批')"))
+    browser.eval_js(js_click_button("批准", "document.querySelector('[data-testid=action-requests-table]')"))
+    browser.wait_for("document.querySelector('[data-testid=action-requests-table]').innerText.includes('已批准')", 20)
+    browser.eval_js(js_click_button("执行", "document.querySelector('[data-testid=action-requests-table]')"))
+    browser.wait_for("document.querySelector('[data-testid=action-requests-table]').innerText.includes('已执行')", 20)
+    c.check("action executed in UI", browser.eval_js("document.querySelector('[data-testid=action-requests-table]').innerText.includes('msg-')"))
+    browser.eval_js(js_click_button("回滚", "document.querySelector('[data-testid=action-requests-table]')"))
+    browser.wait_for("document.querySelector('[data-testid=action-requests-table]').innerText.includes('已回滚')", 20)
+    c.check("action rolled back in UI", browser.eval_js("document.querySelector('[data-testid=action-requests-table]').innerText.includes('已回滚')"))
+    c.check("actions page no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("14-actions-gateway")
+
+
+def run_browser_mobile(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: mobile viewport (390x844)")
+    browser.set_viewport(390, 844, mobile=True, scale=2)
+    try:
+        browser.goto(base + "/")
+        browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 25)
+        c.check("mobile no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        c.check("mobile sidebar collapsed", browser.eval_js("document.querySelector('.sidebar')?.getBoundingClientRect().width <= 70"))
+        ask_in_page(browser, "2026年各市的报警总数", 1)
+        show_table(browser)
+        c.check("mobile result table visible", browser.eval_js("(() => { const t = document.querySelector('.result-table tbody'); return !!t && t.innerText.includes('西安市'); })()"))
+        c.check("mobile no console errors", not browser.errors(), str(browser.errors())[:300])
+        browser.screenshot("15-mobile-chat")
+    finally:
+        browser.clear_viewport()
+
+
+def run_browser_sso_oidc(c: Checker, browser: Browser, base: str, email: str) -> None:
+    c.section("Browser: OIDC SSO login flow")
+    browser.goto(base + "/")
+    browser.wait_for("!!document.querySelector('[data-testid=auth-login]')", 30)
+    c.check("oidc login gate shown", browser.eval_js("document.body.innerText.includes('使用 OIDC 登录')"))
+    browser.eval_js(js_click_button("使用 OIDC 登录", "document.querySelector('[data-testid=auth-login]')"))
+    browser.wait_for("!!document.querySelector('[data-testid=auth-user-card]')", 40)
+    c.check("oidc user card", browser.eval_js("document.querySelector('[data-testid=auth-user-card]').innerText.includes(" + json.dumps(email) + ")"))
+    c.check("oidc sso role locked", browser.eval_js("!document.querySelector('.sidebar .role-select')"))
+    browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 30)
+    ask_in_page(browser, "2026年各市的报警总数", 1)
+    c.check("oidc ask works", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('西安市'))"))
+    c.check("oidc no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("16-sso-oidc")
+    browser.eval_js(js_click_button("退出登录", "document.querySelector('[data-testid=auth-user-card]')"))
+    browser.wait_for("!!document.querySelector('[data-testid=auth-login]')", 30)
+    c.check("oidc logout returns to login", browser.eval_js("!!document.querySelector('[data-testid=auth-login]')"))
+
+
+def run_browser_sso_saml(c: Checker, browser: Browser, base: str, email: str) -> None:
+    c.section("Browser: SAML 2.0 SSO login flow")
+    browser.goto(base + "/")
+    browser.wait_for("!!document.querySelector('[data-testid=auth-login]')", 30)
+    c.check("saml login gate shown", browser.eval_js("document.body.innerText.includes('使用 SAML 2.0 登录')"))
+    browser.eval_js(js_click_button("使用 SAML 2.0 登录", "document.querySelector('[data-testid=auth-login]')"))
+    browser.wait_for("!!document.querySelector('[data-testid=auth-user-card]')", 45)
+    c.check("saml user card", browser.eval_js("document.querySelector('[data-testid=auth-user-card]').innerText.includes(" + json.dumps(email) + ")"))
+    c.check("saml sso role locked", browser.eval_js("!document.querySelector('.sidebar .role-select')"))
+    browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 30)
+    ask_in_page(browser, "2026年各市的报警总数", 1)
+    c.check("saml ask works", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('西安市'))"))
+    c.check("saml no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("17-sso-saml")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="ZhiWen end-to-end verification")
     parser.add_argument("--no-browser", action="store_true", help="skip headless Chrome checks")
     parser.add_argument("--keep-temp", action="store_true", help="keep temp data directory")
     parser.add_argument("--screenshots-dir", default=str(DEFAULT_SCREENSHOTS), help="where to save E2E screenshots")
+    parser.add_argument("--with-real-llm", action="store_true", help="run real LLM checks using local data/app.db key (never printed)")
     args = parser.parse_args()
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -777,10 +1112,24 @@ def main() -> int:
     browser: Browser | None = None
     server1: Server | None = None
     server2: Server | None = None
+    server3: Server | None = None
+    server4: Server | None = None
+    server5: Server | None = None
+    jimu_server: StaticHtmlServer | None = None
+    host_server: StaticHtmlServer | None = None
+    oidc_idp: MockOIDCServer | None = None
+    saml_idp: MockSAMLIdP | None = None
     secret = "e2e-embed-secret-change-me"
     try:
-        server1 = Server(data_dir).start()
+        jimu_server = StaticHtmlServer({
+            "/": "<!doctype html><html><head><meta charset='utf-8'><title>JimuReport Mock</title></head><body><h1>JimuReport Mock</h1><p>积木报表并排集成模拟服务</p></body></html>",
+            "/jmreport/view/rpt-e2e": "<!doctype html><html><head><meta charset='utf-8'><title>JimuReport Mock</title></head><body><h1>JimuReport Mock</h1><p>报表 rpt-e2e 并排渲染成功</p></body></html>",
+        })
+        server1 = Server(data_dir, env_extra={"ZHIWEN_JIMUREPORT_URL": jimu_server.base, "ZHIWEN_JIMUREPORT_REPORT_ID": "rpt-e2e"}).start()
         run_http_checks(c, HttpClient(server1.base), secret_mode=False)
+        run_enterprise_http_checks(c, HttpClient(server1.base))
+        if args.with_real_llm:
+            run_real_llm_checks(c, HttpClient(server1.base), ROOT / "data" / "app.db")
         if not args.no_browser:
             try:
                 browser = Browser(Path(args.screenshots_dir))
@@ -791,12 +1140,42 @@ def main() -> int:
             run_browser_host_pages(c, browser, server1.base)
             run_browser_admin(c, browser, server1.base)
             run_browser_embed_demo(c, browser, server1.base)
+            run_browser_actions(c, browser, server1.base)
+            run_browser_jimu(c, browser, server1.base)
+            host_server = StaticHtmlServer({"/": cross_origin_host_html(server1.base)})
+            run_browser_cross_origin(c, browser, host_server.base, server1.base)
+            run_browser_mobile(c, browser, server1.base)
         server1.stop()
         server1 = None
         server2 = Server(data_dir, secret=secret).start()
         run_token_http_checks(c, HttpClient(server2.base), secret)
         if browser:
             run_browser_token_mode(c, browser, server2.base, secret)
+        server2.stop()
+        server2 = None
+        server3 = Server(data_dir, env_extra={"ZHIWEN_MCP_CLIENT_ID": "e2e-mcp", "ZHIWEN_MCP_CLIENT_SECRET": "e2e-mcp-secret", "ZHIWEN_MCP_REQUIRE_AUTH": "1"}).start()
+        run_mcp_oauth_checks(c, HttpClient(server3.base))
+        if browser:
+            oidc_idp = MockOIDCServer(role="admin", tenant="acme_oidc", email="oidc.admin@acme.test", name="OIDC Admin").start()
+            server4 = Server(data_dir, env_extra={
+                "ZHIWEN_AUTH_REQUIRED": "1", "ZHIWEN_AUTH_SECRET": "e2e-auth-secret",
+                "ZHIWEN_OIDC_ISSUER": oidc_idp.issuer, "ZHIWEN_OIDC_CLIENT_ID": oidc_idp.client_id,
+                "ZHIWEN_OIDC_CLIENT_SECRET": oidc_idp.client_secret,
+            })
+            server4.env_extra["ZHIWEN_OIDC_REDIRECT_URI"] = server4.base + "/api/auth/oidc/callback"
+            server4.start()
+            run_browser_sso_oidc(c, browser, server4.base, "oidc.admin@acme.test")
+            saml_idp = MockSAMLIdP(role="admin", tenant="acme_saml", email="saml.admin@acme.test", name="SAML Admin").start()
+            server5 = Server(data_dir, env_extra={
+                "ZHIWEN_AUTH_REQUIRED": "1", "ZHIWEN_AUTH_SECRET": "e2e-auth-secret",
+                "ZHIWEN_SAML_IDP_SSO_URL": saml_idp.sso_url, "ZHIWEN_SAML_IDP_X509_CERT": saml_idp.cert_pem,
+            })
+            saml_idp.sp_entity_id = server5.base + "/api/auth/saml/metadata"
+            saml_idp.acs_url = server5.base + "/api/auth/saml/acs"
+            server5.env_extra["ZHIWEN_SAML_SP_ENTITY_ID"] = saml_idp.sp_entity_id
+            server5.env_extra["ZHIWEN_SAML_ACS_URL"] = saml_idp.acs_url
+            server5.start()
+            run_browser_sso_saml(c, browser, server5.base, "saml.admin@acme.test")
     except Exception as exc:
         c.failed.append(("unexpected exception", repr(exc)))
         print(f"\nUNEXPECTED ERROR: {exc!r}")
@@ -804,6 +1183,12 @@ def main() -> int:
             print(server1.log_tail())
         if server2:
             print(server2.log_tail())
+        if server3:
+            print(server3.log_tail())
+        if server4:
+            print(server4.log_tail())
+        if server5:
+            print(server5.log_tail())
     finally:
         if browser:
             browser.close()
@@ -811,6 +1196,20 @@ def main() -> int:
             server1.stop()
         if server2:
             server2.stop()
+        if server3:
+            server3.stop()
+        if server4:
+            server4.stop()
+        if server5:
+            server5.stop()
+        if oidc_idp:
+            oidc_idp.stop()
+        if saml_idp:
+            saml_idp.stop()
+        if jimu_server:
+            jimu_server.stop()
+        if host_server:
+            host_server.stop()
         if args.keep_temp:
             print(f"\nTemp data kept at: {data_dir}")
         else:

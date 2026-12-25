@@ -4,7 +4,7 @@ import json
 import uuid
 from typing import Any
 
-from . import appdb
+from . import appdb, tenant as tenant_mod
 
 DEFAULT_ROUTING = {
     "thresholds": {"route": 0.72, "clarify": 0.40},
@@ -143,44 +143,89 @@ def _pack_json_from_db(conn, pack_row) -> dict[str, Any]:
         "id": pack_id, "name": pack_row["name"], "version": pack_row["version"],
         "description": pack_row["description"], "datasource_id": pack_row["datasource_id"],
         "is_builtin": bool(pack_row["is_builtin"]),
+        "tenant_id": pack_row["tenant_id"] if "tenant_id" in pack_row.keys() else "default",
         "metrics": metrics, "dimensions": dimensions, "joins": joins, "terms": terms,
         "tables": tables, "columns": columns, "examples": examples, "apis": apis,
         "faqs": faqs, "routing": routing, "roles": roles,
     }
 
 
-def load_pack(pack_id: str) -> PackConfig:
+def _resolve_pack_row(conn, pack_id: str, tid: str):
+    row = conn.execute("SELECT * FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, tid)).fetchone()
+    if not row and tid != tenant_mod.DEFAULT_TENANT and pack_id in ("pack-demo", "pack-retail"):
+        row = conn.execute("SELECT * FROM packs WHERE id = ? AND tenant_id = ?", (f"t-{tid}-{pack_id}", tid)).fetchone()
+    return row
+
+
+def load_pack(pack_id: str, tenant_id: str | None = None) -> PackConfig:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM packs WHERE id = ?", (pack_id,)).fetchone()
+        row = _resolve_pack_row(conn, pack_id, tid)
         if not row:
             raise KeyError(f"pack not found: {pack_id}")
         data = _pack_json_from_db(conn, row)
     return PackConfig(data)
 
 
-def active_pack_id() -> str:
-    pid = appdb.get_setting("active_pack_id")
+def active_pack_id(tenant_id: str | None = None) -> str:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
+    pid = appdb.get_tenant_setting("active_pack_id", tenant_id=tid)
     if pid:
-        return pid
+        with appdb.db() as conn:
+            if conn.execute("SELECT 1 FROM packs WHERE id = ? AND tenant_id = ?", (pid, tid)).fetchone():
+                return pid
+    if tid != tenant_mod.DEFAULT_TENANT:
+        ensure_tenant(tid)
+        pid = appdb.get_tenant_setting("active_pack_id", tenant_id=tid)
+        if pid:
+            return pid
     with appdb.db() as conn:
-        row = conn.execute("SELECT id FROM packs ORDER BY created_at LIMIT 1").fetchone()
+        row = conn.execute("SELECT id FROM packs WHERE tenant_id = ? ORDER BY created_at LIMIT 1", (tid,)).fetchone()
     if not row:
         raise KeyError("no pack available")
     return row["id"]
 
 
-def active_pack() -> PackConfig:
-    return load_pack(active_pack_id())
+def active_pack(tenant_id: str | None = None) -> PackConfig:
+    return load_pack(active_pack_id(tenant_id), tenant_id=tenant_id)
 
 
-def export_pack(pack_id: str) -> dict[str, Any]:
+def export_pack(pack_id: str, tenant_id: str | None = None) -> dict[str, Any]:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM packs WHERE id = ?", (pack_id,)).fetchone()
+        row = _resolve_pack_row(conn, pack_id, tid)
         if not row:
             raise KeyError(f"pack not found: {pack_id}")
         data = _pack_json_from_db(conn, row)
     data["meta"] = {"name": data["name"], "version": data["version"], "description": data["description"], "exported_from": "zhiwen"}
     return data
+
+
+def ensure_tenant(tenant_id: str, name: str | None = None) -> None:
+    tid = tenant_mod.normalize_tenant(tenant_id)
+    if tid == tenant_mod.DEFAULT_TENANT:
+        return
+    with appdb.db() as conn:
+        conn.execute("INSERT OR IGNORE INTO tenants(id, name, created_at) VALUES(?,?,?)", (tid, name or tid, appdb.now_iso()))
+        existing = {r["id"] for r in conn.execute("SELECT id FROM packs WHERE tenant_id = ?", (tid,)).fetchall()}
+    for base in ("pack-demo", "pack-retail"):
+        clone = f"t-{tid}-{base}"
+        if clone in existing:
+            continue
+        try:
+            data = export_pack(base, tenant_id=tenant_mod.DEFAULT_TENANT)
+        except KeyError:
+            continue
+        data["id"] = clone
+        data["is_builtin"] = False
+        insert_pack(data, pack_id=clone, tenant_id=tid)
+        snapshot_pack(clone, f"租户 {tid} 初始化克隆", tenant_id=tid)
+        with appdb.db() as conn:
+            rows = conn.execute("SELECT * FROM eval_cases WHERE pack_id = ?", (base,)).fetchall()
+            for r in rows:
+                conn.execute("INSERT INTO eval_cases(pack_id, question, expected_sql, expected_path, category, difficulty, tenant_id) VALUES(?,?,?,?,?,?,?)", (clone, r["question"], r["expected_sql"], r["expected_path"], r["category"], r["difficulty"], tid))
+        if base == "pack-demo":
+            appdb.set_tenant_setting("active_pack_id", clone, tenant_id=tid)
 
 
 def _strip_ids(items: list[dict], keep: tuple[str, ...] = ()) -> list[dict]:
@@ -190,7 +235,8 @@ def _strip_ids(items: list[dict], keep: tuple[str, ...] = ()) -> list[dict]:
     return out
 
 
-def insert_pack(data: dict[str, Any], pack_id: str | None = None, version: str | None = None, is_builtin: bool = False) -> str:
+def insert_pack(data: dict[str, Any], pack_id: str | None = None, version: str | None = None, is_builtin: bool = False, tenant_id: str | None = None) -> str:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     meta = data.get("meta") or {}
     pack_id = pack_id or data.get("id") or f"pack-{uuid.uuid4().hex[:8]}"
     name = data.get("name") or meta.get("name") or "未命名配置包"
@@ -203,8 +249,8 @@ def insert_pack(data: dict[str, Any], pack_id: str | None = None, version: str |
         if existing:
             pack_id = f"{pack_id.split('-v')[0]}-{uuid.uuid4().hex[:6]}"
         conn.execute(
-            "INSERT INTO packs(id, name, version, description, datasource_id, is_builtin, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)",
-            (pack_id, name, version, description, datasource_id, 1 if is_builtin else 0, now, now),
+            "INSERT INTO packs(id, name, version, description, datasource_id, is_builtin, created_at, updated_at, tenant_id) VALUES(?,?,?,?,?,?,?,?,?)",
+            (pack_id, name, version, description, datasource_id, 1 if is_builtin else 0, now, now, tid),
         )
         for i, m in enumerate(data.get("metrics") or []):
             conn.execute(
@@ -323,11 +369,12 @@ def validate_pack(data: dict[str, Any], known_tables: set[str] | None = None) ->
     return {"errors": errors, "warnings": warnings}
 
 
-def snapshot_pack(pack_id: str, note: str = "") -> int:
-    data = export_pack(pack_id)
+def snapshot_pack(pack_id: str, note: str = "", tenant_id: str | None = None) -> int:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
+    data = export_pack(pack_id, tenant_id=tid)
     now = appdb.now_iso()
     with appdb.db() as conn:
-        row = conn.execute("SELECT version FROM packs WHERE id = ?", (pack_id,)).fetchone()
+        row = conn.execute("SELECT version FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, tid)).fetchone()
         version = row["version"] if row else data.get("version", "1.0.0")
         cur = conn.execute(
             "INSERT INTO pack_versions(pack_id, version, note, snapshot_json, created_at) VALUES(?,?,?,?,?)",
@@ -336,8 +383,11 @@ def snapshot_pack(pack_id: str, note: str = "") -> int:
         return int(cur.lastrowid)
 
 
-def list_snapshots(pack_id: str) -> list[dict]:
+def list_snapshots(pack_id: str, tenant_id: str | None = None) -> list[dict]:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
+        if not conn.execute("SELECT 1 FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, tid)).fetchone():
+            raise KeyError(f"pack not found: {pack_id}")
         rows = conn.execute(
             "SELECT id, pack_id, version, note, created_at, length(snapshot_json) AS size FROM pack_versions WHERE pack_id = ? ORDER BY id DESC",
             (pack_id,),
@@ -345,12 +395,15 @@ def list_snapshots(pack_id: str) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def restore_snapshot(pack_id: str, version_id: int) -> None:
+def restore_snapshot(pack_id: str, version_id: int, tenant_id: str | None = None) -> None:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
         row = conn.execute("SELECT snapshot_json FROM pack_versions WHERE id = ? AND pack_id = ?", (version_id, pack_id)).fetchone()
         if not row:
             raise KeyError("snapshot not found")
-        p = conn.execute("SELECT * FROM packs WHERE id = ?", (pack_id,)).fetchone()
+        p = conn.execute("SELECT * FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, tid)).fetchone()
+        if not p:
+            raise KeyError(f"pack not found: {pack_id}")
         data = json.loads(row["snapshot_json"])
         data["id"] = pack_id
         data["name"] = p["name"]
@@ -361,8 +414,11 @@ def restore_snapshot(pack_id: str, version_id: int) -> None:
         conn.execute("UPDATE packs SET updated_at = ? WHERE id = ?", (appdb.now_iso(), pack_id))
 
 
-def replace_pack(pack_id: str, data: dict[str, Any]) -> None:
+def replace_pack(pack_id: str, data: dict[str, Any], tenant_id: str | None = None) -> None:
+    tid = tenant_mod.normalize_tenant(tenant_id or tenant_mod.current_tenant())
     with appdb.db() as conn:
+        if not conn.execute("SELECT 1 FROM packs WHERE id = ? AND tenant_id = ?", (pack_id, tid)).fetchone():
+            raise KeyError(f"pack not found: {pack_id}")
         data = dict(data)
         data["id"] = pack_id
         _replace_pack_rows(conn, pack_id, data)

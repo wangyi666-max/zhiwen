@@ -430,6 +430,58 @@
 
 ---
 
+## ADR-016：企业 SSO 采用 OIDC + SAML 2.0 SP，会话使用 HMAC Cookie
+
+| 项 | 内容 |
+|---|---|
+| 背景 | V2 仅有 HMAC 嵌入令牌（SSO-lite），无法对接企业统一身份；用户要求 OIDC/SAML 全部落地 |
+| 决策 | 新增 `auth.py`：OIDC Authorization Code + PKCE + JWKS/ID Token 校验；SAML 2.0 SP metadata/login/ACS 签名断言校验；登录成功写 HMAC 会话 Cookie；角色/租户/配置包由 claim 映射；`ZHIWEN_AUTH_REQUIRED=1` 开启门禁；SSO 会话角色不可由请求体提权 |
+| 理由 | 不引入重型 IdP SDK；PyJWT + signxml 可离线校验；OIDC/SAML 均用真实 HTTP 流程测试；会话 Cookie 让浏览器与嵌入模式统一 |
+| 代价 | 需要配置 IdP 参数与 `ZHIWEN_AUTH_SECRET`；真实企业 IdP 需试点联调 |
+| 影响 | `docs/07`、`docs/08`、`docs/16`、`docs/17`、`test_auth_sso.py`、E2E SSO |
+
+## ADR-017：多租户采用共享应用库 + `tenant_id` 行级隔离 + 内置包克隆
+
+| 项 | 内容 |
+|---|---|
+| 背景 | 企业客户需要数据域隔离；独立库方案改造成本高 |
+| 决策 | 应用库所有业务表增加 `tenant_id` 并自动迁移；中间件从 `X-Tenant-Id` / 会话 / 嵌入令牌 / MCP token 解析租户；新租户首次访问克隆内置配置包与评测集；演示数据源共享（合成数据），生产租户绑定独立数据源 |
+| 理由 | 兼容现有 SQLite 单机演示与测试；迁移平滑；隔离边界清晰；后续可平滑切 PostgreSQL schema/独立库 |
+| 代价 | 演示数据源为共享合成库；生产需为租户配置独立数据源 |
+| 影响 | `docs/07`、`docs/08`、`docs/17`、`test_tenant_actions.py`、E2E 租户 |
+
+## ADR-018：MCP 生产化采用 OAuth client_credentials + SSE + stdio 桥接
+
+| 项 | 内容 |
+|---|---|
+| 背景 | 只读 MCP 需要接入企业 AI 客户端；生产需要认证、SSE 与本地 stdio 客户端支持 |
+| 决策 | 新增 `mcp_oauth.py`：OAuth 2.0 client_credentials、Bearer 校验、scope `mcp:read`、租户 claim、well-known 元数据；新增 `/mcp/sse` + `/mcp/messages`；新增 `scripts/mcp_stdio.py` 桥接；MCP 仍严格只读 |
+| 理由 | 不引入外部 OAuth 服务即可验证完整协议；stdio 桥接让本地 MCP 客户端零改造接入；SSE 兼容传统 MCP 客户端 |
+| 代价 | client_credentials 适合服务间调用；用户级 OAuth 授权码模式留待试点 IdP 对接 |
+| 影响 | `docs/07`、`docs/08`、`docs/17`、`test_mcp_enterprise.py`、E2E MCP |
+
+## ADR-019：写操作走独立 Action 网关，问数/搜索/MCP 永不执行写操作
+
+| 项 | 内容 |
+|---|---|
+| 背景 | 企业系统存在通知、工单等写操作需求，但不能混入搜索/问数引擎 |
+| 决策 | 配置包 `routing.actions` 定义写操作；`/api/actions*` 提供申请→管理员审批→执行→回滚；支持 mock 与真实 HTTP handler/rollback_url；幂等执行；全链路写 `audit_logs`；问数、搜索、MCP 不暴露写工具 |
+| 理由 | 保持「搜索/问数引擎不做交易」边界；审批与审计满足企业治理；配置化让不同业务包自定义写操作 |
+| 代价 | 需要管理员角色与审批流程；真实外部系统回滚端点需业务方提供 |
+| 影响 | `docs/07`、`docs/08`、`docs/17`、`test_tenant_actions.py`、E2E Action |
+
+## ADR-020：真实数据库与 JimuReport 采用「适配器 + 并排集成 + 可复现验证」
+
+| 项 | 内容 |
+|---|---|
+| 背景 | 用户要求真实 PostgreSQL/MySQL/达梦与 JimuReport 并排部署验证；本机无达梦服务、无 Java/Maven |
+| 决策 | 数据源支持 `postgresql`/`mysql`/`dm`/`url`，SQL 护栏按方言编译；用 embedded-postgres 与便携 MariaDB 做真实 PostgreSQL/MySQL 测试；达梦提供 `dm+dmPython` 适配与清晰错误；JimuReport 提供 `/jimu` 并排页、`/api/integrations/jimu`、模拟报表服务 E2E 与部署文档，不修改源码 |
+| 理由 | 在无外部服务的设备上最大化真实验证；不伪造达梦/JimuReport 真实部署结果；试点环境可按文档完成最终联调 |
+| 代价 | 真实达梦与真实 JimuReport Java 进程仍需试点环境验证 |
+| 影响 | `docs/02`、`docs/07`、`docs/08`、`docs/17`、`test_real_datasources.py`、E2E JimuReport |
+
+---
+
 ## 决策记录索引
 
 | ADR | 决策 | 影响文档 |
@@ -449,3 +501,8 @@
 | ADR-013 | 企业嵌入采用 iframe + SDK + HMAC 令牌 | 07、16 |
 | ADR-014 | 只读 MCP 优先，写操作走独立 Action 网关 | 07、16 |
 | ADR-015 | 嵌入生产模式必须鉴权，角色严格解析 | 07、16、17 |
+| ADR-016 | 企业 SSO 采用 OIDC + SAML 2.0 SP + HMAC 会话 Cookie | 07、08、16、17 |
+| ADR-017 | 多租户采用共享应用库 + tenant_id 行级隔离 + 内置包克隆 | 07、08、17 |
+| ADR-018 | MCP 生产化采用 OAuth client_credentials + SSE + stdio 桥接 | 07、08、17 |
+| ADR-019 | 写操作走独立 Action 网关，问数/搜索/MCP 永不执行写操作 | 07、08、17 |
+| ADR-020 | 真实数据库与 JimuReport 采用适配器 + 并排集成 + 可复现验证 | 02、07、08、17 |

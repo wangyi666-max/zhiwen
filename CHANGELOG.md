@@ -2,6 +2,34 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.2.0] - 2026-12-25
+
+本轮把 V2/V3 边界项全部工程化落地：企业 SSO（OIDC + SAML 2.0）、多租户隔离、MCP OAuth/SSE/stdio、写操作 Action 网关、真实 PostgreSQL/MySQL 与真实 HTTP 业务 API、跨域 iframe、真实 LLM E2E、并发压测、移动端与 JimuReport 并排集成验证。
+
+### 新增
+
+- **企业 SSO**：新增 `backend/app/auth.py`，支持 OIDC Authorization Code + PKCE + JWKS/ID Token 校验（PyJWT）、SAML 2.0 SP metadata/login/ACS 签名断言校验（signxml）、HMAC 会话 Cookie、角色/租户/配置包 claim 映射；`ZHIWEN_AUTH_REQUIRED=1` 开启登录门禁，SSO 会话角色不可通过请求体提权；前端新增登录页、SSO 用户卡与退出登录。
+- **多租户隔离**：新增 `backend/app/tenant.py` 与租户上下文中间件；`datasources/packs/sessions/feedback/gaps/audit_logs/eval_cases/eval_runs/search_eval_runs/action_requests` 增加 `tenant_id` 并自动迁移；支持 `X-Tenant-Id`、会话、嵌入令牌租户；新租户自动克隆内置配置包与评测集；配置包、会话、审计、缺口、评测、Action 全隔离。
+- **MCP 生产化**：新增 `backend/app/mcp_oauth.py`（OAuth 2.0 client_credentials、Bearer 校验、`/.well-known/oauth-protected-resource`、`/.well-known/oauth-authorization-server`、`/api/oauth/token`）；新增 `/mcp/sse` + `/mcp/messages` SSE 传输与 `scripts/mcp_stdio.py` stdio 桥接；MCP 仍严格只读。
+- **写操作 Action 网关**：新增 `backend/app/actions.py` 与 `/api/actions*`，支持配置化写操作、参数校验、角色限制、申请 → 管理员审批 → 执行 → 回滚、幂等执行、HTTP 写接口与回滚端点、全链路审计；不暴露给问数、搜索或 MCP。
+- **真实数据库与业务 API**：数据源支持 `postgresql` / `mysql` / `dm` / `url`；SQL 护栏按方言编译；真实 PostgreSQL 18.6（embedded-postgres）与真实 MariaDB 11.4.5（pymysql）查询测试通过；达梦提供 `dm+dmPython` 方言适配与连接失败清晰提示（本机无达梦服务，未做真实达梦联调）；新增真实 HTTP 业务 API 测试。
+- **跨域 iframe 与 JimuReport 并排**：E2E 新增不同 origin 宿主页加载 `zhiwen-embed.js` 并完成提问/结果回调；新增 `/jimu` 页面与 `/api/integrations/jimu`，以独立 iframe 并排嵌入 JimuReport（不修改源码），E2E 用本地模拟报表服务验证 iframe/子 frame/深链。
+- **真实 LLM E2E**：`scripts/e2e_verify.py --with-real-llm` 从本机 `data/app.db` 只读读取配置到临时库（绝不打印 Key），验证连接测试、`llm_sql` 问数与交易拒答。
+- **压测与移动端**：新增 `scripts/load_test.py`（200 请求 / 20 并发，0 错误，12.0 QPS，p95 1.94s）；E2E 新增 390×844 移动端视口检查（无横向溢出、侧栏折叠、结果表可见）；Chrome 与 Edge 全量 E2E 均 222 项通过（`CHROME_PATH` 切换）。
+- **文档**：新增 ADR-016～020；更新 `docs/00/02/03/04/07/08/09/12/14/16/17`、`README.md`、`docs/README.md`。
+
+### 测试与验收
+
+- 后端测试 125 → **140 passed**（含真实 PostgreSQL 与真实 MariaDB 测试；未设置 `ZHIWEN_TEST_MYSQL_URL` 时 MySQL 用例自动跳过）；覆盖率 **89%**（5626 statements / 622 missed）。
+- 交通 35/35、零售 13/13、搜索 10/10 保持 100%。
+- 全链路 E2E **222 项全部通过**（HTTP + 浏览器，含 OIDC/SAML 浏览器登录、跨域 iframe、Action 网关 UI、JimuReport 并排、移动端、MCP OAuth/SSE/stdio）；全量 `--with-real-llm` **226 项全部通过**（`--no-browser --with-real-llm` 为 117 项）。
+- 前端 `pnpm build` 通过；E2E 截图 17 张（运行时产物不入库）。
+
+### 安全与边界
+
+- 真实 LLM Key 仅保存在本机 `data/app.db`，不进入仓库、文档或日志；E2E 输出不打印 Key。
+- 真实达梦数据库与真实 JimuReport Java/MySQL 部署因本机无达梦服务、无 Java/Maven 环境，未做真实服务联调；已提供方言适配、并排集成页、模拟报表服务验证与部署说明，需在试点环境完成最终联调。
+
 ## [2.1.0] - 2026-12-25
 
 本轮聚焦「全链路 E2E 验收、真实问题修复与嵌入安全加固」，并补齐功能全景/模块化文档。

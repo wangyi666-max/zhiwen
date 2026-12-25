@@ -10,9 +10,22 @@ export class ApiError extends Error {
   }
 }
 
+export function setTenant(tenantId?: string | null) {
+  if (tenantId) localStorage.setItem('zw_tenant', tenantId);
+  else localStorage.removeItem('zw_tenant');
+}
+
+export function withTenant(url: string): string {
+  const tenant = localStorage.getItem('zw_tenant');
+  if (!tenant) return url;
+  return url + (url.includes('?') ? '&' : '?') + 'tenant_id=' + encodeURIComponent(tenant);
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as Record<string, string> | undefined) };
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  const tenant = localStorage.getItem('zw_tenant');
+  if (tenant && !headers['X-Tenant-Id']) headers['X-Tenant-Id'] = tenant;
   const resp = await fetch(url, { ...options, headers });
   const text = await resp.text();
   let data: any = null;
@@ -48,7 +61,8 @@ export const fetchSession = (id: string) => api.get<{ session: Session; messages
 export const removeSession = (id: string) => api.del(`/api/sessions/${id}`);
 export const sendFeedback = (messageId: string, payload: { rating: number; comment?: string; corrected_sql?: string }) =>
   api.post<{ ok: boolean; example_added: boolean }>(`/api/messages/${messageId}/feedback`, payload);
-export const exportCsvUrl = (messageId: string) => `/api/messages/${messageId}/export`;
+export const exportCsvUrl = (messageId: string) => withTenant(`/api/messages/${messageId}/export`);
+export const reportUrl = (messageId: string) => withTenant(`/api/messages/${messageId}/report`);
 export const runSql = (sql: string) => api.post<any>('/api/sql/run', { sql });
 
 export function downloadJson(filename: string, data: any) {
