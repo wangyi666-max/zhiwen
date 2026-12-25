@@ -94,6 +94,15 @@ def embed_session(body: EmbedSessionIn) -> dict:
         data = embed.verify_token(body.token)
     except ValueError as exc:
         raise HTTPException(401, str(exc))
+    pack_id = data.get("pack_id")
+    role_id = data.get("role_id")
+    if pack_id:
+        try:
+            p = pack_mod.load_pack(pack_id)
+        except KeyError:
+            raise HTTPException(401, "令牌中的业务配置包不存在")
+        if role_id and not any(r["id"] == role_id for r in p.roles):
+            raise HTTPException(401, "令牌中的角色不存在")
     return {"ok": True, **data}
 
 
@@ -368,13 +377,16 @@ def engine_capabilities() -> dict:
                 {"name": "能力缺口闭环", "desc": "未答问题进入缺口，可转示例或补充配置", "status": "ready"},
                 {"name": "反馈与纠正回流", "desc": "点赞/点踩；纠正 SQL 经护栏后回流为已验证示例", "status": "ready"},
                 {"name": "效果评测", "desc": "闭卷基准，执行准确率 + 路由准确率；按配置包独立评测", "status": "ready"},
+                {"name": "搜索评测", "desc": "10 题搜索/边界基准：实体、知识、功能、跨包、角色过滤与交易拒答", "status": "ready"},
+                {"name": "报告导出", "desc": "单条消息/会话导出 Markdown 报告（结论、数据表、SQL、溯源、追问）", "status": "ready"},
             ]},
             {"group": "接入与开放", "items": [
                 {"name": "REST API", "desc": "POST /api/ask 问数、POST /api/search 纯检索，可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
                 {"name": "深链子模块", "desc": "API 工具返回 deep_link，问数结果一键跳转业务子模块", "status": "ready"},
                 {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务", "status": "ready"},
                 {"name": "iframe / 嵌入", "desc": "工作台可嵌入宿主系统；管理后台独立部署", "status": "ready"},
-                {"name": "MCP 开放", "desc": "对外暴露指标、问数、评测资源（二期）", "status": "planned"},
+                {"name": "企业嵌入 SDK", "desc": "zhiwen-embed.js + HMAC 签名令牌 + 示例宿主 + postMessage 双向通信", "status": "ready"},
+                {"name": "只读 MCP", "desc": "GET/POST /mcp：search/ask/list_metrics/get_pack，不暴露交易或写操作", "status": "ready"},
             ]},
         ],
         "systems": [
@@ -383,14 +395,14 @@ def engine_capabilities() -> dict:
             {"name": "示例宿主 · 监管大屏", "route": "/dashboard", "mode": "宿主系统", "desc": "交通监管大屏（演示宿主；非交通包访问时提示切换）"},
             {"name": "车辆 / 企业子模块", "route": "/sub/vehicle/V00002", "mode": "宿主系统", "desc": "问数结果深链跳转的业务子模块"},
             {"name": "开放 API", "route": "/api/ask", "mode": "REST", "desc": "供 IM、门户、第三方系统与 Agent 调用"},
-            {"name": "MCP 服务", "route": "", "mode": "MCP（二期）", "desc": "把指标、问数、评测暴露给外部 AI 客户端"},
+            {"name": "MCP 服务", "route": "/mcp", "mode": "MCP（只读）", "desc": "把搜索、问数、指标与配置包元信息暴露给外部 AI 客户端"},
         ],
         "integration_modes": [
             {"name": "业务配置包", "desc": "JSON 导入/导出/校验/快照/回滚，换包即换业务"},
             {"name": "REST API", "desc": "POST /api/ask，身份与角色透传，权限在引擎侧注入"},
             {"name": "深链", "desc": "API 工具返回 deep_link，跳转业务子模块"},
             {"name": "iframe / 嵌入", "desc": "工作台嵌入宿主系统，管理后台独立部署"},
-            {"name": "MCP（二期）", "desc": "对外暴露指标、问数、评测资源"},
+            {"name": "MCP（只读）", "desc": "对外暴露搜索、问数、指标与配置包元信息；写操作走独立 Action 网关"},
         ],
         "pack": pack_stats,
         "packs": packs,
@@ -1114,8 +1126,8 @@ def list_feedback(limit: int = 100) -> list[dict]:
 
 
 @app.get("/api/eval/cases")
-def eval_cases() -> list[dict]:
-    p = _active()
+def eval_cases(pack_id: str | None = None) -> list[dict]:
+    p = _pack_or_404(pack_id) if pack_id else _active()
     with appdb.db() as conn:
         rows = conn.execute("SELECT * FROM eval_cases WHERE pack_id = ? ORDER BY id", (p.id,)).fetchall()
     return [dict(r) for r in rows]
@@ -1123,21 +1135,28 @@ def eval_cases() -> list[dict]:
 
 class EvalRunIn(BaseModel):
     mode: str | None = None
+    pack_id: str | None = None
 
 
 @app.post("/api/eval/run")
 def eval_run(body: EvalRunIn = Body(default=EvalRunIn())) -> dict:
-    return evaluation.run_eval(mode=body.mode)
+    if body.pack_id:
+        _pack_or_404(body.pack_id)
+    return evaluation.run_eval(mode=body.mode, pack_id=body.pack_id)
 
 
 @app.get("/api/eval/last")
-def eval_last() -> dict | None:
-    return evaluation.last_eval_run()
+def eval_last(pack_id: str | None = None) -> dict | None:
+    if pack_id:
+        _pack_or_404(pack_id)
+    return evaluation.last_eval_run(pack_id=pack_id)
 
 
 @app.get("/api/eval/history")
-def eval_history() -> list[dict]:
-    return evaluation.eval_history()
+def eval_history(pack_id: str | None = None) -> list[dict]:
+    if pack_id:
+        _pack_or_404(pack_id)
+    return evaluation.eval_history(pack_id=pack_id)
 
 
 class SearchEvalIn(BaseModel):
@@ -1146,6 +1165,8 @@ class SearchEvalIn(BaseModel):
 
 @app.post("/api/eval/search")
 def search_eval_run(body: SearchEvalIn = Body(default=SearchEvalIn())) -> dict:
+    if body.pack_id:
+        _pack_or_404(body.pack_id)
     return evaluation.run_search_eval(pack_id=body.pack_id)
 
 

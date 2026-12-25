@@ -69,7 +69,9 @@ export default function SubModulePage({
   }, [data, kind]);
 
   if (error) return <div className="card card-pad">{error}</div>;
-  if (!data) return <div className="card card-pad">正在加载子模块数据…</div>;
+  if (!data || (kind === 'vehicle' && !data.vehicle) || (kind === 'enterprise' && !data.enterprise)) {
+    return <div className="card card-pad">正在加载子模块数据…</div>;
+  }
 
   if (kind === 'vehicle') {
     const v = data.vehicle;

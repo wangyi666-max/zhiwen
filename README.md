@@ -143,13 +143,13 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     seed_retail.py       零售演示库生成器（合成数据）
     evaluation.py        基准评测
     dashboard.py         监管大屏与子模块数据
-  tests/                 120 个 pytest 用例
+  tests/                 125 个 pytest 用例
 frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构
   src/admin/             后台各配置与运营模块
 docs/                    项目式交付文档（研究、架构、PRD、API、评测、路线图、答辩、全流程复盘）
   screenshots/           运行截图（30 张）
-scripts/                 启动、开发、重置、基准生成脚本（Windows PowerShell / macOS / Linux）
+scripts/                 启动、开发、重置、基准生成、全链路 E2E 验收脚本（Windows PowerShell / macOS / Linux）
 data/                    运行时数据（演示库、应用库；*.db 不进入 Git，见 data/README.md）
 .github/                 CI（后端测试 + 双基准 + 前端构建）、Issue 模板、PR 模板
 CONTRIBUTING.md          贡献指南
@@ -164,17 +164,28 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 120 passed
+python -m pytest tests -q          # 125 passed
 python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 90%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
+python -c "from app import evaluation; r = evaluation.run_search_eval(); print(r['accuracy'])"                                  # 搜索 10 题 100%
 ```
+
+全链路 E2E（隔离临时数据 + 真实 HTTP + 无头 Chrome，不触碰本机 `data/app.db` 与真实 Key）：
+
+```bash
+# 在仓库根目录执行；Windows 用 backend/.venv/Scripts/python.exe，macOS/Linux 用 backend/.venv/bin/python
+backend/.venv/Scripts/python.exe scripts/e2e_verify.py
+# 可选：--no-browser 只跑 HTTP；--keep-temp 保留临时数据；--screenshots-dir 指定截图目录
+```
+
+E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、双业务包、搜索 API、双基准与搜索评测、配置包导出/校验/快照/回滚/导入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；当前 **167 项检查全部通过**。
 
 > `mode='local'` 强制使用本地确定性引擎，不调用 LLM；不传 `mode` 时按后台当前引擎模式运行（未配置 LLM 自动回退本地）。
 
 ## 文档索引
 
-见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖` → `15-2026前沿研究与同行系统蒸馏` → `16-企业嵌入与V2V3升级`。
+见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖` → `15-2026前沿研究与同行系统蒸馏` → `16-企业嵌入与V2V3升级` → `17-功能全景、模块化与全链路验收`。
 
 ## 项目全流程
 

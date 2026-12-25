@@ -62,6 +62,7 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
         seed_app.seed_app()
     pack = pack_mod.load_pack(pack_id) if pack_id else pack_mod.active_pack()
     ds = datasources.get_datasource(pack.datasource_id)
+    default_role = pack.role(None)["id"]
     with appdb.db() as conn:
         cases = [dict(r) for r in conn.execute("SELECT * FROM eval_cases WHERE pack_id = ? ORDER BY id", (pack.id,)).fetchall()]
     prev_mode = appdb.get_setting("engine_mode", "auto")
@@ -81,7 +82,7 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
                 "actual_path": "", "generated_sql": "", "error": "", "row_count": 0,
             }
             try:
-                msg = engine.ask(case["question"], role_id="province", pack_id=pack.id, persist=False)
+                msg = engine.ask(case["question"], role_id=default_role, pack_id=pack.id, persist=False)
                 detail["actual_path"] = msg.get("path", "")
                 detail["generated_sql"] = msg.get("sql", "")
                 detail["row_count"] = msg.get("row_count", 0)
@@ -116,6 +117,7 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
         "created_at": appdb.now_iso(),
         "engine": "auto" if not mode else mode,
         "mode": mode or appdb.get_setting("engine_mode", "auto"),
+        "pack_id": pack.id,
         "total": total,
         "passed": passed,
         "accuracy": round(passed / total * 100, 2) if total else 0.0,
@@ -125,16 +127,19 @@ def run_eval(mode: str | None = None, pack_id: str | None = None) -> dict:
     }
     with appdb.db() as conn:
         cur = conn.execute(
-            "INSERT INTO eval_runs(created_at, engine, mode, total, passed, accuracy, routing_accuracy, details) VALUES(?,?,?,?,?,?,?,?)",
-            (summary["created_at"], summary["engine"], summary["mode"], total, passed, summary["accuracy"], summary["routing_accuracy"], json.dumps(details, ensure_ascii=False)),
+            "INSERT INTO eval_runs(created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy, details) VALUES(?,?,?,?,?,?,?,?,?)",
+            (summary["created_at"], summary["engine"], summary["mode"], pack.id, total, passed, summary["accuracy"], summary["routing_accuracy"], json.dumps(details, ensure_ascii=False)),
         )
         summary["id"] = int(cur.lastrowid)
     return summary
 
 
-def last_eval_run() -> dict | None:
+def last_eval_run(pack_id: str | None = None) -> dict | None:
     with appdb.db() as conn:
-        row = conn.execute("SELECT * FROM eval_runs ORDER BY id DESC LIMIT 1").fetchone()
+        if pack_id:
+            row = conn.execute("SELECT * FROM eval_runs WHERE pack_id = ? ORDER BY id DESC LIMIT 1", (pack_id,)).fetchone()
+        else:
+            row = conn.execute("SELECT * FROM eval_runs ORDER BY id DESC LIMIT 1").fetchone()
     if not row:
         return None
     d = dict(row)
@@ -142,15 +147,20 @@ def last_eval_run() -> dict | None:
     return d
 
 
-def eval_history(limit: int = 10) -> list[dict]:
+def eval_history(limit: int = 10, pack_id: str | None = None) -> list[dict]:
     with appdb.db() as conn:
-        rows = conn.execute("SELECT id, created_at, engine, mode, total, passed, accuracy, routing_accuracy FROM eval_runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        if pack_id:
+            rows = conn.execute("SELECT id, created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy FROM eval_runs WHERE pack_id = ? ORDER BY id DESC LIMIT ?", (pack_id, limit)).fetchall()
+        else:
+            rows = conn.execute("SELECT id, created_at, engine, mode, pack_id, total, passed, accuracy, routing_accuracy FROM eval_runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
 
 
 def run_search_eval(pack_id: str | None = None) -> dict:
     """Search/QA boundary benchmark: entity, knowledge, module, cross-pack, role, transaction."""
     appdb.init_db()
+    if pack_id:
+        pack_mod.load_pack(pack_id)
     path = config.SEARCH_BENCHMARK_PATH
     cases = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     details: list[dict] = []

@@ -82,21 +82,38 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
     }
-    var zw = ZhiWenEmbed.mount({
-      container: '#zhiwen-host',
-      baseUrl: window.location.origin,
-      packId: 'pack-demo',
-      roleId: 'province',
-      height: 'calc(100vh - 260px)',
-      onReady: function (d) { toast('智问已就绪：' + d.packId + ' / ' + d.roleId); },
-      onNavigate: function (path) { toast('宿主收到跳转请求：' + path); },
-      onResult: function (msg) { toast('宿主收到结果：' + (msg.question || '') + '（' + (msg.path || '') + '）'); },
-      onRoleChange: function (roleId) { toast('角色已切换：' + roleId); },
-      onPackChange: function (packId) { toast('业务包已切换：' + packId); }
-    });
-    function ask(q) { zw.ask(q); }
-    function setRole(r) { zw.setRole(r); }
-    function navigate(p) { zw.navigate(p); }
+    var params = new URLSearchParams(window.location.search);
+    var token = params.get('token') || '';
+    var zw = null;
+    function ask(q) { if (zw) zw.ask(q); else toast('智问尚未就绪'); }
+    function setRole(r) { if (zw) zw.setRole(r); else toast('智问尚未就绪'); }
+    function navigate(p) { if (zw) zw.navigate(p); else toast('智问尚未就绪'); }
+    async function boot() {
+      try {
+        var cfg = await fetch('/api/embed/config').then(function (r) { return r.json(); });
+        if (cfg.secret_configured && !token) {
+          document.getElementById('zhiwen-host').innerHTML =
+            '<div class="host-card"><h2>生产嵌入模式</h2><p>当前智问服务已配置 <code>ZHIWEN_EMBED_SECRET</code>，示例宿主不能代替宿主后端签发令牌。请由宿主后端签发短时 token 后，通过 <code>/embed-demo.html?token=...</code> 打开本页；本地演示可清除该环境变量后重启服务。</p></div>';
+          return;
+        }
+        zw = ZhiWenEmbed.mount({
+          container: '#zhiwen-host',
+          baseUrl: window.location.origin,
+          packId: 'pack-demo',
+          roleId: 'province',
+          token: token || undefined,
+          height: 'calc(100vh - 260px)',
+          onReady: function (d) { toast('智问已就绪：' + d.packId + ' / ' + d.roleId + (d.user ? ' / ' + d.user : '')); },
+          onNavigate: function (path) { toast('宿主收到跳转请求：' + path); },
+          onResult: function (msg) { toast('宿主收到结果：' + (msg.question || '') + '（' + (msg.path || '') + '）'); },
+          onRoleChange: function (roleId) { toast('角色已切换：' + roleId); },
+          onPackChange: function (packId) { toast('业务包已切换：' + packId); }
+        });
+      } catch (e) {
+        document.getElementById('zhiwen-host').innerHTML = '<div class="host-card"><h2>嵌入初始化失败</h2><p>' + String(e && e.message || e) + '</p></div>';
+      }
+    }
+    boot();
   </script>
 </body>
 </html>

@@ -186,7 +186,7 @@ def test_engine_llm_success_repair_refusal_and_fallback(monkeypatch):
     def _refuse(*a, **k):
         raise llm.LLMRefusal("超出范围")
     monkeypatch.setattr(llm, "generate_sql", _refuse)
-    refused = engine.ask("帮我订一张去北京的机票", role_id="province", force="llm_sql", persist=False)
+    refused = engine.ask("今天天气怎么样", role_id="province", force="llm_sql", persist=False)
     assert refused["status"] == "refused" and refused["path"] == "refuse" and refused["engine"] == "llm"
 
     monkeypatch.setattr(llm, "generate_sql", lambda *a, **k: {"sql": valid_sql, "explanation": "no role", "confidence": 0.9, "chart": {}})

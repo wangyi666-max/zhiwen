@@ -226,6 +226,7 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     created_at TEXT NOT NULL,
     engine TEXT,
     mode TEXT DEFAULT 'auto',
+    pack_id TEXT DEFAULT '',
     total INTEGER,
     passed INTEGER,
     accuracy REAL,
@@ -272,6 +273,9 @@ def db() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with db() as conn:
         conn.executescript(SCHEMA)
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(eval_runs)").fetchall()}
+        if "pack_id" not in cols:
+            conn.execute("ALTER TABLE eval_runs ADD COLUMN pack_id TEXT DEFAULT ''")
 
 
 def rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:

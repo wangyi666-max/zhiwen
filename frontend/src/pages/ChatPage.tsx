@@ -133,6 +133,7 @@ export default function ChatPage({
   packs,
   onSwitchPack,
   onNavigate,
+  hostOrigin,
   initialQuestion,
   onConsumed,
 }: {
@@ -143,6 +144,7 @@ export default function ChatPage({
   packs?: any[];
   onSwitchPack?: (id: string) => void;
   onNavigate: (path: string) => void;
+  hostOrigin?: string;
   initialQuestion?: string | null;
   onConsumed?: () => void;
 }) {
@@ -213,7 +215,7 @@ export default function ChatPage({
       send(pending, { sessionId: null });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [packId]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -276,7 +278,7 @@ export default function ChatPage({
       setMessages((prev) => [...prev, msg]);
       refreshSessions();
       if (window.parent !== window) {
-        window.parent.postMessage({ source: 'zhiwen', type: 'result', message: msg }, '*');
+        window.parent.postMessage({ source: 'zhiwen', type: 'result', message: msg }, hostOrigin || '*');
       }
     } catch (e: any) {
       toast(e.message || '问数失败，请稍后重试', 'error');

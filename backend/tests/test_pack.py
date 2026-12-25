@@ -130,3 +130,16 @@ def test_pack_config_defaults():
     assert p.role(None)["id"] == "default"
     assert p.routing["thresholds"]["route"] == 0.72
     assert p.metric("x") is None
+
+
+def test_role_strict_rejects_unknown():
+    ds_id = appdb.get_setting("demo_datasource_id")
+    pid = pack.insert_pack(_sample(ds_id))
+    try:
+        p = pack.load_pack(pid)
+        assert p.role("missing")["id"] == "analyst"
+        with pytest.raises(ValueError):
+            p.role("missing", strict=True)
+        assert p.role("analyst", strict=True)["id"] == "analyst"
+    finally:
+        _cleanup(pid)

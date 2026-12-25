@@ -21,6 +21,7 @@ data/*.db-wal
 data/*.db-shm
 data/*.sqlite
 data/*.sqlite3
+data/e2e-screenshots/
 .env
 .env.*
 !.env.example

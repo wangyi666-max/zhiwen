@@ -22,7 +22,18 @@ function parseEmbed() {
     roleId: p.get('role') || '',
     token: p.get('token') || '',
     theme: p.get('theme') || '',
+    hostOrigin: p.get('hostOrigin') || '',
   };
+}
+
+function safeOrigin(value: string): string {
+  if (!value) return '*';
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.origin : '*';
+  } catch {
+    return '*';
+  }
 }
 
 function PackNotice({ packName, onSwitch }: { packName: string; onSwitch: () => void }) {
@@ -49,6 +60,12 @@ export default function App() {
   const [pack, setPack] = useState<any>(null);
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
   const [embedCtx, setEmbedCtx] = useState({ roleId: embed.roleId, packId: embed.packId, user: '' });
+  const [embedAuth, setEmbedAuth] = useState<'pending' | 'ok' | 'error'>(() => (embed.enabled ? 'pending' : 'ok'));
+  const [embedError, setEmbedError] = useState('');
+  const hostOrigin = useMemo(() => safeOrigin(embed.hostOrigin), [embed.hostOrigin]);
+  const postToHost = (payload: Record<string, any>) => {
+    if (embed.enabled) window.parent.postMessage({ source: 'zhiwen', ...payload }, hostOrigin);
+  };
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
@@ -57,13 +74,40 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!embed.enabled || !embed.token) return;
-    api.post<any>('/api/embed/session', { token: embed.token }).then((s) => {
-      setEmbedCtx({ roleId: s.role_id || embed.roleId, packId: s.pack_id || embed.packId, user: s.user || '' });
-    }).catch((e: any) => toast(e.message || '嵌入令牌无效', 'error'));
+    if (!embed.enabled) {
+      setEmbedAuth('ok');
+      return;
+    }
+    let cancelled = false;
+    const init = async () => {
+      try {
+        const cfg = await api.get<any>('/api/embed/config');
+        if (embed.token) {
+          const s = await api.post<any>('/api/embed/session', { token: embed.token });
+          if (cancelled) return;
+          setEmbedCtx({ roleId: s.role_id || embed.roleId, packId: s.pack_id || embed.packId, user: s.user || '' });
+          setEmbedAuth('ok');
+        } else if (cfg.secret_configured) {
+          if (cancelled) return;
+          setEmbedError('当前为生产嵌入模式（已配置 ZHIWEN_EMBED_SECRET），需要宿主后端签发 token 后通过 ?token=... 打开。');
+          setEmbedAuth('error');
+        } else {
+          if (cancelled) return;
+          setEmbedAuth('ok');
+        }
+      } catch (e: any) {
+        if (cancelled) return;
+        setEmbedError(e.message || '嵌入令牌无效');
+        setEmbedAuth('error');
+        toast(e.message || '嵌入令牌无效', 'error');
+      }
+    };
+    init();
+    return () => { cancelled = true; };
   }, [embed.enabled, embed.token, embed.roleId, embed.packId]);
 
   useEffect(() => {
+    if (embed.enabled && embedAuth !== 'ok') return;
     let cancelled = false;
     const load = async () => {
       api.get<any>('/api/health').then(setHealth).catch(() => {});
@@ -88,18 +132,18 @@ export default function App() {
     };
     load().catch(() => {});
     return () => { cancelled = true; };
-  }, [embed.enabled, embedCtx.packId, embedCtx.roleId, embed.roleId]);
+  }, [embed.enabled, embedAuth, embedCtx.packId, embedCtx.roleId, embed.roleId]);
 
   const navigate = (path: string) => {
     window.location.hash = '#' + path;
     setRoute(path);
-    if (embed.enabled) window.parent.postMessage({ source: 'zhiwen', type: 'navigate', path }, '*');
+    postToHost({ type: 'navigate', path });
   };
 
   const changeRole = (id: string) => {
     setRoleId(id);
     if (!embed.enabled) localStorage.setItem('zw_role', id);
-    if (embed.enabled) window.parent.postMessage({ source: 'zhiwen', type: 'role', roleId: id }, '*');
+    postToHost({ type: 'role', roleId: id });
   };
 
   const switchPack = async (id: string) => {
@@ -110,8 +154,11 @@ export default function App() {
         setPack(p);
         const rs: Role[] = p.roles || [];
         setRoles(rs);
-        if (rs.length && !rs.some((r) => r.id === roleId)) setRoleId(rs[0].id);
-        window.parent.postMessage({ source: 'zhiwen', type: 'pack', packId: id }, '*');
+        if (rs.length && !rs.some((r) => r.id === roleId)) {
+          setRoleId(rs[0].id);
+          postToHost({ type: 'role', roleId: rs[0].id });
+        }
+        postToHost({ type: 'pack', packId: id });
       } catch (e: any) {
         toast(e.message || '切换业务包失败', 'error');
       }
@@ -128,6 +175,8 @@ export default function App() {
   useEffect(() => {
     if (!embed.enabled) return;
     const onMsg = (ev: MessageEvent) => {
+      if (ev.source !== window.parent) return;
+      if (hostOrigin !== '*' && ev.origin !== hostOrigin) return;
       const d = ev.data;
       if (!d || d.source !== 'zhiwen-host') return;
       if (d.type === 'zhiwen:ask' && d.question) {
@@ -143,12 +192,12 @@ export default function App() {
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
-  }, [embed.enabled, embedCtx.packId, embedCtx.roleId, pack?.id, roleId]);
+  }, [embed.enabled, embedAuth, hostOrigin, embedCtx.packId, embedCtx.roleId, pack?.id, roleId]);
 
   useEffect(() => {
-    if (!embed.enabled || !pack) return;
-    window.parent.postMessage({ source: 'zhiwen', type: 'ready', packId: pack.id, roleId, user: embedCtx.user }, '*');
-  }, [embed.enabled, pack, roleId, embedCtx.user]);
+    if (!embed.enabled || embedAuth !== 'ok' || !pack) return;
+    postToHost({ type: 'ready', packId: pack.id, roleId, user: embedCtx.user });
+  }, [embed.enabled, embedAuth, hostOrigin, pack, roleId, embedCtx.user]);
 
   const currentRole = useMemo(() => roles.find((r) => r.id === roleId), [roles, roleId]);
   const llmReady = health?.llm?.available;
@@ -165,6 +214,20 @@ export default function App() {
   }, [route]);
 
   const subMatch = route.match(/^\/sub\/(vehicle|enterprise)\/(.+)$/);
+
+  if (embed.enabled && embedAuth !== 'ok') {
+    return (
+      <div className="app-shell embed-mode">
+        <div className="embed-auth-card">
+          <div className="brand-logo">智</div>
+          <h3>{embedAuth === 'pending' ? '正在验证嵌入令牌…' : '无法进入嵌入工作台'}</h3>
+          <p>{embedAuth === 'pending' ? '正在与宿主系统校验身份与业务配置包。' : embedError || '嵌入令牌无效或已过期。'}</p>
+          {embedAuth === 'error' && <p className="small muted">请由宿主后端使用共享密钥重新签发短时 token，或联系管理员检查 ZHIWEN_EMBED_SECRET 配置。</p>}
+        </div>
+        <ToastHost />
+      </div>
+    );
+  }
 
   return (
     <div className={`app-shell ${embed.enabled ? 'embed-mode' : ''}`}>
@@ -261,6 +324,7 @@ export default function App() {
                 packs={packs}
                 onSwitchPack={switchPack}
                 onNavigate={navigate}
+                hostOrigin={hostOrigin}
                 initialQuestion={pendingAsk}
                 onConsumed={() => setPendingAsk(null)}
               />
@@ -275,7 +339,7 @@ export default function App() {
           {route.startsWith('/arch') && <ArchitecturePage />}
           {subMatch && (
             isTrafficPack
-              ? <SubModulePage kind={subMatch[1] as 'vehicle' | 'enterprise'} id={subMatch[2]} onNavigate={navigate} onBack={() => navigate('/chat')} />
+              ? <SubModulePage key={`${subMatch[1]}:${subMatch[2]}`} kind={subMatch[1] as 'vehicle' | 'enterprise'} id={subMatch[2]} onNavigate={navigate} onBack={() => navigate('/chat')} />
               : <PackNotice packName={activePackName} onSwitch={() => switchPack('pack-demo')} />
           )}
         </div>

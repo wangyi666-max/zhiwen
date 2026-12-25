@@ -46,11 +46,13 @@ class PackConfig:
     def metric(self, name: str) -> dict | None:
         return next((m for m in self.metrics if m["name"] == name), None)
 
-    def role(self, role_id: str | None) -> dict:
+    def role(self, role_id: str | None, *, strict: bool = False) -> dict:
         if role_id:
             for r in self.roles:
                 if r["id"] == role_id:
                     return r
+            if strict:
+                raise ValueError(f"未知角色：{role_id}")
         for r in self.roles:
             if r["id"] == "province":
                 return r

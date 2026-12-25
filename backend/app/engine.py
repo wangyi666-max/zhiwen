@@ -502,7 +502,7 @@ def ask(
     ds = datasources.get_datasource(pack.datasource_id)
     if not ds:
         raise ValueError("当前配置包绑定的数据源不存在")
-    role = pack.role(role_id or "province")
+    role = pack.role(role_id or "province", strict=bool(role_id))
     if persist:
         session = _get_session(session_id, pack.id, role["id"], question)
         last_plan, history, last_entities = _session_context(session["id"])
@@ -595,25 +595,24 @@ def ask(
     chosen = routing["chosen"]
 
     # 3.6) search/QA boundary: never execute transactions or write actions
-    if not force or force == "search":
-        tx = conversation.detect_transaction(pack, question)
-        if tx:
-            strong_local = any(
-                c.get("path") in ("metric", "faq", "api", "example") and c.get("score", 0) >= routing["thresholds"]["route"]
-                for c in routing.get("candidates") or []
-            )
-            if not strong_local:
-                msg = _blank_msg(question, session, role, confidence=0.0)
-                msg.update({
-                    "path": "refuse", "engine": "rule", "result_type": "refused", "status": "refused",
-                    "insight": f"我是搜索与问数引擎，只负责信息检索、指标查询、知识问答与分析，不执行订票、支付、下单、退款、审批等交易或写操作（识别到：{tx['matched']}）。你可以问我业务数据、指标口径、实体档案或功能入口。",
-                })
-                trace = {
-                    "decision": "out_of_scope", "chosen": "refuse", "candidates": routing["candidates"], "thresholds": routing["thresholds"],
-                    "rules_hit": routing["rules_hit"], "plan": plan, "entities": {k: v for k, v in entities.items() if v},
-                    "transaction": tx, "role": role_trace, "context": {},
-                }
-                return _finalize(msg, trace, t0, persist=persist, role=role, gap_reason="transaction", session=session)
+    tx = conversation.detect_transaction(pack, question)
+    if tx:
+        strong_local = any(
+            c.get("path") in ("metric", "faq", "api", "example") and c.get("score", 0) >= routing["thresholds"]["route"]
+            for c in routing.get("candidates") or []
+        )
+        if not strong_local:
+            msg = _blank_msg(question, session, role, confidence=0.0)
+            msg.update({
+                "path": "refuse", "engine": "rule", "result_type": "refused", "status": "refused",
+                "insight": f"我是搜索与问数引擎，只负责信息检索、指标查询、知识问答与分析，不执行订票、支付、下单、退款、审批等交易或写操作（识别到：{tx['matched']}）。你可以问我业务数据、指标口径、实体档案或功能入口。",
+            })
+            trace = {
+                "decision": "out_of_scope", "chosen": "refuse", "candidates": routing["candidates"], "thresholds": routing["thresholds"],
+                "rules_hit": routing["rules_hit"], "plan": plan, "entities": {k: v for k, v in entities.items() if v},
+                "transaction": tx, "role": role_trace, "context": {},
+            }
+            return _finalize(msg, trace, t0, persist=persist, role=role, gap_reason="transaction", session=session)
 
     # 3.5) explicit search-only mode (POST /api/search or force="search")
     if force == "search":

@@ -230,7 +230,7 @@ def test_retail_mock_apis_and_pack_switch(client):
         profile = client.get("/mock-api/store_profile?store=钟楼店").json()
         assert profile["ok"] is True and profile["data"]["orders_2026"] > 0
         assert client.get("/mock-api/store_profile?store=不存在").json()["ok"] is False
-        r = client.post("/api/ask", json={"question": "2026年各门店的销售额", "role_id": "province"})
+        r = client.post("/api/ask", json={"question": "2026年各门店的销售额", "role_id": "hq"})
         assert r.status_code == 200 and r.json()["status"] == "ok"
     finally:
         client.post(f"/api/packs/{pid}/activate")

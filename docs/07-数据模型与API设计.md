@@ -651,26 +651,18 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 
 ---
 
-## 6. MCP 暴露设计（二期）
+## 6. MCP 暴露设计（只读，已实现）
 
-将智问能力包装为 MCP Server（stdio / SSE），供 Claude Desktop、IDE、内部 Agent 调用：
+`GET /mcp` 返回服务发现；`POST /mcp` 提供 JSON-RPC 2.0（`initialize` / `ping` / `tools/list` / `tools/call`，支持批量与通知 202）。当前只读工具：
 
 | MCP 工具 | 输入 | 输出 | 对应 API |
 |---|---|---|---|
-| `zhiwen_ask` | `question, session_id?, role_id?` | 结论、表格/图表数据、SQL、路由证据 | `POST /api/ask` |
-| `zhiwen_list_metrics` | `pack_id?` | 指标名称、别名、口径说明、单位 | `GET /api/packs/active` |
-| `zhiwen_list_dimensions` | `pack_id?` | 维度、取值枚举 | 同上 |
-| `zhiwen_run_sql` | `sql` | 列、行、耗时（受护栏约束） | `POST /api/sql/run` |
-| `zhiwen_search_examples` | `query, k?` | 相似已验证示例 | 新增内部接口 |
-| `zhiwen_get_pack` | `pack_id?` | 配置包 JSON | `GET /api/packs/{id}/export` |
+| `zhiwen_search` | `query, role_id?, pack_id?` | 多源检索结果块、总数、导语、追问 | `POST /api/search` |
+| `zhiwen_ask` | `question, role_id?, pack_id?` | 结论、表格数据、SQL、路由证据 | `POST /api/ask` |
+| `zhiwen_list_metrics` | `pack_id?` | 指标名称、别名、口径说明、单位 | `GET /api/packs/{id}/export` |
+| `zhiwen_get_pack` | `pack_id?` | 配置包元信息、能力统计、角色列表 | `GET /api/packs/{id}/export` |
 
-| MCP 资源 | 说明 |
-|---|---|
-| `zhiwen://pack/active` | 当前配置包 |
-| `zhiwen://schema` | 数据字典（表/字段/注释/样例值） |
-| `zhiwen://eval/last` | 最近评测结果 |
-
-设计约束：MCP 工具复用同一套护栏、权限与审计；`role_id` 由调用方传入或由网关映射，不在工具内提权。
+设计约束：MCP 工具复用同一套引擎、护栏、权限与交易边界；`role_id` 由调用方传入，未知角色返回工具错误；不暴露交易、写操作、配置修改或任意 SQL 执行；写操作未来走独立 Action 网关（授权 + 审批 + 审计 + 回滚）。当前传输为 HTTP JSON-RPC；stdio/SSE 与 OAuth 认证列入生产化路线。
 
 ---
 

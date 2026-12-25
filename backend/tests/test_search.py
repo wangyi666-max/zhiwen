@@ -96,3 +96,31 @@ def test_search_eval_and_endpoints(client):
     assert last["total"] == data["total"] and last["passed"] == data["passed"]
     cross = client.post("/api/search", json={"query": "什么是客单价？", "role_id": "province"}).json()
     assert any(b["kind"] == "pack" for b in cross["blocks"])
+
+
+def test_transaction_boundary_cannot_be_bypassed_by_force(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("LLM should not be called for forced transaction requests")
+    monkeypatch.setattr(llm, "generate_sql", boom)
+    for force in ("llm_sql", "metric", "api", "faq", "example"):
+        msg = engine.ask("帮我订一张去北京的机票", role_id="province", force=force, persist=False)
+        assert msg["status"] == "refused" and msg["path"] == "refuse"
+        assert msg["trace"]["decision"] == "out_of_scope"
+
+
+def test_eval_run_accepts_pack_id_and_rejects_unknown(client):
+    r = client.post("/api/eval/run", json={"mode": "local", "pack_id": "pack-retail"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["pack_id"] == "pack-retail" and data["total"] == 13 and data["accuracy"] == 100.0
+    assert client.post("/api/eval/run", json={"mode": "local", "pack_id": "pack-missing"}).status_code == 404
+    assert client.post("/api/eval/search", json={"pack_id": "pack-missing"}).status_code == 404
+    cases = client.get("/api/eval/cases?pack_id=pack-retail").json()
+    assert len(cases) == 13 and all(c["pack_id"] == "pack-retail" for c in cases)
+    assert client.get("/api/eval/cases?pack_id=pack-missing").status_code == 404
+
+
+def test_unknown_role_is_rejected(client):
+    assert client.post("/api/ask", json={"question": "2026年各市的报警总数", "role_id": "no-such-role"}).status_code == 400
+    assert client.post("/api/search", json={"query": "两客一危", "role_id": "no-such-role"}).status_code == 400
+    assert client.post("/api/ask", json={"question": "2026年各市的报警总数", "role_id": "province", "pack_id": "pack-retail"}).status_code == 400

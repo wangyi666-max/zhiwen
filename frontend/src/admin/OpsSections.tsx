@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Cpu, Play, RefreshCw, Save, XCircle } from 'lucide-react';
 import { api, formatTime } from '../api';
 import { Field, Modal, PathTag, toast } from '../components/ui';
 
 /* --------------------------------- Eval --------------------------------- */
 export function Eval() {
+  const [packs, setPacks] = useState<any[]>([]);
+  const [packId, setPackId] = useState('');
   const [cases, setCases] = useState<any[]>([]);
   const [last, setLast] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
@@ -13,22 +15,31 @@ export function Eval() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [category, setCategory] = useState('全部');
 
-  const load = async () => {
-    const [c, l, h] = await Promise.all([api.get<any[]>('/api/eval/cases'), api.get<any>('/api/eval/last'), api.get<any[]>('/api/eval/history')]);
+  const load = async (pid = packId) => {
+    const q = pid ? `?pack_id=${encodeURIComponent(pid)}` : '';
+    const [c, l, h] = await Promise.all([api.get<any[]>(`/api/eval/cases${q}`), api.get<any>(`/api/eval/last${q}`), api.get<any[]>(`/api/eval/history${q}`)]);
     setCases(c);
     setLast(l);
     setHistory(h);
   };
   useEffect(() => {
-    load().catch(() => {});
+    api.get<any[]>('/api/packs').then((list) => {
+      setPacks(list);
+      const active = list.find((p) => p.is_active) || list[0];
+      const pid = active?.id || '';
+      setPackId(pid);
+    }).catch(() => {});
   }, []);
+  useEffect(() => {
+    if (packId) load(packId).catch(() => {});
+  }, [packId]);
 
   const run = async () => {
     setRunning(true);
     try {
-      const res = await api.post<any>('/api/eval/run', { mode: mode || null });
+      const res = await api.post<any>('/api/eval/run', { mode: mode || null, pack_id: packId || null });
       toast(`评测完成：执行准确率 ${res.accuracy}%，路由准确率 ${res.routing_accuracy}%`);
-      await load();
+      await load(packId);
     } catch (e: any) {
       toast(e.message || '评测失败', 'error');
     } finally {
@@ -48,6 +59,11 @@ export function Eval() {
             <div className="section-desc" style={{ margin: '4px 0 0' }}>对基准集逐题运行问数引擎，与标准 SQL 的结果集逐行比对（执行准确率），同时统计路由准确率。共 {cases.length} 题，覆盖指标、趋势、筛选、排名、占比、明细、术语、API、知识问答。</div>
           </div>
           <div className="grow" />
+          <select className="select" style={{ width: 190 }} value={packId} onChange={(e) => { setPackId(e.target.value); setCategory('全部'); setOpenId(null); }} title="选择评测业务配置包">
+            {packs.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}{p.is_active ? '（当前）' : ''}</option>
+            ))}
+          </select>
           <select className="select" style={{ width: 150 }} value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="">按当前引擎模式</option>
             <option value="local">强制确定性引擎</option>
@@ -83,8 +99,8 @@ export function Eval() {
               <thead><tr><th>#</th><th>问题</th><th>类别</th><th>期望路径</th><th>实际路径</th><th>结果</th><th>耗时</th><th></th></tr></thead>
               <tbody>
                 {details.map((d: any) => (
-                  <>
-                    <tr key={d.id}>
+                  <Fragment key={d.id}>
+                    <tr>
                       <td>{d.id}</td>
                       <td>{d.question}</td>
                       <td className="small muted">{d.category}</td>
@@ -105,7 +121,7 @@ export function Eval() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -184,8 +200,8 @@ export function Logs() {
               <thead><tr><th>时间</th><th>问题</th><th>路径</th><th>引擎</th><th>角色</th><th>状态</th><th>行数</th><th>耗时</th><th>置信度</th><th></th></tr></thead>
               <tbody>
                 {logs.map((l) => (
-                  <>
-                    <tr key={l.id}>
+                  <Fragment key={l.id}>
+                    <tr>
                       <td className="small muted">{formatTime(l.created_at)}</td>
                       <td style={{ maxWidth: 260 }}>{l.question}</td>
                       <td><PathTag path={l.path} /></td>
@@ -208,7 +224,7 @@ export function Logs() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))}
                 {logs.length === 0 && <tr><td colSpan={10} className="empty">暂无审计日志</td></tr>}
               </tbody>

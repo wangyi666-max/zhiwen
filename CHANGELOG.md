@@ -2,6 +2,32 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.1.0] - 2026-12-25
+
+本轮聚焦「全链路 E2E 验收、真实问题修复与嵌入安全加固」，并补齐功能全景/模块化文档。
+
+### 新增
+
+- **全链路 E2E 脚本**：新增 `scripts/e2e_verify.py`，在隔离临时 `ZHIWEN_DATA_DIR` 上启动真实 uvicorn，并用无头 Chrome（CDP）驱动真实页面；不触碰本机 `data/app.db` 与真实 LLM Key。当前 **167 项检查全部通过**（HTTP 90 + 浏览器 77）。
+- **功能全景文档**：新增 `docs/17-功能全景、模块化与全链路验收.md`，覆盖功能全景、模块边界与代码映射、数据/配置模型、嵌入与开放、E2E 结果、与老师/企业诉求对照、未验证边界与复现命令。
+- **ADR-015**：嵌入生产模式必须鉴权，角色严格解析。
+- **评测按包筛选**：`POST /api/eval/run` 支持 `pack_id`；`GET /api/eval/cases|last|history` 支持 `pack_id`；`eval_runs` 增加 `pack_id` 列并自动迁移；后台评测 UI 增加业务包选择。
+
+### 修复
+
+- **子模块切换崩溃**：车辆子模块切到企业子模块时组件复用旧 `data`，读取 `enterprise_name` 抛异常导致白屏；已用 `key` 重挂载 + 渲染守卫修复。
+- **嵌入生产模式鉴权缺口**：配置 `ZHIWEN_EMBED_SECRET` 后无 token 仍可进入、无效 token 回退查询参数角色；已改为鉴权门禁，无/无效/过期/未知包/未知角色均拦截；`/api/embed/session` 校验包与角色。
+- **postMessage 安全加固**：SDK 增加 `hostOrigin`、`allowedOrigins`、`targetOrigin`、ready 前消息队列与 origin 校验；嵌入页仅向 `hostOrigin` 发送消息；示例宿主支持 `?token=` 生产模式并提示签发要求。
+- **交易边界不可绕过**：`force=llm_sql/metric/api/faq/example` 也必须先过交易边界。
+- **未知角色严格拒绝**：显式传入不存在的角色返回 400（嵌入令牌 401），不再回退到高权限角色；评测默认角色按配置包解析。
+- **后台表格 key 警告**：评测/审计表格的 Fragment 增加 key，避免开发模式 React 警告。
+
+### 测试与文档
+
+- 后端测试 120 → **125 passed**，总覆盖率保持 **90%**（4631 statements / 446 missed）；新增交易边界 force、评测按包、未知角色、嵌入未知包/角色、严格角色等测试。
+- 交通 35/35、零售 13/13、搜索 10/10；前端 `pnpm build` 通过；E2E 中所有页面/交互无控制台错误。
+- 同步更新 `README.md`、`docs/00`、`docs/01`、`docs/03`、`docs/04`、`docs/07`、`docs/09`、`docs/10`、`docs/11`、`docs/12`、`docs/13`、`docs/14`、`docs/15`、`docs/16`、`docs/README.md`。
+
 ## [2.0.0] - 2026-12-25
 
 本轮把智问从「通用搜索/问数 Demo」升级为可嵌入企业系统的 V2/V3 版本：企业嵌入 SDK、向南科技示例宿主、签名令牌、报告导出、搜索评测与只读 MCP。

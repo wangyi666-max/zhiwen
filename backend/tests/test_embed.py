@@ -50,3 +50,14 @@ def test_embed_endpoints(monkeypatch):
     with TestClient(app) as c:
         assert c.get("/api/embed/config").json()["demo_mode"] is True
         assert c.post("/api/embed/session", json={"token": "bad"}).status_code == 401
+
+
+def test_embed_session_rejects_unknown_pack_or_role(monkeypatch):
+    monkeypatch.setattr(config, "EMBED_SECRET", "test-secret")
+    with TestClient(app) as c:
+        bad_pack = embed.sign_token({"sub": "u-001", "role_id": "province", "pack_id": "pack-missing"})
+        assert c.post("/api/embed/session", json={"token": bad_pack}).status_code == 401
+        bad_role = embed.sign_token({"sub": "u-001", "role_id": "no-such-role", "pack_id": "pack-demo"})
+        assert c.post("/api/embed/session", json={"token": bad_role}).status_code == 401
+        good = embed.sign_token({"sub": "u-001", "role_id": "city", "pack_id": "pack-demo"})
+        assert c.post("/api/embed/session", json={"token": good}).status_code == 200
