@@ -256,6 +256,7 @@ def _apply_cross_pack(msg: dict, trace: dict, pack: PackConfig, question: str, c
     msg["followups"] = [f"切换到「{cross['pack_name']}」并提问"]
     trace["decision"] = "cross_pack"
     trace["search"] = {"mode": "cross_pack", "from_pack": pack.id, "to_pack": cross["pack_id"]}
+    trace["pack"] = {"id": cross["pack_id"], "name": cross["pack_name"], "description": cross["pack_description"], "question": question, "hits": cross["hits"]}
     trace["blocks"] = [{
         "kind": "pack",
         "title": f"业务频道 · {cross['pack_name']}",
@@ -416,7 +417,7 @@ def _build_search_blocks(pack: PackConfig, ds: dict, question: str, plan: dict, 
                         "explanation": f"调用业务接口「{api['name']}」：{api.get('description', '')}",
                         "followups": [], "status": "ok", "engine": "api", "confidence": cand["score"], "elapsed_ms": 0, "score": cand["score"],
                         "trace": {"api": {"name": api["name"], "params": cand.get("params"), "deep_link": result.get("deep_link", ""), "data": result["data"], "fields": fields}, "entities": {k: v for k, v in entities.items() if v}},
-                        "context": {"entity": result["data"].get("plate_no") or result["data"].get("enterprise_name") or result["data"].get("store_name") or ""},
+                        "context": {"entity": apis.api_context_label(pack, api, result["data"])},
                     })
     if plan.get("metrics") and plan.get("base_table") and float(plan.get("confidence", 0)) >= 0.5:
         res = _metric_result(pack, ds, plan, role, question)
@@ -512,15 +513,7 @@ def ask(
     llm_available = bool(llm_settings["available"] and llm_settings["mode"] != "local")
     entities = apis.extract_entities(pack, question, ds)
     ctx_entities = _context_entities or last_entities or {}
-    if ctx_entities:
-        if ctx_entities.get("plate") and not entities.get("plate"):
-            entities["plate"] = ctx_entities["plate"]
-        if ctx_entities.get("entity_label") and not entities.get("enterprise_name"):
-            entities["enterprise_name"] = ctx_entities["entity_label"]
-            entities["entity_name"] = ctx_entities.get("entity_name")
-            entities["entity_label"] = ctx_entities["entity_label"]
-        if ctx_entities.get("enterprise_name") and not entities.get("enterprise_name"):
-            entities["enterprise_name"] = ctx_entities["enterprise_name"]
+    entities = apis.merge_entities(pack, entities, ctx_entities)
     role_trace = {"id": role["id"], "name": role["name"]}
     base_thresholds = {"route": 0.72, "clarify": 0.4}
 
@@ -583,10 +576,13 @@ def ask(
                 }
                 return _finalize(msg, trace, t0, persist=persist, role=role, session=session)
         msg = _blank_msg(question, session, role, confidence=0.6)
+        examples = [e.get("q") for e in (pack.routing.get("home_examples") or []) if e.get("q")]
+        example = examples[0] if examples else "某个指标"
+        default_metric = pack.routing.get("default_metric") or (pack.metrics[0]["name"] if pack.metrics else "指标")
         msg.update({
             "path": "chitchat", "engine": "rule", "result_type": "chitchat",
-            "insight": "你想分析哪个指标变化的原因？可以先问我一个指标问题（例如「2026年各市的报警总数」），再接着问「为什么下降」；也可以直接问「为什么2026年报警总数下降」。",
-            "followups": [e.get("q") for e in (pack.routing.get("home_examples") or []) if e.get("q")][:3],
+            "insight": f"你想分析哪个指标变化的原因？可以先问我一个指标问题（例如「{example}」），再接着问「为什么下降」；也可以直接问「为什么{default_metric}变化」。",
+            "followups": examples[:3],
         })
         trace = {
             "decision": "chitchat", "chosen": "chitchat", "candidates": [], "thresholds": base_thresholds, "rules_hit": [],

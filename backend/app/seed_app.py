@@ -5,7 +5,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import appdb, config, datasources, pack
+from . import appdb, config, datasources, demo_apis, pack  # noqa: F401  (registers demo mock handlers)
 from .demo_pack import build_demo_pack
 from .retail_pack import build_retail_pack
 from .seed_demo import build_demo_db

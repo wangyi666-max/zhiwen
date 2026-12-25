@@ -58,7 +58,7 @@ def build_retail_pack(conn: sqlite3.Connection | None = None) -> dict:
         dict(
             name="门店实时客流", aliases=["实时客流", "客流", "排队", "现在多少人", "门店客流"], description="查询门店当前客流、排队人数与今日销售额",
             method="GET", url="mock://store_traffic?store={store}",
-            params=[{"name": "store", "type": "string", "required": True, "source": "enterprise", "description": "门店名称，如 钟楼店"}],
+            params=[{"name": "store", "type": "string", "required": True, "source": "store", "value": "label", "description": "门店名称，如 钟楼店"}],
             response_fields=[
                 {"name": "store_name", "desc": "门店"}, {"name": "city", "desc": "城市"},
                 {"name": "current_customers", "desc": "当前客流(人)"}, {"name": "queue_length", "desc": "排队人数"},
@@ -69,7 +69,7 @@ def build_retail_pack(conn: sqlite3.Connection | None = None) -> dict:
         dict(
             name="门店档案", aliases=["门店档案", "门店信息", "门店资料", "门店详情"], description="查询门店基础档案与 2026 年经营概况",
             method="GET", url="mock://store_profile?store={store}",
-            params=[{"name": "store", "type": "string", "required": True, "source": "enterprise", "description": "门店名称，如 钟楼店"}],
+            params=[{"name": "store", "type": "string", "required": True, "source": "store", "value": "label", "description": "门店名称，如 钟楼店"}],
             response_fields=[
                 {"name": "store_name", "desc": "门店"}, {"name": "city", "desc": "城市"}, {"name": "area", "desc": "区域"},
                 {"name": "store_type", "desc": "门店类型"}, {"name": "open_date", "desc": "开业日期"}, {"name": "manager", "desc": "店长"},
@@ -123,6 +123,7 @@ def build_retail_pack(conn: sqlite3.Connection | None = None) -> dict:
         "entities": [
             {
                 "name": "门店", "table": "dim_store", "id_column": "store_id", "label_column": "store_name",
+                "param_key": "store", "pronouns": ["这个门店", "这家门店"],
                 "search_columns": ["store_name", "city"], "filter_column_ref": "s.store_name",
                 "detail_route": "", "description": "门店档案：城市、区域、门店类型、店长",
                 "display_columns": [
@@ -134,6 +135,7 @@ def build_retail_pack(conn: sqlite3.Connection | None = None) -> dict:
             },
             {
                 "name": "商品", "table": "dim_product", "id_column": "product_id", "label_column": "product_name",
+                "param_key": "product", "pronouns": ["这个商品", "该商品"],
                 "search_columns": ["product_name", "category", "brand"], "filter_column_ref": "p.product_name",
                 "detail_route": "", "description": "商品档案：品类、品牌、单价",
                 "display_columns": [

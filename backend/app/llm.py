@@ -189,14 +189,14 @@ def build_sql_messages(pack: PackConfig, ds: dict, question: str, history: list[
         else:
             time_rules.append(f"{base} 的时间列是 {tc['column']}（格式 YYYY-MM-DD HH:MM:SS，筛选写法：{tc['column']} >= '2026-01-01' AND {tc['column']} < '2027-01-01'）")
     system = (
-        "你是企业级数据分析师，负责把中文业务问题转换成准确、可执行的 SQLite 查询。\n"
+        "你是资深数据分析师，负责把中文业务问题转换成准确、可执行的 SQLite 查询。\n"
         "硬性规则：\n"
         "1. 只输出一条只读 SELECT（可使用 WITH），禁止任何 DDL/DML/PRAGMA/ATTACH。\n"
         "2. 只能使用下方列出的表和字段，禁止编造字段；字段含义以注释为准。\n"
         "3. 优先使用「指标口径」中给定的 SQL 片段，保持业务口径一致。\n"
         "4. 输出列请使用中文别名（AS \"中文名\"），时间趋势按时间升序，排行类按指标降序并加 LIMIT。\n"
         "5. 明细类问题返回必要字段并 ORDER BY 时间 DESC LIMIT 20~50；聚合查询不需要 LIMIT 时请加 LIMIT 200。\n"
-        "6. 若问题涉及实时位置、企业档案等业务系统数据，不要编造，返回 sql 为空字符串并在 explanation 说明。\n"
+        "6. 若问题涉及实时状态、业务档案等业务系统数据，不要编造，返回 sql 为空字符串并在 explanation 说明。\n"
         "7. 只输出一个 JSON 对象，不要输出 Markdown 代码块，格式："
         "{\"sql\": \"...\", \"explanation\": \"一句话说明查询口径\", \"confidence\": 0.0~1.0, \"chart\": {\"type\": \"bar|line|pie|table\", \"x\": \"X轴列名\", \"y\": [\"指标列名\"]}}\n"
     )

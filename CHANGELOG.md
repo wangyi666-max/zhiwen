@@ -2,6 +2,37 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [1.1.0] - 2026-12-25
+
+本轮聚焦「全方面检查、优化、测试补强与引擎通用性验证」，在 `feat/generic-engine` 分支完成。
+
+### 变更
+
+- **引擎业务无关化**
+  - 重写 `backend/app/apis.py`：实体抽取、参数绑定、API 匹配、调用与权限校验全部由配置包驱动，移除交通/零售硬编码。
+  - 新增 `backend/app/demo_apis.py`：演示 mock 接口从通用模块剥离，仅作为 demo 适配层注册。
+  - `conversation.py`、`insights.py`、`planner.py`、`engine.py`、`llm.py`、`main.py` 移除行业词与硬编码路由；`/mock-api/{name}` 统一按注册表分发。
+  - `demo_pack.py` / `retail_pack.py` 补齐实体 `param_key`、`pronouns`、`followup_question`、`pattern` 与参数取值配置。
+- **通用性验证**
+  - 新增核心模块行业词静态扫描测试。
+  - 新增第三业务包「设备维保分析」零代码端到端测试（指标、FAQ、实体、API、行级权限、归因、指代、跨频道建议）。
+- **测试与覆盖率**
+  - 后端测试由 68 增至 **106 passed**，总覆盖率 **90%**（4209 statements / 426 missed）。
+  - 新增 `test_api_crud.py`、`test_apis_generic.py`、`test_datasources.py`、`test_generic.py`、`test_llm.py`、`test_pack.py`，扩展 `test_sql_guard.py`。
+  - 交通 35/35、零售 13/13 双基准保持 100%，路由准确率 100%。
+- **问题修复**
+  - SQL 护栏：修复 `sqlglot` 将 `readfile` / `load_extension` 等解析为 `Anonymous` 导致禁用函数漏检的问题。
+  - 数据源 introspect：损坏视图的 `PRAGMA table_info` 异常不再拖垮整个数据源。
+  - 评测：直接运行 `evaluation.run_eval` 且 `app.db` 已存在时，确保 demo mock handler 已注册。
+- **文档与构建**
+  - 新增 `docs/14-通用性验证与测试覆盖.md`，同步更新 `README.md`、`docs/00`、`docs/03`、`docs/09`、`docs/10`、`docs/11`、`docs/12`、`docs/13`、`docs/README.md`。
+  - 前端 `pnpm install --frozen-lockfile && pnpm build` 验证通过；新增 `frontend/pnpm-workspace.yaml` 允许 esbuild 构建脚本。
+
+### 说明
+
+- 原工作目录被误删后，本轮在 `D:\zhiwen` 重建并完成；旧目录若恢复可仅作备份对照。
+- 旧 `data/app.db` 中的真实 LLM Key 随目录丢失，新目录需在后台「模型设置」重新填写后复测真实模型；本轮 LLM 路径以本地 Mock 测试覆盖。
+
 ## [1.0.0] - 2026-12-24
 
 首个可运行、可评测、可交付的版本：通用智能搜索与问数平台「智问 ZhiWen」。

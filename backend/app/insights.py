@@ -197,9 +197,7 @@ def suggest_followups(pack: PackConfig, plan: dict) -> list[str]:
     if metric:
         if not plan.get("granularity"):
             out.append(f"按月看{time_label}{metric}趋势")
-        preferred = ["报警类型", "品类", "渠道", "车辆类型", "企业类型", "片区", "城市", "门店类型"]
         candidates = [d["name"] for d in pack.dimensions if d["name"] not in dims and d.get("kind") != "entity"]
-        candidates.sort(key=lambda n: preferred.index(n) if n in preferred else 99)
         if candidates:
             out.append(f"各{candidates[0]}的{metric}")
         entity_dim = next((d["name"] for d in pack.dimensions if d.get("kind") == "entity" and d["name"] not in dims), None)
@@ -232,8 +230,9 @@ def mask_rows(columns: list[str], rows: list[list], role: dict | None) -> tuple[
         if rule.get("action") != "mask":
             continue
         col = rule.get("column", "")
+        label = rule.get("label") or ""
         for i, c in enumerate(columns):
-            if c == col or (col == "plate_no" and ("车牌" in str(c) or "plate" in str(c).lower())):
+            if c == col or (label and (label in str(c) or str(c) in label)):
                 col_indexes.append(i)
                 masked_cols.append(c)
     if not col_indexes:

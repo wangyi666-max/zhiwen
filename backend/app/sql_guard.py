@@ -44,7 +44,7 @@ def validate_sql(sql: str, allowed_tables: set[str], max_rows: int | None = None
         if cls in FORBIDDEN_NODE_NAMES:
             raise SqlGuardError(f"检测到禁止的语句类型：{cls}")
         if isinstance(node, exp.Func):
-            fname = (node.sql_name() or "").lower()
+            fname = (node.name if isinstance(node, exp.Anonymous) else node.sql_name() or "").lower()
             if fname in BANNED_FUNCTIONS or fname.split(".")[-1] in BANNED_FUNCTIONS:
                 raise SqlGuardError(f"检测到禁止的函数：{fname}")
     cte_names = {cte.alias_or_name.lower() for cte in stmt.find_all(exp.CTE) if cte.alias_or_name}

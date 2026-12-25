@@ -9,7 +9,7 @@ from typing import Any
 
 from contextlib import asynccontextmanager
 
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -1099,24 +1099,12 @@ def sub_enterprise(enterprise_id: str) -> dict:
 # mock business APIs (used by API tools in mock:// mode and for HTTP testing)
 # ---------------------------------------------------------------------------
 
-@app.get("/mock-api/vehicle_location")
-def mock_vehicle_location(plate: str) -> dict:
-    return apis._mock_vehicle_location({"plate": plate}, _ds_for(_active()))
-
-
-@app.get("/mock-api/vehicle_profile")
-def mock_vehicle_profile(plate: str) -> dict:
-    return apis._mock_vehicle_profile({"plate": plate}, _ds_for(_active()))
-
-
-@app.get("/mock-api/enterprise_profile")
-def mock_enterprise_profile(enterprise_id: str) -> dict:
-    return apis._mock_enterprise_profile({"enterprise_id": enterprise_id}, _ds_for(_active()))
-
-
-@app.get("/mock-api/driver_profile")
-def mock_driver_profile(plate: str) -> dict:
-    return apis._mock_driver_profile({"plate": plate}, _ds_for(_active()))
+@app.get("/mock-api/{name}")
+def mock_api(name: str, request: Request) -> dict:
+    handler = apis.MOCK_HANDLERS.get(name)
+    if not handler:
+        raise HTTPException(404, f"未找到模拟接口：{name}")
+    return handler(dict(request.query_params), _ds_for(_active()))
 
 
 # ---------------------------------------------------------------------------

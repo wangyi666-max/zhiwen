@@ -173,7 +173,7 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
             name="车辆实时位置", aliases=["实时位置", "在哪里", "在哪", "当前位置", "位置", "定位", "实时定位"],
             description="查询车辆当前实时位置、车速与终端在线状态（来自车载定位平台）",
             method="GET", url="mock://vehicle_location?plate={plate}",
-            params=[{"name": "plate", "type": "string", "required": True, "source": "plate", "description": "车牌号，如 陕A00001"}],
+            params=[{"name": "plate", "type": "string", "required": True, "source": "plate", "value": "label", "description": "车牌号，如 陕A00001"}],
             response_fields=[{"name": "plate_no", "desc": "车牌号"}, {"name": "address", "desc": "当前所在位置"}, {"name": "speed", "desc": "当前车速(km/h)"}, {"name": "direction", "desc": "行驶方向"}, {"name": "online_status", "desc": "终端在线状态"}, {"name": "updated_at", "desc": "定位更新时间"}],
             deep_link_template="/sub/vehicle/{vehicle_id}", enabled=1, sort_no=1,
         ),
@@ -181,7 +181,7 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
             name="车辆档案", aliases=["车辆档案", "车辆信息", "车辆详情", "车辆基本情况", "这辆车的信息", "车辆资料"],
             description="查询车辆档案：车牌、车型、所属企业、驾驶员、终端安装时间等",
             method="GET", url="mock://vehicle_profile?plate={plate}",
-            params=[{"name": "plate", "type": "string", "required": True, "source": "plate", "description": "车牌号"}],
+            params=[{"name": "plate", "type": "string", "required": True, "source": "plate", "value": "label", "description": "车牌号"}],
             response_fields=[{"name": "plate_no", "desc": "车牌号"}, {"name": "vehicle_type", "desc": "车辆类型"}, {"name": "brand", "desc": "品牌"}, {"name": "enterprise_name", "desc": "所属企业"}, {"name": "region_name", "desc": "所属地市"}, {"name": "driver_name", "desc": "主驾驾驶员"}, {"name": "install_date", "desc": "终端安装日期"}, {"name": "online_status", "desc": "终端状态"}],
             deep_link_template="/sub/vehicle/{vehicle_id}", enabled=1, sort_no=2,
         ),
@@ -189,7 +189,7 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
             name="企业档案", aliases=["企业档案", "企业信息", "企业详情", "企业基本情况", "企业资料", "企业简介"],
             description="查询运输企业档案：负责人、车辆数、驾驶员数、信用与风险等级、近30天报警概况",
             method="GET", url="mock://enterprise_profile?enterprise_id={enterprise_id}",
-            params=[{"name": "enterprise_id", "type": "string", "required": True, "source": "enterprise", "description": "企业ID或企业名称"}],
+            params=[{"name": "enterprise_id", "type": "string", "required": True, "source": "enterprise", "value": "id", "description": "企业ID或企业名称"}],
             response_fields=[{"name": "enterprise_name", "desc": "企业名称"}, {"name": "region_name", "desc": "所属地市"}, {"name": "industry_type", "desc": "行业类型"}, {"name": "credit_level", "desc": "信用等级"}, {"name": "risk_level", "desc": "风险等级"}, {"name": "vehicle_count", "desc": "在管车辆数"}, {"name": "driver_count", "desc": "驾驶员数"}, {"name": "alarm_30d", "desc": "近30天报警数"}, {"name": "contact", "desc": "安全负责人"}],
             deep_link_template="/sub/enterprise/{enterprise_id}", enabled=1, sort_no=3,
         ),
@@ -197,7 +197,7 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
             name="驾驶员档案", aliases=["驾驶员信息", "司机信息", "驾驶员档案", "司机档案", "驾驶员是谁", "司机是谁"],
             description="按车牌查询车辆绑定驾驶员信息：姓名、性别、年龄、驾龄",
             method="GET", url="mock://driver_profile?plate={plate}",
-            params=[{"name": "plate", "type": "string", "required": True, "source": "plate", "description": "车牌号"}],
+            params=[{"name": "plate", "type": "string", "required": True, "source": "plate", "value": "label", "description": "车牌号"}],
             response_fields=[{"name": "driver_name", "desc": "驾驶员姓名"}, {"name": "gender", "desc": "性别"}, {"name": "age", "desc": "年龄"}, {"name": "driving_years", "desc": "驾龄"}, {"name": "plate_no", "desc": "绑定车辆"}, {"name": "enterprise_name", "desc": "所属企业"}],
             deep_link_template="/sub/vehicle/{vehicle_id}", enabled=1, sort_no=4,
         ),
@@ -257,6 +257,7 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
         "entities": [
             {
                 "name": "企业", "table": "dim_enterprise", "id_column": "enterprise_id", "label_column": "enterprise_name",
+                "param_key": "enterprise", "pronouns": ["这个企业", "该公司", "这家企业", "这家公司"],
                 "search_columns": ["enterprise_name", "short_name"], "filter_column_ref": "e.enterprise_name",
                 "detail_route": "/sub/enterprise/{id}", "description": "运输企业档案：行业类型、信用等级、风险等级与所属地市",
                 "display_columns": [
@@ -269,6 +270,8 @@ def build_demo_pack(conn: sqlite3.Connection) -> dict:
             },
             {
                 "name": "车辆", "table": "dim_vehicle", "id_column": "vehicle_id", "label_column": "plate_no",
+                "param_key": "plate", "pronouns": ["这辆车", "该车"], "followup_question": "它现在在哪里？",
+                "pattern": "^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Za-z][A-Za-z0-9]{4,6}$",
                 "search_columns": ["plate_no"], "filter_column_ref": "v.plate_no",
                 "detail_route": "/sub/vehicle/{id}", "description": "重点营运车辆档案：车型、品牌、所属企业与终端状态",
                 "display_columns": [

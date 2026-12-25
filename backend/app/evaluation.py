@@ -5,7 +5,7 @@ import json
 import time
 from typing import Any
 
-from . import appdb, config, datasources, engine, pack as pack_mod, sql_guard
+from . import appdb, config, datasources, demo_apis, engine, pack as pack_mod, sql_guard  # noqa: F401  (demo mock handlers)
 
 
 def _norm_cell(v: Any) -> Any:

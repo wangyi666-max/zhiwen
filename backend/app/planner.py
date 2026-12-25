@@ -387,7 +387,7 @@ def plan_question(pack: PackConfig, question: str, last_plan: dict | None = None
     share = bool(re.search(r"占比|比例|份额|构成|结构|分布", m.text))
     if share:
         matched.append("意图:占比")
-    detail = bool(re.search(r"明细|列表|列出|清单|具体记录|报警记录|哪些报警|哪些车辆|详细记录|明细数据", m.text))
+    detail = bool(re.search(r"明细|列表|列出|清单|具体记录|详细记录|明细数据|哪些记录|哪些明细|记录列表", m.text))
     if detail:
         matched.append("意图:明细")
 

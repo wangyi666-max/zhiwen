@@ -21,16 +21,12 @@ GREET_RE = re.compile(r"^(你好|您好|hi|hello|嗨|哈喽|在吗|早上好|上
 THANKS_RE = re.compile(r"^(谢谢|感谢|多谢|好的|明白了|知道了|ok|okay|收到|辛苦了)[!！。.~～\s]*$", re.I)
 CAP_RE = re.compile(r"你能做什么|你会什么|有什么功能|怎么用|能帮我做什么|支持什么|帮助|help|你是谁|你叫什么|介绍一下你|自我介绍|能干什么", re.I)
 WHY_RE = re.compile(r"为什么|为何|原因|归因|怎么回事|怎么会|啥原因|什么导致|为啥")
-PRONOUN_RE = re.compile(r"它|他|她|这辆车|该车|这个企业|该公司|这家企业|这家公司|这个门店|这家门店|这个商品|该商品|这个驾驶员|该驾驶员")
 NAV_RE = re.compile(r"哪里|怎么|如何|打开|进入|跳转|页面|入口|功能|在哪|去哪|查看|找到")
 SEARCH_VERB_RE = re.compile(r"^(搜索|搜一下|搜搜|查一下|查查|查找|找一下|找找|帮我找|帮我查|看看|看一下|请问一下)")
 STRONG_SPLIT_RE = re.compile(r"[，,；;。]?\s*(?:顺便|顺带|同时|以及|还有|另外|并且|然后|再帮我|再查|并帮我|并查)\s*(?:帮我|帮忙)?\s*(?:看看|查一下|查查|查|看|问)?")
-PLATE_RE = re.compile(r"([京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼])[-·\s]?([A-Za-z])[-·\s]?([A-Za-z0-9]{4,6})")
 LEAD_RE = re.compile(r"^(请问|请帮我|帮我|帮忙|我想知道|我想查|我想看|告诉我|查一下|查查|查询|查找|搜索|搜一下|搜搜|找一下|找找|看看|看一下|看下|打开|进入|显示|给我看|给我)\s*")
 TAIL_RE = re.compile(r"(的档案|档案|的资料|资料|的信息|信息|的详情|详情|的情况|情况|是谁|是什么|在哪|在哪里|吗|呢|呀|啊|[？?。!！~～])+$")
-TOKEN_SPLIT_RE = re.compile(
-    r"(?:现在|今天|今年|去年|明年|目前|当前|实时|的|了|吗|呢|啊|呀|在哪|在哪里|哪里|是谁|是什么|什么|怎么样|怎么|如何|多少|几次|有哪些|查询|查一下|查查|看看|看一下|帮我|请问|一下|情况|档案|资料|信息|详情|客流|库存|报警|销售额|订单|数据|统计|分析|以及|\d{4}年|\d{1,2}月|\d{1,2}日|[，,；;。！!？?、\s])"
-)
+_BASE_TOKEN_SPLIT = r"现在|今天|今年|去年|明年|目前|当前|实时|的|了|吗|呢|啊|呀|在哪|在哪里|哪里|是谁|是什么|什么|怎么样|怎么|如何|多少|几次|有哪些|查询|查一下|查查|看看|看一下|帮我|请问|一下|情况|档案|资料|信息|详情|数据|统计|分析|以及|\d{4}年|\d{1,2}月|\d{1,2}日|[，,；;。！!？?、\s]"
 FOLLOWUP_START_RE = re.compile(r"^(那|那么|如果|换成|改成|只看|再按|再看|其中|继续|同样|它|他|她|这|该|按|和|与|及)")
 
 
@@ -48,6 +44,45 @@ def _knowledge_cfg(pack: PackConfig) -> list[dict]:
 
 def _modules_cfg(pack: PackConfig) -> list[dict]:
     return list(_routing(pack).get("modules") or [])
+
+
+def _pronoun_re(pack: PackConfig) -> re.Pattern:
+    parts = ["它", "他", "她"]
+    names: set[str] = set()
+    for e in _entities_cfg(pack):
+        if e.get("name"):
+            names.add(e["name"])
+        parts.extend(e.get("pronouns") or [])
+    for d in pack.dimensions:
+        if d.get("kind") == "entity" and d.get("name"):
+            names.add(d["name"])
+    for name in names:
+        parts.extend([f"这个{name}", f"该{name}", f"这家{name}", f"这{name}"])
+    return re.compile("|".join(re.escape(p) for p in sorted(set(parts), key=len, reverse=True)))
+
+
+def _token_split_re(pack: PackConfig) -> re.Pattern:
+    terms: set[str] = set()
+    for d in pack.dimensions:
+        terms.add(d.get("name", ""))
+        terms.update(d.get("aliases") or [])
+    for m in pack.metrics:
+        terms.add(m.get("name", ""))
+        terms.update(m.get("aliases") or [])
+    for e in _entities_cfg(pack):
+        terms.add(e.get("name", ""))
+    for a in pack.apis:
+        terms.add(a.get("name", ""))
+        terms.update(a.get("aliases") or [])
+    for mod in _modules_cfg(pack):
+        terms.add(mod.get("name", ""))
+        terms.update(mod.get("keywords") or [])
+    for t in pack.terms:
+        terms.add(t.get("name", ""))
+        terms.update(t.get("aliases") or [])
+    terms = sorted({t for t in terms if t and len(t) >= 2}, key=len, reverse=True)
+    parts = [_BASE_TOKEN_SPLIT] + [re.escape(t) for t in terms]
+    return re.compile("(?:" + "|".join(parts) + ")")
 
 
 def _escape(v: Any) -> str:
@@ -74,15 +109,13 @@ def _clean_query(question: str) -> str:
     return q.strip(" ，,；;。！!？?~～")
 
 
-def _entity_tokens(question: str) -> list[str]:
+def _entity_tokens(pack: PackConfig, question: str) -> list[str]:
     q = (question or "").strip()
     tokens: list[str] = []
-    for m in PLATE_RE.finditer(q):
-        tokens.append((m.group(1) + m.group(2) + m.group(3)).upper())
     cleaned = _clean_query(q)
     if cleaned:
         tokens.append(cleaned)
-    for chunk in TOKEN_SPLIT_RE.split(cleaned):
+    for chunk in _token_split_re(pack).split(cleaned):
         chunk = chunk.strip(" ，,；;。！!？?~～")
         if len(chunk) >= 2:
             tokens.append(chunk)
@@ -171,7 +204,7 @@ def _looks_independent(part: str, pack: PackConfig) -> bool:
             if k and k.lower() in q:
                 return True
     for e in _entities_cfg(pack):
-        if any(tok and tok.lower() in q for tok in _entity_tokens(p)):
+        if any(tok and tok.lower() in q for tok in _entity_tokens(pack, p)):
             return True
     for k in _knowledge_cfg(pack):
         if any(t and t in p for t in k.get("tags") or []):
@@ -229,13 +262,6 @@ def _entity_allowed(pack: PackConfig, ds: dict, ent: dict, row: dict, role: dict
                 if lk.get("value") == key:
                     resolved = _lookup_value(ds, lk.get("table"), lk.get("key"), lk.get("value"), row.get(lk.get("column")))
                     break
-        if resolved is None:
-            if key == "enterprise_name" and "enterprise_id" in row:
-                resolved = _lookup_value(ds, "dim_enterprise", "enterprise_id", "enterprise_name", row["enterprise_id"])
-            elif key == "region_name" and "region_id" in row:
-                resolved = _lookup_value(ds, "dim_region", "region_id", "region_name", row["region_id"])
-            elif key == "store_name" and "store_id" in row:
-                resolved = _lookup_value(ds, "dim_store", "store_id", "store_name", row["store_id"])
         if resolved is None or str(resolved) != str(val):
             return False
     return True
@@ -245,7 +271,7 @@ def search_entities(pack: PackConfig, ds: dict, question: str, limit: int = 3, r
     cfg = _entities_cfg(pack)
     if not cfg:
         return []
-    tokens = _entity_tokens(question)
+    tokens = _entity_tokens(pack, question)
     if not tokens:
         return []
     hits: dict[str, dict] = {}
@@ -280,8 +306,6 @@ def search_entities(pack: PackConfig, ds: dict, question: str, limit: int = 3, r
                         score = 0.90
                     else:
                         score = 0.86
-                    if PLATE_RE.fullmatch(tok):
-                        score = 0.99
                     key = f"{ent.get('name')}:{d.get(idc)}"
                     prev = hits.get(key)
                     if prev is None or score > prev["score"]:
@@ -331,15 +355,16 @@ def build_entity_block(pack: PackConfig, ds: dict, hit: dict) -> dict:
             route = ""
     routing = _routing(pack)
     dm = routing.get("default_metric") or (pack.metrics[0]["name"] if pack.metrics else "")
+    year = config.DATA_AS_OF.year
     followups: list[str] = []
     if dm:
-        followups.append(f"它2026年的{dm}")
-        followups.append(f"它2026年各月的{dm}趋势")
+        followups.append(f"它{year}年的{dm}")
+        followups.append(f"它{year}年各月的{dm}趋势")
     m2 = next((m["name"] for m in pack.metrics if m["name"] != dm and m.get("format") in ("percent", "decimal")), None)
     if m2:
-        followups.append(f"它2026年的{m2}")
-    if ent.get("name") == "车辆":
-        followups.insert(0, "它现在在哪里？")
+        followups.append(f"它{year}年的{m2}")
+    if ent.get("followup_question"):
+        followups.insert(0, ent["followup_question"])
     insight = f"找到{ent.get('name')}「{label}」" + (f"（{subtitle}）" if subtitle else "") + "。"
     return {
         "kind": "entity",
@@ -354,16 +379,17 @@ def build_entity_block(pack: PackConfig, ds: dict, hit: dict) -> dict:
                 "name": ent.get("name"), "id": hit["id"], "label": label, "subtitle": subtitle,
                 "fields": fields, "route": route, "description": ent.get("description", ""),
             },
-            "entities": _entity_context(pack, ent, label),
+            "entities": _entity_context(pack, ent, label, hit["id"]),
         },
         "context": {"entity": f"{ent.get('name')}={label}"},
     }
 
 
-def _entity_context(pack: PackConfig, ent: dict, label: str) -> dict:
-    if ent.get("label_column") == "plate_no":
-        return {"plate": label}
-    return {"entity_name": ent.get("name"), "entity_label": label}
+def _entity_context(pack: PackConfig, ent: dict, label: str, entity_id: Any = None) -> dict:
+    return {
+        "matched": {ent.get("name"): {"id": entity_id, "label": label}},
+        "primary": ent.get("name"),
+    }
 
 
 def search_knowledge(pack: PackConfig, question: str, limit: int = 2) -> list[dict]:
@@ -449,26 +475,28 @@ def context_from_entities(pack: PackConfig, entities: dict | None) -> dict | Non
     if not entities:
         return None
     cfg = _entities_cfg(pack)
-    if entities.get("plate"):
-        ent = next((e for e in cfg if e.get("label_column") == "plate_no"), None)
-        if ent:
-            return {"label": entities["plate"], "entity": ent.get("name"), "filter_column_ref": ent.get("filter_column_ref")}
+    matched = entities.get("matched") or {}
+    primary = entities.get("primary")
+    order = ([primary] if primary in matched else []) + [n for n in matched if n != primary]
+    for name in order:
+        ent = next((e for e in cfg if e.get("name") == name), None)
+        if ent and ent.get("filter_column_ref"):
+            m = matched.get(name) or {}
+            return {"label": m.get("label"), "entity": name, "filter_column_ref": ent.get("filter_column_ref")}
+    for ent in cfg:
+        for key in (ent.get("param_key"), ent.get("label_column")):
+            if key and entities.get(key):
+                return {"label": entities[key], "entity": ent.get("name"), "filter_column_ref": ent.get("filter_column_ref")}
     if entities.get("entity_label"):
         ent = next((e for e in cfg if e.get("name") == entities.get("entity_name")), None)
         if ent:
             return {"label": entities["entity_label"], "entity": ent.get("name"), "filter_column_ref": ent.get("filter_column_ref")}
-    if entities.get("enterprise_name"):
-        ent = next((e for e in cfg if e.get("label_column") == "enterprise_name"), None)
-        if ent:
-            return {"label": entities["enterprise_name"], "entity": ent.get("name"), "filter_column_ref": ent.get("filter_column_ref")}
     return None
 
 
 def _safe_explicit_hit(hit: dict, question: str, pack: PackConfig) -> bool:
     tok = hit.get("token") or ""
     label = hit.get("label") or ""
-    if PLATE_RE.fullmatch(tok):
-        return True
     if label and len(label) >= 4 and label in question:
         return True
     if len(tok) >= 4 and tok not in _dimension_values(pack):
@@ -494,12 +522,13 @@ def apply_context(
         if hits and hits[0]["score"] >= 0.9 and _safe_explicit_hit(hits[0], question, pack):
             explicit = hits[0]
             target = {"label": explicit["label"], "entity": explicit["entity"].get("name"), "filter_column_ref": explicit["entity"].get("filter_column_ref")}
-    pronoun = bool(PRONOUN_RE.search(question))
+    pronoun_re = _pronoun_re(pack)
+    pronoun = bool(pronoun_re.search(question))
     if not target or not target.get("filter_column_ref"):
         return plan, None
     if not pronoun and not explicit:
         return plan, None
-    q_core = re.sub(r"它|他|她|这辆车|该车|这个企业|该公司|这家企业|这家公司|这个门店|这家门店|这个商品|该商品|这个驾驶员|该驾驶员|呢|的|吗|？|\?|。|，|,", "", question)
+    q_core = re.sub(r"呢|的|吗|？|\?|。|，|,", "", pronoun_re.sub("", question))
     if pronoun and last_plan and len(q_core) <= 2:
         plan = copy.deepcopy(last_plan)
     col = target["filter_column_ref"]

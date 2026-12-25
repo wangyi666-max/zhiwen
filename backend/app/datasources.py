@@ -59,7 +59,11 @@ def _sqlite_tables(ds: dict) -> list[dict]:
             except sqlite3.Error:
                 count = 0
             cols = []
-            for c in conn.execute(f'PRAGMA table_info("{name}")').fetchall():
+            try:
+                table_info = conn.execute(f'PRAGMA table_info("{name}")').fetchall()
+            except sqlite3.Error:
+                table_info = []
+            for c in table_info:
                 col_name = c["name"]
                 sample_values: list[Any] = []
                 try:

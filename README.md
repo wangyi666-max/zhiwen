@@ -140,7 +140,7 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     seed_retail.py       零售演示库生成器（合成数据）
     evaluation.py        基准评测
     dashboard.py         监管大屏与子模块数据
-  tests/                 68 个 pytest 用例
+  tests/                 106 个 pytest 用例
 frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构
   src/admin/             后台各配置与运营模块
@@ -161,7 +161,8 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 68 passed
+python -m pytest tests -q          # 106 passed
+python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 90%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
 ```
@@ -170,7 +171,7 @@ python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pac
 
 ## 文档索引
 
-见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘`。
+见 [docs/README.md](docs/README.md)。建议阅读顺序：`00-项目总览与交付清单` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖`。
 
 ## 项目全流程
 
