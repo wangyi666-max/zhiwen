@@ -1,0 +1,940 @@
+{
+  "metrics": [
+    {
+      "name": "门诊人次",
+      "aliases": [
+        "门诊人次",
+        "门诊量",
+        "就诊人次",
+        "看病人次"
+      ],
+      "description": "门诊就诊人次合计",
+      "expression": "SUM(f.visits)",
+      "base_table": "fact_visit",
+      "format": "integer",
+      "unit": "人次",
+      "sort_no": 1
+    },
+    {
+      "name": "医疗收入",
+      "aliases": [
+        "医疗收入",
+        "医疗总收入",
+        "业务收入",
+        "收入"
+      ],
+      "description": "门诊医疗收入合计（元）",
+      "expression": "ROUND(SUM(f.revenue), 2)",
+      "base_table": "fact_visit",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 2
+    },
+    {
+      "name": "药占比",
+      "aliases": [
+        "药占比",
+        "药品占比",
+        "药品费用占比"
+      ],
+      "description": "药品费用占医疗收入的比例",
+      "expression": "ROUND(SUM(f.drug_cost) * 100.0 / NULLIF(SUM(f.revenue), 0), 2)",
+      "base_table": "fact_visit",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 3
+    },
+    {
+      "name": "平均候诊时长",
+      "aliases": [
+        "平均候诊时长",
+        "候诊时长",
+        "平均等待时间",
+        "候诊时间"
+      ],
+      "description": "患者平均候诊分钟数",
+      "expression": "ROUND(AVG(f.wait_minutes), 1)",
+      "base_table": "fact_visit",
+      "format": "decimal",
+      "unit": "分钟",
+      "sort_no": 4
+    },
+    {
+      "name": "住院人次",
+      "aliases": [
+        "住院人次",
+        "住院量",
+        "收治人次"
+      ],
+      "description": "住院收治人次合计",
+      "expression": "SUM(f.inpatient)",
+      "base_table": "fact_visit",
+      "format": "integer",
+      "unit": "人次",
+      "sort_no": 5
+    },
+    {
+      "name": "医保患者人次",
+      "aliases": [
+        "医保患者人次",
+        "医保人次",
+        "医保就诊人次"
+      ],
+      "description": "医保结算患者就诊人次",
+      "expression": "SUM(CASE WHEN f.insurance_type = '医保' THEN f.visits ELSE 0 END)",
+      "base_table": "fact_visit",
+      "format": "integer",
+      "unit": "人次",
+      "sort_no": 6
+    },
+    {
+      "name": "患者满意度",
+      "aliases": [
+        "患者满意度",
+        "满意度",
+        "就医满意度"
+      ],
+      "description": "患者满意度平均分（1-5）",
+      "expression": "ROUND(AVG(f.satisfaction), 2)",
+      "base_table": "fact_visit",
+      "format": "decimal",
+      "unit": "分",
+      "sort_no": 7
+    },
+    {
+      "name": "记录数",
+      "aliases": [
+        "记录数",
+        "就诊记录数",
+        "条数"
+      ],
+      "description": "月度就诊记录条数",
+      "expression": "COUNT(f.visit_id)",
+      "base_table": "fact_visit",
+      "format": "integer",
+      "unit": "条",
+      "sort_no": 8
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "医院",
+      "aliases": [
+        "医院",
+        "院区",
+        "医院名称"
+      ],
+      "column_ref": "d.hospital_name",
+      "kind": "entity",
+      "values": [
+        "西安市第一医院",
+        "宝鸡市中心医院",
+        "咸阳市中心医院",
+        "渭南市人民医院",
+        "延安市人民医院"
+      ],
+      "value_aliases": {
+        "市一院": "西安市第一医院",
+        "宝鸡中心医院": "宝鸡市中心医院"
+      },
+      "description": "医院名称",
+      "sort_no": 1
+    },
+    {
+      "name": "科室",
+      "aliases": [
+        "科室",
+        "部门",
+        "临床科室"
+      ],
+      "column_ref": "dp.dept_name",
+      "kind": "entity",
+      "values": [
+        "内科",
+        "外科",
+        "儿科",
+        "妇产科",
+        "骨科",
+        "眼科",
+        "口腔科",
+        "皮肤科",
+        "急诊科",
+        "中医科"
+      ],
+      "value_aliases": {},
+      "description": "临床科室",
+      "sort_no": 2
+    },
+    {
+      "name": "城市",
+      "aliases": [
+        "城市",
+        "地市",
+        "地区"
+      ],
+      "column_ref": "d.city",
+      "kind": "category",
+      "values": [
+        "西安",
+        "宝鸡",
+        "咸阳",
+        "渭南",
+        "延安"
+      ],
+      "value_aliases": {
+        "西安市": "西安",
+        "宝鸡市": "宝鸡",
+        "咸阳市": "咸阳",
+        "渭南市": "渭南",
+        "延安市": "延安"
+      },
+      "description": "医院所在城市",
+      "sort_no": 3
+    },
+    {
+      "name": "医院等级",
+      "aliases": [
+        "医院等级",
+        "等级",
+        "院级"
+      ],
+      "column_ref": "d.level",
+      "kind": "category",
+      "values": [
+        "三甲",
+        "三乙"
+      ],
+      "value_aliases": {},
+      "description": "医院评审等级",
+      "sort_no": 4
+    },
+    {
+      "name": "医保类型",
+      "aliases": [
+        "医保类型",
+        "支付方式",
+        "结算方式"
+      ],
+      "column_ref": "f.insurance_type",
+      "kind": "category",
+      "values": [
+        "医保",
+        "自费",
+        "商保"
+      ],
+      "value_aliases": {},
+      "description": "患者结算类型",
+      "sort_no": 5
+    }
+  ],
+  "joins": [
+    {
+      "alias": "d",
+      "table_name": "dim_hospital",
+      "join_type": "LEFT JOIN",
+      "on_clause": "d.hospital_id = {base}.hospital_id",
+      "base_tables": [
+        "fact_visit"
+      ],
+      "sort_no": 1
+    },
+    {
+      "alias": "dp",
+      "table_name": "dim_department",
+      "join_type": "LEFT JOIN",
+      "on_clause": "dp.dept_id = {base}.dept_id",
+      "base_tables": [
+        "fact_visit"
+      ],
+      "sort_no": 2
+    }
+  ],
+  "terms": [
+    {
+      "name": "医保患者",
+      "aliases": [
+        "医保患者",
+        "医保病人",
+        "医保就诊"
+      ],
+      "description": "医保结算患者",
+      "apply_kind": "filter",
+      "apply_value": "f.insurance_type = '医保'",
+      "sort_no": 1
+    },
+    {
+      "name": "三甲医院",
+      "aliases": [
+        "三甲医院",
+        "三甲"
+      ],
+      "description": "三级甲等医院",
+      "apply_kind": "filter",
+      "apply_value": "d.level = '三甲'",
+      "sort_no": 2
+    },
+    {
+      "name": "高满意度",
+      "aliases": [
+        "高满意度",
+        "满意患者"
+      ],
+      "description": "满意度不低于 4.5 分",
+      "apply_kind": "filter",
+      "apply_value": "f.satisfaction >= 4.5",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "科室实时候诊",
+      "aliases": [
+        "实时候诊",
+        "候诊人数",
+        "现在候诊",
+        "当前候诊",
+        "科室候诊"
+      ],
+      "description": "查询医院科室当前候诊时长与本月门诊人次",
+      "method": "GET",
+      "url": "mock://plugin_healthcare_wait?hospital={hospital}&dept={dept}",
+      "params": [
+        {
+          "name": "hospital",
+          "type": "string",
+          "required": true,
+          "source": "hospital",
+          "value": "label",
+          "description": "医院名称，如 西安市第一医院"
+        },
+        {
+          "name": "dept",
+          "type": "string",
+          "required": true,
+          "source": "dept",
+          "value": "label",
+          "description": "科室名称，如 内科"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "hospital_name",
+          "desc": "医院"
+        },
+        {
+          "name": "dept_name",
+          "desc": "科室"
+        },
+        {
+          "name": "avg_wait_minutes",
+          "desc": "平均候诊时长(分钟)"
+        },
+        {
+          "name": "latest_visits",
+          "desc": "本月门诊人次"
+        }
+      ],
+      "deep_link_template": "/sub/department/{dept_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "医院档案",
+      "aliases": [
+        "医院档案",
+        "医院信息",
+        "医院资料",
+        "医院详情"
+      ],
+      "description": "查询医院基础档案与 2026 年门诊概况",
+      "method": "GET",
+      "url": "mock://plugin_healthcare_profile?hospital={hospital}",
+      "params": [
+        {
+          "name": "hospital",
+          "type": "string",
+          "required": true,
+          "source": "hospital",
+          "value": "label",
+          "description": "医院名称，如 西安市第一医院"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "hospital_name",
+          "desc": "医院"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "level",
+          "desc": "等级"
+        },
+        {
+          "name": "beds",
+          "desc": "床位"
+        },
+        {
+          "name": "visits_2026",
+          "desc": "2026年门诊人次"
+        },
+        {
+          "name": "revenue_2026",
+          "desc": "2026年医疗收入(元)"
+        }
+      ],
+      "deep_link_template": "/sub/hospital/{hospital_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是药占比？",
+      "answer": "药占比 = 药品费用合计 ÷ 医疗收入合计 × 100%，用于衡量药品费用在医疗收入中的占比。",
+      "aliases": [
+        "药占比怎么算",
+        "药占比口径",
+        "药品占比怎么算"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "医保患者是怎么定义的？",
+      "answer": "本演示插件将医保类型为「医保」的就诊记录定义为医保患者，对应术语规则 f.insurance_type = '医保'。",
+      "aliases": [
+        "医保患者定义",
+        "什么是医保患者"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "医疗数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 5 家医院、10 个科室、1,150 条月度就诊记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "医疗数据说明",
+        "医院数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_visit": "f"
+    },
+    "time_columns": {
+      "fact_visit": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "门诊人次",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.visit_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "d.hospital_name",
+        "label": "医院"
+      },
+      {
+        "column_ref": "dp.dept_name",
+        "label": "科室"
+      },
+      {
+        "column_ref": "f.insurance_type",
+        "label": "医保类型"
+      },
+      {
+        "column_ref": "f.visits",
+        "label": "门诊人次"
+      },
+      {
+        "column_ref": "f.revenue",
+        "label": "医疗收入(元)"
+      },
+      {
+        "column_ref": "f.drug_cost",
+        "label": "药品费用(元)"
+      },
+      {
+        "column_ref": "f.wait_minutes",
+        "label": "候诊时长(分钟)"
+      },
+      {
+        "column_ref": "f.inpatient",
+        "label": "住院人次"
+      },
+      {
+        "column_ref": "f.satisfaction",
+        "label": "满意度"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-WAIT",
+        "name": "候诊类问题优先走业务 API",
+        "when_keywords": [
+          "候诊",
+          "现在",
+          "当前",
+          "实时"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "实时候诊数据不在分析库中"
+      }
+    ],
+    "home_title": "医疗门诊问数",
+    "home_subtitle": "第六个业务场景以目录插件方式放入 plugins/healthcare：5 家医院、10 个科室、1,150 条月度就诊记录，指标、实体、接口、知识、子模块全部来自插件清单。",
+    "home_hint": "试试：2026年各医院的门诊人次 / 2026年各科室的医疗收入 / 西安市第一医院内科现在候诊人数 / 什么是药占比？",
+    "home_examples": [
+      {
+        "q": "2026年各医院的门诊人次",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各科室的医疗收入",
+        "tag": "科室 · 分组"
+      },
+      {
+        "q": "2026年医疗收入",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年门诊人次",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年医保患者门诊人次",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年药占比",
+        "tag": "占比"
+      },
+      {
+        "q": "西安市第一医院内科现在候诊人数",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是药占比？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "医院",
+        "table": "dim_hospital",
+        "id_column": "hospital_id",
+        "label_column": "hospital_name",
+        "param_key": "hospital",
+        "pronouns": [
+          "这个医院",
+          "该医院"
+        ],
+        "search_columns": "hospital_name",
+        "filter_column_ref": "d.hospital_name",
+        "detail_route": "/sub/hospital/{id}",
+        "description": "医院档案：城市、等级、床位与月度就诊记录",
+        "display_columns": [
+          {
+            "column": "city",
+            "label": "城市"
+          },
+          {
+            "column": "level",
+            "label": "等级"
+          },
+          {
+            "column": "beds",
+            "label": "床位"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_visit",
+            "foreign_key": "hospital_id",
+            "label": "月度就诊记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "dept_id",
+                "label": "科室"
+              },
+              {
+                "column": "visits",
+                "label": "门诊人次"
+              },
+              {
+                "column": "revenue",
+                "label": "医疗收入(元)"
+              },
+              {
+                "column": "drug_cost",
+                "label": "药品费用(元)"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "科室",
+        "table": "dim_department",
+        "id_column": "dept_id",
+        "label_column": "dept_name",
+        "param_key": "dept",
+        "pronouns": [
+          "这个科室",
+          "该科室"
+        ],
+        "search_columns": "dept_name",
+        "filter_column_ref": "dp.dept_name",
+        "detail_route": "/sub/department/{id}",
+        "description": "科室档案：类别、医生数与月度就诊记录",
+        "display_columns": [
+          {
+            "column": "category",
+            "label": "类别"
+          },
+          {
+            "column": "doctors",
+            "label": "医生数"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_visit",
+            "foreign_key": "dept_id",
+            "label": "月度就诊记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "hospital_id",
+                "label": "医院"
+              },
+              {
+                "column": "visits",
+                "label": "门诊人次"
+              },
+              {
+                "column": "revenue",
+                "label": "医疗收入(元)"
+              },
+              {
+                "column": "wait_minutes",
+                "label": "候诊时长(分钟)"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "hk1",
+        "title": "药占比口径",
+        "content": "药占比 = 药品费用合计 ÷ 医疗收入合计 × 100%，用于衡量药品费用在医疗收入中的占比。",
+        "tags": [
+          "药占比",
+          "口径"
+        ],
+        "source": "医疗口径"
+      },
+      {
+        "id": "hk2",
+        "title": "医保患者定义",
+        "content": "医保类型为「医保」的就诊记录定义为医保患者，对应术语规则 f.insurance_type = '医保'。",
+        "tags": [
+          "医保患者",
+          "口径"
+        ],
+        "source": "医疗口径"
+      },
+      {
+        "id": "hk3",
+        "title": "医疗插件数据范围",
+        "content": "合成演示数据：5 家医院、10 个科室、1,150 条月度就诊记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "医院档案",
+          "科室档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "医疗"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "医院",
+      "科室",
+      "城市",
+      "医院等级",
+      "医保类型"
+    ],
+    "submodules": [
+      {
+        "id": "hospital",
+        "name": "医院档案",
+        "type": "entity",
+        "entity_type": "医院",
+        "route": "/sub/hospital/{id}",
+        "description": "医院档案、等级床位与月度就诊记录"
+      },
+      {
+        "id": "department",
+        "name": "科室档案",
+        "type": "entity",
+        "entity_type": "科室",
+        "route": "/sub/department/{id}",
+        "description": "科室档案、医生数与月度就诊记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部医院",
+      "description": "可查看全部医院数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "hospital1",
+      "name": "西安市第一医院管理员",
+      "description": "仅可见西安市第一医院（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "d.hospital_name",
+          "value": "西安市第一医院",
+          "label": "西安市第一医院"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_visit",
+      "description": "医院月度就诊事实表",
+      "aliases": [
+        "就诊",
+        "门诊",
+        "医疗"
+      ]
+    },
+    {
+      "table_name": "dim_hospital",
+      "description": "医院维度表",
+      "aliases": [
+        "医院",
+        "院区"
+      ]
+    },
+    {
+      "table_name": "dim_department",
+      "description": "科室维度表",
+      "aliases": [
+        "科室",
+        "部门"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_visit",
+      "column_name": "visits",
+      "description": "门诊人次",
+      "aliases": [
+        "门诊人次",
+        "就诊人次"
+      ]
+    },
+    {
+      "table_name": "fact_visit",
+      "column_name": "revenue",
+      "description": "医疗收入",
+      "aliases": [
+        "医疗收入",
+        "收入"
+      ]
+    },
+    {
+      "table_name": "fact_visit",
+      "column_name": "drug_cost",
+      "description": "药品费用",
+      "aliases": [
+        "药品费用",
+        "药费"
+      ]
+    },
+    {
+      "table_name": "fact_visit",
+      "column_name": "wait_minutes",
+      "description": "候诊时长",
+      "aliases": [
+        "候诊时长"
+      ]
+    },
+    {
+      "table_name": "fact_visit",
+      "column_name": "insurance_type",
+      "description": "医保类型",
+      "aliases": [
+        "医保类型"
+      ]
+    },
+    {
+      "table_name": "dim_hospital",
+      "column_name": "hospital_name",
+      "description": "医院名称",
+      "aliases": [
+        "医院"
+      ]
+    },
+    {
+      "table_name": "dim_department",
+      "column_name": "dept_name",
+      "description": "科室名称",
+      "aliases": [
+        "科室"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各医院的门诊人次",
+      "sql": "SELECT d.hospital_name AS \"医院\", SUM(f.visits) AS \"门诊人次\" FROM fact_visit f LEFT JOIN dim_hospital d ON d.hospital_id = f.hospital_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各科室的医疗收入",
+      "sql": "SELECT dp.dept_name AS \"科室\", ROUND(SUM(f.revenue), 2) AS \"医疗收入\" FROM fact_visit f LEFT JOIN dim_department dp ON dp.dept_id = f.dept_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年医疗收入",
+      "sql": "SELECT ROUND(SUM(f.revenue), 2) AS \"医疗收入\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年门诊人次",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.visits) AS \"门诊人次\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年医保患者门诊人次",
+      "sql": "SELECT SUM(f.visits) AS \"门诊人次\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.insurance_type = '医保'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年药占比",
+      "sql": "SELECT ROUND(SUM(f.drug_cost) * 100.0 / NULLIF(SUM(f.revenue), 0), 2) AS \"药占比\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-healthcare",
+  "name": "医疗门诊业务插件",
+  "version": "1.0.0",
+  "description": "第六个业务场景：5 家医院、10 个科室、1,150 条月度就诊记录；验证医疗门诊问数、科室候诊 API 与医院/科室子模块。",
+  "datasource_id": "ds-healthcare"
+}

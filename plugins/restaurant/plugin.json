@@ -1,0 +1,80 @@
+{
+  "id": "plugin-restaurant",
+  "name": "餐饮连锁业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第十二个业务场景：8 家门店、12 道菜品、2,208 条月度销售记录；验证营业额/客单价/毛利率分析、门店排队 API 与门店/菜品子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-restaurant",
+      "name": "插件数据源 · 餐饮连锁业务插件",
+      "file": "plugin-restaurant.db",
+      "description": "由 plugins/restaurant/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_store",
+        "file": "data/dim_store.csv"
+      },
+      {
+        "name": "dim_dish",
+        "file": "data/dim_dish.csv"
+      },
+      {
+        "name": "fact_order",
+        "file": "data/fact_order.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "store",
+      "name": "门店档案",
+      "type": "entity",
+      "entity_type": "门店",
+      "route": "/sub/store/{id}",
+      "description": "门店档案、座位与月度销售记录"
+    },
+    {
+      "id": "dish",
+      "name": "菜品档案",
+      "type": "entity",
+      "entity_type": "菜品",
+      "route": "/sub/dish/{id}",
+      "description": "菜品档案、价格成本与月度销售记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_restaurant_queue": {
+      "kind": "sql",
+      "params": [
+        "store"
+      ],
+      "sql": "SELECT s.store_id, s.store_name, s.city, s.store_type, s.seats, (SELECT ROUND(AVG(f.queue_minutes), 1) FROM fact_order f WHERE f.store_id = s.store_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS queue_minutes_2026, (SELECT SUM(f.orders) FROM fact_order f WHERE f.store_id = s.store_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS orders_2026, (SELECT ROUND(SUM(f.revenue_yuan), 2) FROM fact_order f WHERE f.store_id = s.store_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026 FROM dim_store s WHERE s.store_name = {store} OR s.store_id = {store} LIMIT 1"
+    },
+    "plugin_restaurant_profile": {
+      "kind": "sql",
+      "params": [
+        "store"
+      ],
+      "sql": "SELECT s.store_id, s.store_name, s.city, s.store_type, s.seats, (SELECT ROUND(SUM(f.revenue_yuan), 2) FROM fact_order f WHERE f.store_id = s.store_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026, (SELECT ROUND((SUM(f.revenue_yuan) - SUM(f.food_cost)) * 100.0 / NULLIF(SUM(f.revenue_yuan), 0), 2) FROM fact_order f WHERE f.store_id = s.store_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS gross_margin_2026 FROM dim_store s WHERE s.store_name = {store} OR s.store_id = {store} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "餐饮连锁",
+    "tags": [
+      "餐饮",
+      "门店",
+      "菜品",
+      "外卖"
+    ],
+    "highlights": [
+      "8 家门店 / 12 道菜品",
+      "2,208 条月度销售记录",
+      "9 题闭卷基准",
+      "门店与菜品双子模块"
+    ]
+  }
+}

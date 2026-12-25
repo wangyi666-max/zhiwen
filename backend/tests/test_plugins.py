@@ -12,7 +12,13 @@ def test_plugin_registry_has_builtin_and_directory_plugin():
         r = c.get("/api/plugins")
         assert r.status_code == 200
         plugins = {p["id"]: p for p in r.json()}
-    assert {"plugin-transport", "plugin-retail", "plugin-maintenance", "plugin-gov", "plugin-energy"} <= set(plugins)
+    expected = {
+        "plugin-transport", "plugin-retail", "plugin-maintenance", "plugin-gov",
+        "plugin-energy", "plugin-healthcare", "plugin-education", "plugin-tourism",
+        "plugin-agriculture", "plugin-logistics", "plugin-community", "plugin-restaurant", "plugin-ecommerce",
+    }
+    assert expected <= set(plugins)
+    assert len(plugins) >= 13
     assert plugins["plugin-energy"]["source"] == "directory"
     assert plugins["plugin-energy"]["pack_id"] == "pack-energy"
     assert plugins["plugin-energy"]["pack_exists"] is True
@@ -180,3 +186,58 @@ def test_tenant_clones_directory_plugin_pack():
         assert "t-acme_energy-pack-energy" in ids
         ask = c.post("/api/ask", json={"question": "2026年各园区的总能耗", "role_id": "all", "pack_id": "pack-energy"}, headers=h)
         assert ask.status_code == 200 and ask.json()["status"] == "ok"
+
+
+DIRECTORY_PACKS = [
+    "pack-energy", "pack-healthcare", "pack-education", "pack-tourism", "pack-agriculture",
+    "pack-logistics", "pack-community", "pack-restaurant", "pack-ecommerce",
+]
+
+
+def test_scenario_gallery_lists_all_scenarios():
+    with TestClient(app) as c:
+        r = c.get("/api/scenarios")
+        assert r.status_code == 200
+        scenarios = r.json()
+        caps = c.get("/api/engine/capabilities").json()
+    assert len(scenarios) == 13
+    assert caps["scenario_count"] == 13
+    assert len(caps["scenarios"]) == 13
+    by_id = {s["id"]: s for s in scenarios}
+    assert set(DIRECTORY_PACKS) <= set(by_id)
+    for pid in DIRECTORY_PACKS:
+        s = by_id[pid]
+        assert s["source"] == "directory"
+        assert s["metrics"] >= 8 and s["dimensions"] >= 4
+        assert s["submodules"] and s["benchmark_total"] == 9
+        assert s["category"] and s["home_examples"]
+    assert by_id["pack-energy"]["category"] == "能源园区"
+    assert by_id["pack-healthcare"]["category"] == "医疗健康"
+    assert by_id["pack-ecommerce"]["category"] == "直播电商"
+
+
+def test_all_directory_plugins_benchmark_api_faq_and_submodule():
+    with TestClient(app) as c:
+        for pid in DIRECTORY_PACKS:
+            r = evaluation.run_eval(mode="local", pack_id=pid)
+            assert r["total"] == 9 and r["passed"] == 9, (pid, r["details"])
+            assert r["accuracy"] == 100.0 and r["routing_accuracy"] == 100.0
+            cases = c.get(f"/api/eval/cases?pack_id={pid}").json()
+            api_q = next(x["question"] for x in cases if x["expected_path"] == "api")
+            faq_q = next(x["question"] for x in cases if x["expected_path"] == "faq")
+            api = c.post("/api/ask", json={"question": api_q, "role_id": "all", "pack_id": pid})
+            assert api.status_code == 200 and api.json()["status"] == "ok" and api.json()["path"] == "api", (pid, api_q, api.text[:200])
+            faq = c.post("/api/ask", json={"question": faq_q, "role_id": "all", "pack_id": pid})
+            assert faq.status_code == 200 and faq.json()["status"] == "ok" and faq.json()["path"] == "faq", (pid, faq_q, faq.text[:200])
+            subs = c.get(f"/api/submodules?pack_id={pid}").json()
+            assert subs, pid
+            sub = subs[0]
+            entities = c.get(f"/api/submodules/{sub['id']}/entities?pack_id={pid}").json()
+            assert entities, (pid, sub["id"])
+            detail = c.get(f"/api/submodules/{sub['id']}/{entities[0]['id']}?pack_id={pid}")
+            assert detail.status_code == 200 and detail.json()["entity"]["label"], (pid, sub["id"], detail.text[:200])
+
+def test_education_grade_dimension_not_parsed_as_year():
+    msg = engine.ask("2026年各年级的学生人次", role_id="all", pack_id="pack-education", persist=False)
+    assert msg["status"] == "ok" and msg["row_count"] == 6
+    assert "GROUP BY 1" in msg["sql"] and "c.grade" in msg["sql"]

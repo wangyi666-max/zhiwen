@@ -1,0 +1,948 @@
+{
+  "metrics": [
+    {
+      "name": "成交额",
+      "aliases": [
+        "成交额",
+        "GMV",
+        "销售额",
+        "直播成交额"
+      ],
+      "description": "直播成交额合计（元）",
+      "expression": "ROUND(SUM(f.gmv_yuan), 2)",
+      "base_table": "fact_live",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 1
+    },
+    {
+      "name": "订单数",
+      "aliases": [
+        "订单数",
+        "订单量",
+        "成交单量"
+      ],
+      "description": "直播订单合计",
+      "expression": "SUM(f.orders)",
+      "base_table": "fact_live",
+      "format": "integer",
+      "unit": "单",
+      "sort_no": 2
+    },
+    {
+      "name": "观看人次",
+      "aliases": [
+        "观看人次",
+        "观看量",
+        "直播间观看"
+      ],
+      "description": "直播观看人次合计",
+      "expression": "SUM(f.viewers)",
+      "base_table": "fact_live",
+      "format": "integer",
+      "unit": "人次",
+      "sort_no": 3
+    },
+    {
+      "name": "客单价",
+      "aliases": [
+        "客单价",
+        "平均客单价"
+      ],
+      "description": "成交额 ÷ 订单数",
+      "expression": "ROUND(SUM(f.gmv_yuan) / NULLIF(SUM(f.orders), 0), 2)",
+      "base_table": "fact_live",
+      "format": "decimal",
+      "unit": "元",
+      "sort_no": 4
+    },
+    {
+      "name": "退款率",
+      "aliases": [
+        "退款率",
+        "退货率"
+      ],
+      "description": "退款订单占订单数比例",
+      "expression": "ROUND(SUM(f.refund_orders) * 100.0 / NULLIF(SUM(f.orders), 0), 2)",
+      "base_table": "fact_live",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 5
+    },
+    {
+      "name": "转化率",
+      "aliases": [
+        "转化率",
+        "成交转化率"
+      ],
+      "description": "平均成交转化率",
+      "expression": "ROUND(AVG(f.conversion_rate), 2)",
+      "base_table": "fact_live",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 6
+    },
+    {
+      "name": "平均观看时长",
+      "aliases": [
+        "平均观看时长",
+        "观看时长"
+      ],
+      "description": "平均观看分钟数",
+      "expression": "ROUND(AVG(f.avg_watch_minutes), 1)",
+      "base_table": "fact_live",
+      "format": "decimal",
+      "unit": "分钟",
+      "sort_no": 7
+    },
+    {
+      "name": "退款订单数",
+      "aliases": [
+        "退款订单数",
+        "退款单量",
+        "退款订单"
+      ],
+      "description": "退款订单合计",
+      "expression": "SUM(f.refund_orders)",
+      "base_table": "fact_live",
+      "format": "integer",
+      "unit": "单",
+      "sort_no": 8
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "主播",
+      "aliases": [
+        "主播",
+        "达人",
+        "主播名称"
+      ],
+      "column_ref": "a.anchor_name",
+      "kind": "entity",
+      "values": [
+        "长安小美",
+        "秦味阿强",
+        "西安穿搭姐",
+        "家居老李",
+        "零食小分队",
+        "美妆实验室"
+      ],
+      "value_aliases": {
+        "小美": "长安小美",
+        "阿强": "秦味阿强",
+        "穿搭姐": "西安穿搭姐"
+      },
+      "description": "主播名称",
+      "sort_no": 1
+    },
+    {
+      "name": "商品",
+      "aliases": [
+        "商品",
+        "货品",
+        "商品名称"
+      ],
+      "column_ref": "p.product_name",
+      "kind": "entity",
+      "values": [
+        "补水面膜",
+        "精华液",
+        "口红",
+        "苹果脆片",
+        "肉夹馍礼盒",
+        "凉皮速食",
+        "卫衣",
+        "羽绒服",
+        "四件套",
+        "收纳箱",
+        "坚果礼盒",
+        "酸梅汤"
+      ],
+      "value_aliases": {},
+      "description": "商品名称",
+      "sort_no": 2
+    },
+    {
+      "name": "平台",
+      "aliases": [
+        "平台",
+        "直播平台",
+        "渠道平台"
+      ],
+      "column_ref": "a.platform",
+      "kind": "category",
+      "values": [
+        "抖音",
+        "快手",
+        "淘宝",
+        "视频号"
+      ],
+      "value_aliases": {},
+      "description": "直播平台",
+      "sort_no": 3
+    },
+    {
+      "name": "品类",
+      "aliases": [
+        "品类",
+        "商品品类",
+        "类目"
+      ],
+      "column_ref": "p.category",
+      "kind": "category",
+      "values": [
+        "美妆",
+        "食品",
+        "服饰",
+        "家居"
+      ],
+      "value_aliases": {},
+      "description": "商品品类",
+      "sort_no": 4
+    },
+    {
+      "name": "品牌",
+      "aliases": [
+        "品牌",
+        "商品品牌"
+      ],
+      "column_ref": "p.brand",
+      "kind": "category",
+      "values": [
+        "国货美妆",
+        "秦味食品",
+        "长安服饰",
+        "宜家家居"
+      ],
+      "value_aliases": {},
+      "description": "商品品牌",
+      "sort_no": 5
+    }
+  ],
+  "joins": [
+    {
+      "alias": "a",
+      "table_name": "dim_anchor",
+      "join_type": "LEFT JOIN",
+      "on_clause": "a.anchor_id = {base}.anchor_id",
+      "base_tables": [
+        "fact_live"
+      ],
+      "sort_no": 1
+    },
+    {
+      "alias": "p",
+      "table_name": "dim_product",
+      "join_type": "LEFT JOIN",
+      "on_clause": "p.product_id = {base}.product_id",
+      "base_tables": [
+        "fact_live"
+      ],
+      "sort_no": 2
+    }
+  ],
+  "terms": [
+    {
+      "name": "高转化",
+      "aliases": [
+        "高转化",
+        "高转化率"
+      ],
+      "description": "转化率不低于 5%",
+      "apply_kind": "filter",
+      "apply_value": "f.conversion_rate >= 5",
+      "sort_no": 1
+    },
+    {
+      "name": "高退款",
+      "aliases": [
+        "高退款",
+        "高退款率"
+      ],
+      "description": "退款率不低于 10%",
+      "apply_kind": "filter",
+      "apply_value": "f.refund_orders * 1.0 / NULLIF(f.orders, 0) >= 0.1",
+      "sort_no": 2
+    },
+    {
+      "name": "食品类",
+      "aliases": [
+        "食品类",
+        "食品品类"
+      ],
+      "description": "商品品类为食品",
+      "apply_kind": "filter",
+      "apply_value": "p.category = '食品'",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "直播间实时数据",
+      "aliases": [
+        "实时数据",
+        "直播数据",
+        "直播间数据",
+        "当前直播",
+        "实时观看"
+      ],
+      "description": "查询主播直播间实时数据与 2026 年经营概况",
+      "method": "GET",
+      "url": "mock://plugin_ecommerce_live?anchor={anchor}",
+      "params": [
+        {
+          "name": "anchor",
+          "type": "string",
+          "required": true,
+          "source": "anchor",
+          "value": "label",
+          "description": "主播名称，如 长安小美"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "anchor_name",
+          "desc": "主播"
+        },
+        {
+          "name": "platform",
+          "desc": "平台"
+        },
+        {
+          "name": "category",
+          "desc": "品类"
+        },
+        {
+          "name": "fans",
+          "desc": "粉丝数"
+        },
+        {
+          "name": "gmv_2026",
+          "desc": "2026年成交额(元)"
+        },
+        {
+          "name": "orders_2026",
+          "desc": "2026年订单数"
+        },
+        {
+          "name": "conversion_rate_2026",
+          "desc": "2026年转化率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/anchor/{anchor_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "主播档案",
+      "aliases": [
+        "主播档案",
+        "主播信息",
+        "主播资料",
+        "主播详情"
+      ],
+      "description": "查询主播基础档案与 2026 年经营概况",
+      "method": "GET",
+      "url": "mock://plugin_ecommerce_anchor?anchor={anchor}",
+      "params": [
+        {
+          "name": "anchor",
+          "type": "string",
+          "required": true,
+          "source": "anchor",
+          "value": "label",
+          "description": "主播名称，如 长安小美"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "anchor_name",
+          "desc": "主播"
+        },
+        {
+          "name": "platform",
+          "desc": "平台"
+        },
+        {
+          "name": "category",
+          "desc": "品类"
+        },
+        {
+          "name": "fans",
+          "desc": "粉丝数"
+        },
+        {
+          "name": "gmv_2026",
+          "desc": "2026年成交额(元)"
+        },
+        {
+          "name": "refund_rate_2026",
+          "desc": "2026年退款率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/anchor/{anchor_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是退款率？",
+      "answer": "退款率 = 退款订单数 ÷ 订单数 × 100%，用于衡量直播带货售后压力。",
+      "aliases": [
+        "退款率怎么算",
+        "退款率口径"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "转化率怎么算？",
+      "answer": "转化率 = 成交订单数 ÷ 观看人次 × 100%，本演示插件以月度平均转化率近似衡量。",
+      "aliases": [
+        "转化率口径",
+        "成交转化率怎么算"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "直播电商数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 6 位主播、12 个商品、1,656 条月度直播记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "电商数据说明",
+        "直播数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_live": "f"
+    },
+    "time_columns": {
+      "fact_live": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "成交额",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.record_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "a.anchor_name",
+        "label": "主播"
+      },
+      {
+        "column_ref": "p.product_name",
+        "label": "商品"
+      },
+      {
+        "column_ref": "p.category",
+        "label": "品类"
+      },
+      {
+        "column_ref": "a.platform",
+        "label": "平台"
+      },
+      {
+        "column_ref": "f.orders",
+        "label": "订单数"
+      },
+      {
+        "column_ref": "f.gmv_yuan",
+        "label": "成交额(元)"
+      },
+      {
+        "column_ref": "f.refund_orders",
+        "label": "退款订单数"
+      },
+      {
+        "column_ref": "f.viewers",
+        "label": "观看人次"
+      },
+      {
+        "column_ref": "f.avg_watch_minutes",
+        "label": "平均观看时长(分钟)"
+      },
+      {
+        "column_ref": "f.conversion_rate",
+        "label": "转化率(%)"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-LIVE",
+        "name": "直播实时数据类问题优先走业务 API",
+        "when_keywords": [
+          "实时",
+          "现在",
+          "当前",
+          "直播数据"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "实时直播数据不在分析库中"
+      }
+    ],
+    "home_title": "直播电商问数",
+    "home_subtitle": "第十三个业务场景以目录插件方式放入 plugins/ecommerce：6 位主播、12 个商品、1,656 条月度直播记录，支持成交额、转化率、退款率与直播间实时数据 API。",
+    "home_hint": "试试：2026年各主播的成交额 / 2026年各品类的订单数 / 长安小美现在直播间实时数据如何 / 什么是退款率？",
+    "home_examples": [
+      {
+        "q": "2026年各主播的成交额",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各品类的订单数",
+        "tag": "品类 · 分组"
+      },
+      {
+        "q": "2026年退款订单数",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年成交额",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年高转化成交额",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年食品类的成交额",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年各平台的观看人次",
+        "tag": "平台 · 分组"
+      },
+      {
+        "q": "长安小美现在直播间实时数据如何？",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是退款率？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "主播",
+        "table": "dim_anchor",
+        "id_column": "anchor_id",
+        "label_column": "anchor_name",
+        "param_key": "anchor",
+        "pronouns": [
+          "这个主播",
+          "该主播"
+        ],
+        "search_columns": "anchor_name",
+        "filter_column_ref": "a.anchor_name",
+        "detail_route": "/sub/anchor/{id}",
+        "description": "主播档案：平台、品类、粉丝与月度直播记录",
+        "display_columns": [
+          {
+            "column": "platform",
+            "label": "平台"
+          },
+          {
+            "column": "category",
+            "label": "品类"
+          },
+          {
+            "column": "fans",
+            "label": "粉丝数"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_live",
+            "foreign_key": "anchor_id",
+            "label": "月度直播记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "product_id",
+                "label": "商品"
+              },
+              {
+                "column": "orders",
+                "label": "订单数"
+              },
+              {
+                "column": "gmv_yuan",
+                "label": "成交额(元)"
+              },
+              {
+                "column": "refund_orders",
+                "label": "退款订单数"
+              },
+              {
+                "column": "viewers",
+                "label": "观看人次"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "商品",
+        "table": "dim_product",
+        "id_column": "product_id",
+        "label_column": "product_name",
+        "param_key": "product",
+        "pronouns": [
+          "这个商品",
+          "该商品"
+        ],
+        "search_columns": "product_name",
+        "filter_column_ref": "p.product_name",
+        "detail_route": "/sub/product/{id}",
+        "description": "商品档案：品类、品牌、价格与月度直播记录",
+        "display_columns": [
+          {
+            "column": "category",
+            "label": "品类"
+          },
+          {
+            "column": "brand",
+            "label": "品牌"
+          },
+          {
+            "column": "price",
+            "label": "价格(元)"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_live",
+            "foreign_key": "product_id",
+            "label": "月度直播记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "orders",
+                "label": "订单数"
+              },
+              {
+                "column": "gmv_yuan",
+                "label": "成交额(元)"
+              },
+              {
+                "column": "refund_orders",
+                "label": "退款订单数"
+              },
+              {
+                "column": "conversion_rate",
+                "label": "转化率(%)"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "vk1",
+        "title": "退款率口径",
+        "content": "退款率 = 退款订单数 ÷ 订单数 × 100%。",
+        "tags": [
+          "退款率",
+          "口径"
+        ],
+        "source": "直播电商口径"
+      },
+      {
+        "id": "vk2",
+        "title": "转化率口径",
+        "content": "转化率 = 成交订单数 ÷ 观看人次 × 100%，本演示插件以月度平均转化率近似衡量。",
+        "tags": [
+          "转化率",
+          "口径"
+        ],
+        "source": "直播电商口径"
+      },
+      {
+        "id": "vk3",
+        "title": "直播电商插件数据范围",
+        "content": "合成演示数据：6 位主播、12 个商品、1,656 条月度直播记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "主播档案",
+          "商品档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "电商"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "主播",
+      "商品",
+      "平台",
+      "品类",
+      "品牌"
+    ],
+    "submodules": [
+      {
+        "id": "anchor",
+        "name": "主播档案",
+        "type": "entity",
+        "entity_type": "主播",
+        "route": "/sub/anchor/{id}",
+        "description": "主播档案、平台粉丝与月度直播记录"
+      },
+      {
+        "id": "product",
+        "name": "商品档案",
+        "type": "entity",
+        "entity_type": "商品",
+        "route": "/sub/product/{id}",
+        "description": "商品档案、品类品牌与月度直播记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部主播",
+      "description": "可查看全部主播数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "anchor1",
+      "name": "长安小美管理员",
+      "description": "仅可见长安小美（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "a.anchor_name",
+          "value": "长安小美",
+          "label": "长安小美"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_live",
+      "description": "主播月度直播事实表",
+      "aliases": [
+        "直播",
+        "电商",
+        "带货"
+      ]
+    },
+    {
+      "table_name": "dim_anchor",
+      "description": "主播维度表",
+      "aliases": [
+        "主播",
+        "达人"
+      ]
+    },
+    {
+      "table_name": "dim_product",
+      "description": "商品维度表",
+      "aliases": [
+        "商品",
+        "货品"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_live",
+      "column_name": "orders",
+      "description": "订单数",
+      "aliases": [
+        "订单数"
+      ]
+    },
+    {
+      "table_name": "fact_live",
+      "column_name": "gmv_yuan",
+      "description": "成交额",
+      "aliases": [
+        "成交额"
+      ]
+    },
+    {
+      "table_name": "fact_live",
+      "column_name": "refund_orders",
+      "description": "退款订单数",
+      "aliases": [
+        "退款订单数"
+      ]
+    },
+    {
+      "table_name": "fact_live",
+      "column_name": "viewers",
+      "description": "观看人次",
+      "aliases": [
+        "观看人次"
+      ]
+    },
+    {
+      "table_name": "fact_live",
+      "column_name": "conversion_rate",
+      "description": "转化率",
+      "aliases": [
+        "转化率"
+      ]
+    },
+    {
+      "table_name": "dim_anchor",
+      "column_name": "anchor_name",
+      "description": "主播名称",
+      "aliases": [
+        "主播"
+      ]
+    },
+    {
+      "table_name": "dim_product",
+      "column_name": "product_name",
+      "description": "商品名称",
+      "aliases": [
+        "商品"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各主播的成交额",
+      "sql": "SELECT a.anchor_name AS \"主播\", ROUND(SUM(f.gmv_yuan), 2) AS \"成交额\" FROM fact_live f LEFT JOIN dim_anchor a ON a.anchor_id = f.anchor_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各品类的订单数",
+      "sql": "SELECT p.category AS \"品类\", SUM(f.orders) AS \"订单数\" FROM fact_live f LEFT JOIN dim_product p ON p.product_id = f.product_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年退款订单数",
+      "sql": "SELECT SUM(f.refund_orders) AS \"退款订单数\" FROM fact_live f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年成交额",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", ROUND(SUM(f.gmv_yuan), 2) AS \"成交额\" FROM fact_live f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年高转化成交额",
+      "sql": "SELECT ROUND(SUM(f.gmv_yuan), 2) AS \"成交额\" FROM fact_live f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.conversion_rate >= 5",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年食品类的成交额",
+      "sql": "SELECT ROUND(SUM(f.gmv_yuan), 2) AS \"成交额\" FROM fact_live f LEFT JOIN dim_product p ON p.product_id = f.product_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND p.category = '食品'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-ecommerce",
+  "name": "直播电商业务插件",
+  "version": "1.0.0",
+  "description": "第十三个业务场景：6 位主播、12 个商品、1,656 条月度直播记录；验证成交额/转化率/退款率分析、直播间实时数据 API 与主播/商品子模块。",
+  "datasource_id": "ds-ecommerce"
+}

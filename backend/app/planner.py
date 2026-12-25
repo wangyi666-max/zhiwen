@@ -198,7 +198,7 @@ def _extract_granularity(m: Masked) -> tuple[str | None, bool]:
     rules = [
         (r"哪(?:个)?季度", "quarter", True),
         (r"哪(?:个)?月(?:份)?", "month", True),
-        (r"按年|(?<!年龄)年度|每年|逐年|分年|各年(?!龄)", "year", False),
+        (r"按年(?!级)|(?<!年龄)年度|每年(?!级)|逐年|分年(?!级)|各年(?!龄|级)", "year", False),
         (r"按季度|季度趋势|每季度|分季度|各季度|按季", "quarter", False),
         (r"按月|月度|每月|逐月|分月|各月|月份趋势|按月份", "month", False),
         (r"按天|按日|每日|每天|逐日|日趋势|按日期", "day", False),

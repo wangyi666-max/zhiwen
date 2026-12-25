@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各分拨中心的运单量",
+    "expected_sql": "SELECT h.hub_name AS \"分拨中心\", SUM(f.orders) AS \"运单量\" FROM fact_shipment f LEFT JOIN dim_hub h ON h.hub_id = f.hub_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各线路的运费收入",
+    "expected_sql": "SELECT r.route_name AS \"线路\", ROUND(SUM(f.revenue_yuan), 2) AS \"运费收入\" FROM fact_shipment f LEFT JOIN dim_route r ON r.route_id = f.route_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年运输成本",
+    "expected_sql": "SELECT ROUND(SUM(f.cost_yuan), 2) AS \"运输成本\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年运单量",
+    "expected_sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.orders) AS \"运单量\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年冷链运单量",
+    "expected_sql": "SELECT SUM(f.orders) AS \"运单量\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.is_cold_chain = 1",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年航空运输运费收入",
+    "expected_sql": "SELECT ROUND(SUM(f.revenue_yuan), 2) AS \"运费收入\" FROM fact_shipment f LEFT JOIN dim_route r ON r.route_id = f.route_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND r.transport_mode = '航空'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各客户类型的运单量",
+    "expected_sql": "SELECT f.customer_type AS \"客户类型\", SUM(f.orders) AS \"运单量\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "西安分拨中心现在运单轨迹如何？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是准时率？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

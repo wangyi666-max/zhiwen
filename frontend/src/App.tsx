@@ -8,6 +8,7 @@ import AdminPage from './pages/AdminPage';
 import SubModulePage from './pages/SubModulePage';
 import GenericSubModulePage from './pages/GenericSubModulePage';
 import SubModulesPage from './pages/SubModulesPage';
+import ScenarioGalleryPage from './pages/ScenarioGalleryPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
@@ -62,7 +63,7 @@ export default function App() {
   const [health, setHealth] = useState<any>(null);
   const [packs, setPacks] = useState<any[]>([]);
   const [pack, setPack] = useState<any>(null);
-  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  const [pendingAsk, setPendingAsk] = useState<string | null>(() => localStorage.getItem('zw_pending_question') || null);
   const [embedCtx, setEmbedCtx] = useState({ roleId: embed.roleId, packId: embed.packId, user: '', tenantId: '' });
   const [authReady, setAuthReady] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
@@ -241,6 +242,25 @@ export default function App() {
   const ssoLocked = !!(authUser && ['oidc', 'saml'].includes(authUser.auth_method));
   const llmReady = health?.llm?.available;
   const activePackId = pack?.id || health?.active_pack?.id || '';
+  const openScenario = async (packId: string, question?: string, target: 'chat' | 'submodules' = 'chat') => {
+    const go = () => {
+      if (question) localStorage.setItem('zw_pending_question', question);
+      window.location.hash = '#' + (target === 'submodules' ? '/submodules' : '/chat');
+      window.location.reload();
+    };
+    if (packId && packId !== activePackId) {
+      try {
+        await api.post(`/api/packs/${packId}/activate`);
+        go();
+      } catch (e: any) {
+        toast(e.message || '切换业务包失败', 'error');
+      }
+      return;
+    }
+    if (question) setPendingAsk(question);
+    navigate(target === 'submodules' ? '/submodules' : '/chat');
+  };
+
   const activePackName = pack?.name || health?.active_pack?.name || '加载中…';
   const isTrafficPack = activePackId === 'pack-demo' || activePackId.endsWith('-pack-demo');
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
@@ -251,6 +271,7 @@ export default function App() {
     if (route.startsWith('/actions')) return { t: '写操作 Action 网关', c: '申请 · 审批 · 执行 · 回滚 · 审计' };
     if (route.startsWith('/jimu')) return { t: 'JimuReport 并排集成', c: '报表服务并排嵌入 · 不修改源码' };
     if (route.startsWith('/arch')) return { t: '方案架构', c: '总体设计与核心链路' };
+    if (route.startsWith('/scenarios')) return { t: '场景中心', c: '全部业务场景 · 插件来源 · 指标维度 · 子模块 · 闭卷基准' };
     if (route.startsWith('/submodules')) return { t: '子模块中心', c: '当前业务包的全部子模块与实体入口' };
     if (route.startsWith('/sub/')) return { t: '业务子模块', c: '由问数结果深链跳转进入' };
     return { t: '智能搜索', c: '对话式搜索 · 指标 / 实体 / 接口 / 知识 / 功能' };
@@ -325,6 +346,9 @@ export default function App() {
         <div className="nav-section">工作区</div>
         <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')}>
           <Search size={17} /> <span>智能搜索</span>
+        </button>
+        <button className={`nav-item ${route.startsWith('/scenarios') ? 'active' : ''}`} onClick={() => navigate('/scenarios')}>
+          <Compass size={17} /> <span>场景中心</span>
         </button>
         <button className={`nav-item ${route.startsWith('/submodules') ? 'active' : ''}`} onClick={() => navigate('/submodules')}>
           <Layers size={17} /> <span>子模块中心</span>
@@ -436,7 +460,7 @@ export default function App() {
                 onNavigate={navigate}
                 hostOrigin={hostOrigin}
                 initialQuestion={pendingAsk}
-                onConsumed={() => setPendingAsk(null)}
+                onConsumed={() => { setPendingAsk(null); localStorage.removeItem('zw_pending_question'); }}
               />
             </div>
           )}
@@ -449,6 +473,7 @@ export default function App() {
           {route.startsWith('/actions') && <ActionsPage roleId={roleId} />}
           {route.startsWith('/jimu') && <JimuReportPage />}
           {route.startsWith('/arch') && <ArchitecturePage />}
+          {route.startsWith('/scenarios') && <ScenarioGalleryPage activePackId={activePackId} onOpen={openScenario} />}
           {route.startsWith('/submodules') && <SubModulesPage onNavigate={navigate} />}
           {subMatch && (
             (subMatch[1] === 'vehicle' || subMatch[1] === 'enterprise')

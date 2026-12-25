@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Boxes, Cpu, Database, GitBranch, Layers, MessageSquareText, Puzzle, Search, ShieldCheck, Sparkles, Workflow } from 'lucide-react';
 import { api } from '../api';
+import type { ScenarioItem } from '../types';
 
 function Layer({ title, icon, children }: { title: string; icon: any; children: any }) {
   const Icon = icon;
@@ -44,12 +45,14 @@ export default function ArchitecturePage() {
   const [caps, setCaps] = useState<Capabilities | null>(null);
   const [plugins, setPlugins] = useState<PluginItem[]>([]);
   const [submodules, setSubmodules] = useState<SubmoduleItem[]>([]);
+  const [scenarios, setScenarios] = useState<ScenarioItem[]>([]);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     api.get<Capabilities>('/api/engine/capabilities').then(setCaps).catch((e) => setErr(String(e?.message || e)));
     api.get<PluginItem[]>('/api/plugins').then(setPlugins).catch(() => {});
     api.get<SubmoduleItem[]>('/api/submodules').then(setSubmodules).catch(() => {});
+    api.get<ScenarioItem[]>('/api/scenarios').then(setScenarios).catch(() => {});
   }, []);
 
   const pack = caps?.pack || {};
@@ -73,6 +76,7 @@ export default function ArchitecturePage() {
           <Box t="智能搜索工作台" d="对话式搜索与问数、多结果块、上下文条、SQL 透明可编辑、溯源与依据、点赞与纠正" accent />
           <Box t="业务系统宿主" d="监管大屏、车辆/企业子模块；问数结果通过深链跳转到业务子模块" />
           <Box t="开放 API / MCP" d="POST /api/ask 可被 IM、门户、Agent 调用；身份与角色随请求透传" />
+          <Box t="场景中心" d="13 个业务场景一览：插件来源、指标维度、子模块、闭卷基准与示例问题直达" accent />
           <Box t="管理后台" d="配置包导入导出、指标/维度/术语/示例/API/FAQ/路由/角色/评测/审计/缺口" accent />
         </div>
       </Layer>
@@ -182,9 +186,25 @@ export default function ArchitecturePage() {
       </div>
 
       <div className="card card-pad">
+        <div className="card-title"><Boxes size={15} /> 场景矩阵 · {scenarios.length} 个业务场景 <span className="sub">内置 4 个 + 目录插件 9 个；每个场景自带指标、维度、术语、实体、API、FAQ、角色、子模块与闭卷基准</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
+          {scenarios.map((s) => (
+            <div key={s.id} className="arch-box" style={{ borderColor: s.pack_id === pack.id ? '#818cf8' : undefined }}>
+              <div className="t" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                <span>{s.name}</span>
+                <span className={`tag ${s.source === 'builtin' ? 'gray' : 'cyan'}`}>{s.source === 'builtin' ? '内置' : '目录插件'}</span>
+              </div>
+              <div className="d">{s.category} · {s.metrics} 指标 · {s.dimensions} 维度 · {s.submodules.length} 子模块 · 基准 {s.last_eval ? `${s.last_eval.passed}/${s.last_eval.total}` : `${s.benchmark_total} 题`}</div>
+            </div>
+          ))}
+          {!scenarios.length && <span className="small muted">加载中…</span>}
+        </div>
+      </div>
+
+      <div className="card card-pad">
         <div className="card-title"><Puzzle size={15} /> 插件与子模块平台</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>
-          业务能力以插件方式放入：<code>plugins/&lt;id&gt;/plugin.json</code> 自动发现，或在后台「插件与子模块」安装声明式插件；子模块支持 entity / iframe / external，由通用路由 <code>/sub/&lt;子模块&gt;/&lt;实体&gt;</code> 渲染。
+          业务能力以插件方式放入：<code>plugins/&lt;id&gt;/plugin.json</code> 自动发现（当前 9 个目录插件），或在后台「插件与子模块」安装声明式插件；子模块支持 entity / iframe / external，由通用路由 <code>/sub/&lt;子模块&gt;/&lt;实体&gt;</code> 渲染。
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>已登记插件：</span>
@@ -223,7 +243,7 @@ export default function ArchitecturePage() {
           <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9, fontSize: 13 }}>
             <li><strong>确定性优先</strong>：高频问题走配置化语义层，不依赖模型「猜」口径；LLM 只做受控增强。2026 年多项研究（AtScale、dbt、SMQ 语义层智能体）均表明语义层比换模型更能提升准确率。</li>
             <li><strong>可离线</strong>：未配置大模型时，语义解析、综合搜索、对话层、SQL 编译、结论生成全部可运行。</li>
-            <li><strong>业务无关</strong>：引擎代码不含任何行业词汇；内置 4 个业务包 + 目录插件（能源园区）+ 数据接入自动建模均通过同一引擎运行；插件可携带配置包、seed 数据、子模块与 mock API。</li>
+            <li><strong>业务无关</strong>：引擎代码不含任何行业词汇；内置 4 个业务包 + 9 个目录插件（能源、医疗、教育、文旅、农业、物流、物业、餐饮、直播电商）+ 数据接入自动建模均通过同一引擎运行；插件可携带配置包、seed 数据、子模块与 mock API。</li>
             <li><strong>可解释</strong>：每次路由的候选、得分、阈值、规则命中、结果块与 SQL 全部可追溯。</li>
             <li><strong>可治理</strong>：只读连接 + AST 护栏 + 行级/列级权限 + 全量审计 + 能力缺口闭环。</li>
           </ul>
@@ -246,6 +266,7 @@ export default function ArchitecturePage() {
             <li><strong>语义层是准确率主杠杆</strong>：AtScale 2026 的 7 模型 410 题对照中，语义层给每个模型 +20~31 分，换模型最多差 17.6 分；dbt 2026 基准中语义层把准确率推到 98.2%~100%。</li>
             <li><strong>「语义层 + 确定性编译」是主流方向</strong>：ThoughtSpot Spotter Semantics 用确定性 search tokens 而非 LLM 直出 SQL；Snowflake Cortex Analyst 用 Semantic Views；SMQ 论文用语义中间表示 + 确定性编译器在 Spider2-Snow 达到 94.15%。</li>
             <li><strong>从「一张图」到「一次分析」</strong>：2026 年 ChatBI 竞争点转向复合问题、归因、证据链、报告与闭环；这正是我们对话层与综合搜索的演进方向。</li>
+            <li><strong>场景模板化与插件市场</strong>：FineChatBI、观远、DataWind、SwiftAgent 都以行业模板/场景包降低落地成本；智问用「场景中心 + 目录插件 + 后台安装 + 数据接入」把场景做成可放取资产，而不是写进引擎。</li>
           </ul>
         </div>
       </div>

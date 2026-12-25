@@ -428,6 +428,7 @@ def engine_capabilities() -> dict:
     }
     active_id = pack_mod.active_pack_id()
     plugin_list = plugins.list_plugins()
+    scenario_list = plugins.list_scenarios()
     submodule_list = submodules_mod.list_submodules(p)
     disabled = _disabled_plugin_pack_ids()
     with appdb.db() as conn:
@@ -445,7 +446,7 @@ def engine_capabilities() -> dict:
     return {
         "name": "智问通用引擎",
         "tagline": "一个通用引擎，服务多个业务系统",
-        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色、子模块全部来自业务配置包与插件清单；换包即换业务。已内置交通监管、零售经营、设备维保、政务热线四个业务包，并支持目录插件（如能源园区）、后台安装插件与 CSV/JSON 数据接入自动建模；各业务系统通过配置包、REST API、深链、iframe、子模块或 MCP 接入。",
+        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色、子模块全部来自业务配置包与插件清单；换包即换业务。已内置交通监管、零售经营、设备维保、政务热线四个业务包，并以目录插件方式提供能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商九个场景，共 13 个业务场景；同时支持后台安装插件与 CSV/JSON 数据接入自动建模。各业务系统通过配置包、REST API、深链、iframe、子模块或 MCP 接入。",
         "capabilities": [
             {"group": "理解与对话", "items": [
                 {"name": "语义解析", "desc": "时间、粒度、指标、维度、取值、术语、TopN、占比、明细、追问继承", "status": "ready"},
@@ -483,11 +484,12 @@ def engine_capabilities() -> dict:
                 {"name": "报告导出", "desc": "单条消息/会话导出 Markdown 报告（结论、数据表、SQL、溯源、追问）", "status": "ready"},
                 {"name": "插件生命周期", "desc": "目录插件自动发现、后台安装/启停/卸载、声明式 seed 与 API handler、插件清单校验", "status": "ready"},
                 {"name": "数据接入自动建模", "desc": "上传 CSV/JSON → 自动建 SQLite 表 → 推断指标/维度/实体/子模块 → 生成可编辑配置包", "status": "ready"},
+                {"name": "场景中心", "desc": "统一展示 13 个业务场景的指标/维度/子模块/闭卷基准与插件来源，支持分类筛选、示例问题直达与一键切换", "status": "ready"},
             ]},
             {"group": "接入与开放", "items": [
                 {"name": "REST API", "desc": "POST /api/ask 问数、POST /api/search 纯检索，可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
                 {"name": "深链子模块", "desc": "API 工具返回 deep_link，问数结果一键跳转业务子模块", "status": "ready"},
-                {"name": "多业务包切换", "desc": "同一引擎加载不同配置包与数据源，顶部下拉即换业务（内置交通/零售/设备维保/政务热线）", "status": "ready"},
+                {"name": "多业务包切换", "desc": "同一引擎加载 13 个业务场景与数据源，顶部下拉或场景中心一键切换（内置 4 个 + 目录插件 9 个）", "status": "ready"},
                 {"name": "iframe / 嵌入", "desc": "工作台可嵌入宿主系统；管理后台独立部署", "status": "ready"},
                 {"name": "企业嵌入 SDK", "desc": "zhiwen-embed.js + HMAC 签名令牌 + 示例宿主 + postMessage 双向通信", "status": "ready"},
                 {"name": "只读 MCP", "desc": "GET/POST /mcp + SSE + stdio 桥接 + OAuth client_credentials，不暴露交易或写操作", "status": "ready"},
@@ -509,6 +511,7 @@ def engine_capabilities() -> dict:
             {"name": "MCP 服务", "route": "/mcp", "mode": "MCP（只读）", "desc": "把搜索、问数、指标与配置包元信息暴露给外部 AI 客户端"},
             {"name": "子模块中心", "route": "/submodules", "mode": "内置", "desc": "当前业务包的全部子模块与实体入口，支持通用详情页"},
             {"name": "插件中心", "route": "/admin/plugins", "mode": "内置", "desc": "插件安装、启停、卸载与子模块清单"},
+            {"name": "场景中心", "route": "/scenarios", "mode": "内置", "desc": "全部业务场景、插件来源、指标维度、子模块与闭卷基准一览"},
         ],
         "integration_modes": [
             {"name": "业务配置包", "desc": "JSON 导入/导出/校验/快照/回滚，换包即换业务"},
@@ -523,6 +526,11 @@ def engine_capabilities() -> dict:
         "packs": packs,
         "plugins": plugin_list,
         "submodules": submodule_list,
+        "scenario_count": len(scenario_list),
+        "scenarios": [
+            {"id": s["id"], "name": s["name"], "category": s["category"], "source": s["source"], "metrics": s["metrics"], "dimensions": s["dimensions"], "benchmark_total": s["benchmark_total"]}
+            for s in scenario_list
+        ],
     }
 
 
@@ -533,6 +541,11 @@ def engine_capabilities() -> dict:
 @app.get("/api/plugins")
 def list_plugins() -> list[dict]:
     return plugins.list_plugins()
+
+
+@app.get("/api/scenarios")
+def list_scenarios() -> list[dict]:
+    return plugins.list_scenarios()
 
 
 @app.get("/api/plugins/schema")

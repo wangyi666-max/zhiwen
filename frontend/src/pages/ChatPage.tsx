@@ -197,14 +197,14 @@ export default function ChatPage({
   }, []);
 
   useEffect(() => {
-    if (initialQuestion) {
-      setActiveId(null);
-      setMessages([]);
-      send(initialQuestion, { sessionId: null });
-      onConsumed?.();
-    }
+    if (!initialQuestion) return;
+    if (!roles.length || !roles.some((r) => r.id === roleId)) return;
+    setActiveId(null);
+    setMessages([]);
+    send(initialQuestion, { sessionId: null });
+    onConsumed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialQuestion]);
+  }, [initialQuestion, roleId, roles]);
 
   useEffect(() => {
     const pending = localStorage.getItem('zw_pending_ask');

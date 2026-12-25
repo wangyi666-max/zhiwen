@@ -1,7 +1,7 @@
 # 07 · 数据模型与 API 设计
 
 > 对应代码：`backend/app/appdb.py`、`seed_demo.py`、`seed_retail.py`、`seed_maintenance.py`、`seed_gov.py`、`main.py`、`demo_pack.py`、`retail_pack.py`、`maintenance_pack.py`、`gov_pack.py`
-> 五套库：**应用库** `data/app.db`（配置、会话、审计、评测）与四套**演示业务库** `data/demo_transport.db`（交通监管）、`data/demo_retail.db`（零售经营）、`data/demo_maintenance.db`（设备维保）、`data/demo_gov.db`（政务服务热线），后四者均为只读分析数据。
+> 数据库：**应用库** `data/app.db`（配置、会话、审计、评测）与四套**内置演示业务库** `data/demo_transport.db`（交通监管）、`data/demo_retail.db`（零售经营）、`data/demo_maintenance.db`（设备维保）、`data/demo_gov.db`（政务服务热线）；9 个目录插件的数据源由 `plugins/<id>/data/*.csv` 在首次启动时生成到 `data/plugins/plugin-<id>.db`。以上业务库均为只读分析数据。
 
 ---
 
@@ -804,3 +804,32 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/datasources/ingest` | 上传 CSV/JSON（`name`、`content`、`format`、`table_name`、`activate`、`description`），自动建表并生成配置包 |
+
+
+---
+
+## 10. 2.5.0 增补：场景中心 API 与 9 个目录插件数据源
+
+### 10.1 场景中心 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/scenarios` | 返回 13 个业务场景：`id`、`pack_id`、`name`、`category`、`tagline`、`description`、`examples`、`submodules`、`benchmark`、`plugin_id` 等 |
+
+`/api/engine/capabilities` 同步增加 `scenario_count`、`scenarios` 与场景中心入口。
+
+### 10.2 目录插件数据源
+
+| 插件 | 数据源文件 | 表与规模 |
+|---|---|---|
+| `healthcare` | `data/plugins/plugin-healthcare.db` | 5 医院、10 科室、1,150 条门诊记录 |
+| `education` | `data/plugins/plugin-education.db` | 5 学校、12 班级、6 科目、1,656 条成绩记录 |
+| `tourism` | `data/plugins/plugin-tourism.db` | 6 景区、414 条日客流记录 |
+| `agriculture` | `data/plugins/plugin-agriculture.db` | 5 农场、12 地块、6 作物、276 条记录 |
+| `logistics` | `data/plugins/plugin-logistics.db` | 6 网点、12 线路、276 条记录 |
+| `community` | `data/plugins/plugin-community.db` | 6 小区、12 栋楼、276 条记录 |
+| `restaurant` | `data/plugins/plugin-restaurant.db` | 8 门店、12 菜品、2,208 条记录 |
+| `ecommerce` | `data/plugins/plugin-ecommerce.db` | 6 主播、12 商品、1,656 条记录 |
+| `energy` | `data/plugins/plugin-energy.db` | 4 园区、276 条月度能耗记录 |
+
+数据由插件内 CSV 在首次启动时确定性导入；`data/plugins/` 为运行时目录，不进入 Git。

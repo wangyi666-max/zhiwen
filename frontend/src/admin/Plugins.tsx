@@ -59,7 +59,7 @@ export default function Plugins() {
     <>
       <div className="card card-pad">
         <div className="card-title"><Puzzle size={16} /> 插件与子模块 <span className="sub">目录插件自动发现 + 后台声明式安装；业务能力以插件方式放入，不改引擎代码</span></div>
-        <div className="section-desc">插件可携带业务配置包、CSV/JSON seed 数据源、子模块声明、声明式 mock API 与闭卷基准。内置四个业务包也以插件形式登记；<code>plugins/energy</code> 是目录插件示例。</div>
+        <div className="section-desc">插件可携带业务配置包、CSV/JSON seed 数据源、子模块声明、声明式 mock API 与闭卷基准。内置四个业务包也以插件形式登记；<code>plugins/</code> 下当前有 9 个目录插件（能源、医疗、教育、文旅、农业、物流、物业、餐饮、直播电商），共 13 个业务场景。</div>
         <div className="row" style={{ marginBottom: 12 }}>
           <button className="btn primary" onClick={() => setOpen(true)}><Upload size={14} /> 安装声明式插件</button>
           <button className="btn" onClick={reload}><RefreshCw size={14} /> 重载 plugins/ 目录</button>

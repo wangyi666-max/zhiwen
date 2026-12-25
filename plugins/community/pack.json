@@ -1,0 +1,953 @@
+{
+  "metrics": [
+    {
+      "name": "物业费收入",
+      "aliases": [
+        "物业费收入",
+        "物业收入",
+        "实收物业费"
+      ],
+      "description": "物业费实收金额合计（元）",
+      "expression": "ROUND(SUM(f.fee_income), 2)",
+      "base_table": "fact_property",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 1
+    },
+    {
+      "name": "物业费应收",
+      "aliases": [
+        "物业费应收",
+        "应收物业费",
+        "应收金额"
+      ],
+      "description": "物业费应收金额合计（元）",
+      "expression": "ROUND(SUM(f.fee_due), 2)",
+      "base_table": "fact_property",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 2
+    },
+    {
+      "name": "收缴率",
+      "aliases": [
+        "收缴率",
+        "物业费收缴率",
+        "缴费率"
+      ],
+      "description": "物业费实收 ÷ 应收",
+      "expression": "ROUND(SUM(f.fee_income) * 100.0 / NULLIF(SUM(f.fee_due), 0), 2)",
+      "base_table": "fact_property",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 3
+    },
+    {
+      "name": "报修工单数",
+      "aliases": [
+        "报修工单数",
+        "报修数",
+        "工单数"
+      ],
+      "description": "报修工单合计",
+      "expression": "SUM(f.repair_orders)",
+      "base_table": "fact_property",
+      "format": "integer",
+      "unit": "单",
+      "sort_no": 4
+    },
+    {
+      "name": "平均处理时长",
+      "aliases": [
+        "平均处理时长",
+        "处理时长",
+        "平均工单时长"
+      ],
+      "description": "工单平均处理小时数",
+      "expression": "ROUND(AVG(f.repair_hours), 1)",
+      "base_table": "fact_property",
+      "format": "decimal",
+      "unit": "小时",
+      "sort_no": 5
+    },
+    {
+      "name": "投诉数",
+      "aliases": [
+        "投诉数",
+        "投诉量",
+        "投诉件数"
+      ],
+      "description": "投诉合计",
+      "expression": "SUM(f.complaints)",
+      "base_table": "fact_property",
+      "format": "integer",
+      "unit": "件",
+      "sort_no": 6
+    },
+    {
+      "name": "满意度",
+      "aliases": [
+        "满意度",
+        "业主满意度",
+        "物业满意度"
+      ],
+      "description": "业主满意度平均分（1-5）",
+      "expression": "ROUND(AVG(f.satisfaction), 2)",
+      "base_table": "fact_property",
+      "format": "decimal",
+      "unit": "分",
+      "sort_no": 7
+    },
+    {
+      "name": "紧急工单数",
+      "aliases": [
+        "紧急工单数",
+        "加急工单数"
+      ],
+      "description": "紧急工单合计",
+      "expression": "SUM(f.urgent_orders)",
+      "base_table": "fact_property",
+      "format": "integer",
+      "unit": "单",
+      "sort_no": 8
+    },
+    {
+      "name": "工单办结率",
+      "aliases": [
+        "工单办结率",
+        "办结率"
+      ],
+      "description": "已办结工单占报修工单比例",
+      "expression": "ROUND(SUM(f.completed_orders) * 100.0 / NULLIF(SUM(f.repair_orders), 0), 2)",
+      "base_table": "fact_property",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 9
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "小区",
+      "aliases": [
+        "小区",
+        "社区",
+        "小区名称"
+      ],
+      "column_ref": "c.community_name",
+      "kind": "entity",
+      "values": [
+        "曲江香都小区",
+        "高新枫林绿洲",
+        "经开白桦林居",
+        "浐灞御锦城",
+        "长安万科城",
+        "莲湖大兴郡"
+      ],
+      "value_aliases": {
+        "曲江香都": "曲江香都小区",
+        "枫林绿洲": "高新枫林绿洲",
+        "御锦城": "浐灞御锦城"
+      },
+      "description": "小区名称",
+      "sort_no": 1
+    },
+    {
+      "name": "楼栋",
+      "aliases": [
+        "楼栋",
+        "楼",
+        "楼栋名称"
+      ],
+      "column_ref": "b.building_name",
+      "kind": "entity",
+      "values": [
+        "曲江香都1栋",
+        "曲江香都2栋",
+        "枫林绿洲1栋",
+        "枫林绿洲2栋",
+        "白桦林居1栋",
+        "白桦林居2栋",
+        "御锦城1栋",
+        "御锦城2栋",
+        "万科城1栋",
+        "万科城2栋",
+        "大兴郡1栋",
+        "大兴郡2栋"
+      ],
+      "value_aliases": {},
+      "description": "楼栋名称",
+      "sort_no": 2
+    },
+    {
+      "name": "区域",
+      "aliases": [
+        "区域",
+        "区县",
+        "所在区"
+      ],
+      "column_ref": "c.district",
+      "kind": "category",
+      "values": [
+        "雁塔区",
+        "未央区",
+        "灞桥区",
+        "长安区",
+        "莲湖区"
+      ],
+      "value_aliases": {},
+      "description": "小区所在区县",
+      "sort_no": 3
+    },
+    {
+      "name": "服务类型",
+      "aliases": [
+        "服务类型",
+        "服务类别",
+        "工单类型"
+      ],
+      "column_ref": "f.service_type",
+      "kind": "category",
+      "values": [
+        "维修",
+        "保洁",
+        "安保",
+        "绿化",
+        "客服"
+      ],
+      "value_aliases": {},
+      "description": "物业服务类型",
+      "sort_no": 4
+    }
+  ],
+  "joins": [
+    {
+      "alias": "c",
+      "table_name": "dim_community",
+      "join_type": "LEFT JOIN",
+      "on_clause": "c.community_id = {base}.community_id",
+      "base_tables": [
+        "fact_property"
+      ],
+      "sort_no": 1
+    },
+    {
+      "alias": "b",
+      "table_name": "dim_building",
+      "join_type": "LEFT JOIN",
+      "on_clause": "b.building_id = {base}.building_id",
+      "base_tables": [
+        "fact_property"
+      ],
+      "sort_no": 2
+    }
+  ],
+  "terms": [
+    {
+      "name": "老旧小区",
+      "aliases": [
+        "老旧小区",
+        "老小区"
+      ],
+      "description": "2015 年及以前建成的小区",
+      "apply_kind": "filter",
+      "apply_value": "c.built_year <= 2015",
+      "sort_no": 1
+    },
+    {
+      "name": "紧急工单",
+      "aliases": [
+        "紧急工单",
+        "加急工单"
+      ],
+      "description": "紧急工单数不少于 3 单",
+      "apply_kind": "filter",
+      "apply_value": "f.urgent_orders >= 3",
+      "sort_no": 2
+    },
+    {
+      "name": "高满意度",
+      "aliases": [
+        "高满意度",
+        "满意小区"
+      ],
+      "description": "满意度不低于 4.5 分",
+      "apply_kind": "filter",
+      "apply_value": "f.satisfaction >= 4.5",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "小区服务台",
+      "aliases": [
+        "服务台",
+        "小区服务",
+        "物业前台",
+        "小区概况"
+      ],
+      "description": "查询小区服务台当前概况与 2026 年物业数据",
+      "method": "GET",
+      "url": "mock://plugin_community_desk?community={community}",
+      "params": [
+        {
+          "name": "community",
+          "type": "string",
+          "required": true,
+          "source": "community",
+          "value": "label",
+          "description": "小区名称，如 曲江香都小区"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "community_name",
+          "desc": "小区"
+        },
+        {
+          "name": "district",
+          "desc": "区域"
+        },
+        {
+          "name": "households",
+          "desc": "户数"
+        },
+        {
+          "name": "fee_rate_2026",
+          "desc": "2026年收缴率(%)"
+        },
+        {
+          "name": "repair_orders_2026",
+          "desc": "2026年报修工单数"
+        },
+        {
+          "name": "satisfaction_2026",
+          "desc": "2026年满意度"
+        }
+      ],
+      "deep_link_template": "/sub/community/{community_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "小区档案",
+      "aliases": [
+        "小区档案",
+        "小区信息",
+        "小区资料",
+        "小区详情"
+      ],
+      "description": "查询小区基础档案与 2026 年经营概况",
+      "method": "GET",
+      "url": "mock://plugin_community_profile?community={community}",
+      "params": [
+        {
+          "name": "community",
+          "type": "string",
+          "required": true,
+          "source": "community",
+          "value": "label",
+          "description": "小区名称，如 曲江香都小区"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "community_name",
+          "desc": "小区"
+        },
+        {
+          "name": "district",
+          "desc": "区域"
+        },
+        {
+          "name": "built_year",
+          "desc": "建成年份"
+        },
+        {
+          "name": "households",
+          "desc": "户数"
+        },
+        {
+          "name": "fee_income_2026",
+          "desc": "2026年物业费收入(元)"
+        },
+        {
+          "name": "complaints_2026",
+          "desc": "2026年投诉数"
+        }
+      ],
+      "deep_link_template": "/sub/community/{community_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是收缴率？",
+      "answer": "收缴率 = 物业费实收金额 ÷ 物业费应收金额 × 100%，用于衡量物业费回收情况。",
+      "aliases": [
+        "收缴率怎么算",
+        "收缴率口径"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "工单办结率怎么算？",
+      "answer": "工单办结率 = 已办结工单数 ÷ 报修工单数 × 100%。",
+      "aliases": [
+        "工单办结率口径",
+        "办结率怎么算"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "物业数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 6 个小区、12 栋楼、276 条月度物业记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "物业数据说明",
+        "小区数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_property": "f"
+    },
+    "time_columns": {
+      "fact_property": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "物业费收入",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.record_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "c.community_name",
+        "label": "小区"
+      },
+      {
+        "column_ref": "b.building_name",
+        "label": "楼栋"
+      },
+      {
+        "column_ref": "c.district",
+        "label": "区域"
+      },
+      {
+        "column_ref": "f.service_type",
+        "label": "服务类型"
+      },
+      {
+        "column_ref": "f.fee_income",
+        "label": "物业费收入(元)"
+      },
+      {
+        "column_ref": "f.fee_due",
+        "label": "物业费应收(元)"
+      },
+      {
+        "column_ref": "f.repair_orders",
+        "label": "报修工单数"
+      },
+      {
+        "column_ref": "f.repair_hours",
+        "label": "处理时长(小时)"
+      },
+      {
+        "column_ref": "f.complaints",
+        "label": "投诉数"
+      },
+      {
+        "column_ref": "f.satisfaction",
+        "label": "满意度"
+      },
+      {
+        "column_ref": "f.urgent_orders",
+        "label": "紧急工单数"
+      },
+      {
+        "column_ref": "f.completed_orders",
+        "label": "已办结工单数"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-DESK",
+        "name": "服务台类问题优先走业务 API",
+        "when_keywords": [
+          "服务台",
+          "现在",
+          "当前",
+          "实时"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "实时服务台数据不在分析库中"
+      }
+    ],
+    "home_title": "社区物业问数",
+    "home_subtitle": "第十一个业务场景以目录插件方式放入 plugins/community：6 个小区、12 栋楼、276 条月度物业记录，支持物业费、收缴率、报修工单、满意度与小区服务台 API。",
+    "home_hint": "试试：2026年各小区的物业费收入 / 2026年各区域的报修工单数 / 曲江香都小区现在服务台情况如何 / 什么是收缴率？",
+    "home_examples": [
+      {
+        "q": "2026年各小区的物业费收入",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各区域的报修工单数",
+        "tag": "区域 · 分组"
+      },
+      {
+        "q": "2026年收缴率",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年报修工单数",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年老旧小区物业费收入",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年紧急工单的报修工单数",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年各服务类型的投诉数",
+        "tag": "服务类型 · 分组"
+      },
+      {
+        "q": "曲江香都小区现在服务台情况如何？",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是收缴率？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "小区",
+        "table": "dim_community",
+        "id_column": "community_id",
+        "label_column": "community_name",
+        "param_key": "community",
+        "pronouns": [
+          "这个小区",
+          "该小区"
+        ],
+        "search_columns": "community_name",
+        "filter_column_ref": "c.community_name",
+        "detail_route": "/sub/community/{id}",
+        "description": "小区档案：区域、建成年份、户数与月度物业记录",
+        "display_columns": [
+          {
+            "column": "district",
+            "label": "区域"
+          },
+          {
+            "column": "built_year",
+            "label": "建成年份"
+          },
+          {
+            "column": "households",
+            "label": "户数"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_property",
+            "foreign_key": "community_id",
+            "label": "月度物业记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "building_id",
+                "label": "楼栋"
+              },
+              {
+                "column": "service_type",
+                "label": "服务类型"
+              },
+              {
+                "column": "fee_income",
+                "label": "物业费收入(元)"
+              },
+              {
+                "column": "repair_orders",
+                "label": "报修工单数"
+              },
+              {
+                "column": "satisfaction",
+                "label": "满意度"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "楼栋",
+        "table": "dim_building",
+        "id_column": "building_id",
+        "label_column": "building_name",
+        "param_key": "building",
+        "pronouns": [
+          "这个楼栋",
+          "该楼栋"
+        ],
+        "search_columns": "building_name",
+        "filter_column_ref": "b.building_name",
+        "detail_route": "/sub/building/{id}",
+        "description": "楼栋档案：楼层、户数与月度物业记录",
+        "display_columns": [
+          {
+            "column": "floors",
+            "label": "楼层"
+          },
+          {
+            "column": "households",
+            "label": "户数"
+          }
+        ],
+        "lookups": [
+          {
+            "column": "community_id",
+            "table": "dim_community",
+            "key": "community_id",
+            "value": "community_name",
+            "label": "小区"
+          }
+        ],
+        "related": [
+          {
+            "table": "fact_property",
+            "foreign_key": "building_id",
+            "label": "月度物业记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "service_type",
+                "label": "服务类型"
+              },
+              {
+                "column": "fee_income",
+                "label": "物业费收入(元)"
+              },
+              {
+                "column": "repair_orders",
+                "label": "报修工单数"
+              },
+              {
+                "column": "complaints",
+                "label": "投诉数"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "ck1",
+        "title": "收缴率口径",
+        "content": "收缴率 = 物业费实收金额 ÷ 物业费应收金额 × 100%。",
+        "tags": [
+          "收缴率",
+          "口径"
+        ],
+        "source": "物业口径"
+      },
+      {
+        "id": "ck2",
+        "title": "工单办结率口径",
+        "content": "工单办结率 = 已办结工单数 ÷ 报修工单数 × 100%。",
+        "tags": [
+          "工单办结率",
+          "口径"
+        ],
+        "source": "物业口径"
+      },
+      {
+        "id": "ck3",
+        "title": "物业插件数据范围",
+        "content": "合成演示数据：6 个小区、12 栋楼、276 条月度物业记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "小区档案",
+          "楼栋档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "物业"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "小区",
+      "楼栋",
+      "区域",
+      "服务类型"
+    ],
+    "submodules": [
+      {
+        "id": "community",
+        "name": "小区档案",
+        "type": "entity",
+        "entity_type": "小区",
+        "route": "/sub/community/{id}",
+        "description": "小区档案、户数与月度物业记录"
+      },
+      {
+        "id": "building",
+        "name": "楼栋档案",
+        "type": "entity",
+        "entity_type": "楼栋",
+        "route": "/sub/building/{id}",
+        "description": "楼栋档案、楼层户数与月度物业记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部小区",
+      "description": "可查看全部小区数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "community1",
+      "name": "曲江香都小区管理员",
+      "description": "仅可见曲江香都小区（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "c.community_name",
+          "value": "曲江香都小区",
+          "label": "曲江香都小区"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_property",
+      "description": "小区月度物业事实表",
+      "aliases": [
+        "物业",
+        "报修",
+        "缴费"
+      ]
+    },
+    {
+      "table_name": "dim_community",
+      "description": "小区维度表",
+      "aliases": [
+        "小区",
+        "社区"
+      ]
+    },
+    {
+      "table_name": "dim_building",
+      "description": "楼栋维度表",
+      "aliases": [
+        "楼栋",
+        "楼"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_property",
+      "column_name": "fee_income",
+      "description": "物业费收入",
+      "aliases": [
+        "物业费收入"
+      ]
+    },
+    {
+      "table_name": "fact_property",
+      "column_name": "fee_due",
+      "description": "物业费应收",
+      "aliases": [
+        "物业费应收"
+      ]
+    },
+    {
+      "table_name": "fact_property",
+      "column_name": "repair_orders",
+      "description": "报修工单数",
+      "aliases": [
+        "报修工单数"
+      ]
+    },
+    {
+      "table_name": "fact_property",
+      "column_name": "complaints",
+      "description": "投诉数",
+      "aliases": [
+        "投诉数"
+      ]
+    },
+    {
+      "table_name": "fact_property",
+      "column_name": "satisfaction",
+      "description": "满意度",
+      "aliases": [
+        "满意度"
+      ]
+    },
+    {
+      "table_name": "dim_community",
+      "column_name": "community_name",
+      "description": "小区名称",
+      "aliases": [
+        "小区"
+      ]
+    },
+    {
+      "table_name": "dim_building",
+      "column_name": "building_name",
+      "description": "楼栋名称",
+      "aliases": [
+        "楼栋"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各小区的物业费收入",
+      "sql": "SELECT c.community_name AS \"小区\", ROUND(SUM(f.fee_income), 2) AS \"物业费收入\" FROM fact_property f LEFT JOIN dim_community c ON c.community_id = f.community_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各区域的报修工单数",
+      "sql": "SELECT c.district AS \"区域\", SUM(f.repair_orders) AS \"报修工单数\" FROM fact_property f LEFT JOIN dim_community c ON c.community_id = f.community_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年收缴率",
+      "sql": "SELECT ROUND(SUM(f.fee_income) * 100.0 / NULLIF(SUM(f.fee_due), 0), 2) AS \"收缴率\" FROM fact_property f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年报修工单数",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.repair_orders) AS \"报修工单数\" FROM fact_property f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年老旧小区物业费收入",
+      "sql": "SELECT ROUND(SUM(f.fee_income), 2) AS \"物业费收入\" FROM fact_property f LEFT JOIN dim_community c ON c.community_id = f.community_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND c.built_year <= 2015",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年紧急工单的报修工单数",
+      "sql": "SELECT SUM(f.repair_orders) AS \"报修工单数\" FROM fact_property f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.urgent_orders >= 3",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-community",
+  "name": "社区物业业务插件",
+  "version": "1.0.0",
+  "description": "第十一个业务场景：6 个小区、12 栋楼、276 条月度物业记录；验证物业费/收缴率/报修分析、小区服务台 API 与小区/楼栋子模块。",
+  "datasource_id": "ds-community"
+}

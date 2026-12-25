@@ -1,0 +1,80 @@
+{
+  "id": "plugin-ecommerce",
+  "name": "直播电商业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第十三个业务场景：6 位主播、12 个商品、1,656 条月度直播记录；验证成交额/转化率/退款率分析、直播间实时数据 API 与主播/商品子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-ecommerce",
+      "name": "插件数据源 · 直播电商业务插件",
+      "file": "plugin-ecommerce.db",
+      "description": "由 plugins/ecommerce/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_anchor",
+        "file": "data/dim_anchor.csv"
+      },
+      {
+        "name": "dim_product",
+        "file": "data/dim_product.csv"
+      },
+      {
+        "name": "fact_live",
+        "file": "data/fact_live.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "anchor",
+      "name": "主播档案",
+      "type": "entity",
+      "entity_type": "主播",
+      "route": "/sub/anchor/{id}",
+      "description": "主播档案、平台粉丝与月度直播记录"
+    },
+    {
+      "id": "product",
+      "name": "商品档案",
+      "type": "entity",
+      "entity_type": "商品",
+      "route": "/sub/product/{id}",
+      "description": "商品档案、品类品牌与月度直播记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_ecommerce_live": {
+      "kind": "sql",
+      "params": [
+        "anchor"
+      ],
+      "sql": "SELECT a.anchor_id, a.anchor_name, a.platform, a.category, a.fans, (SELECT ROUND(SUM(f.gmv_yuan), 2) FROM fact_live f WHERE f.anchor_id = a.anchor_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS gmv_2026, (SELECT SUM(f.orders) FROM fact_live f WHERE f.anchor_id = a.anchor_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS orders_2026, (SELECT ROUND(AVG(f.conversion_rate), 2) FROM fact_live f WHERE f.anchor_id = a.anchor_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS conversion_rate_2026 FROM dim_anchor a WHERE a.anchor_name = {anchor} OR a.anchor_id = {anchor} LIMIT 1"
+    },
+    "plugin_ecommerce_anchor": {
+      "kind": "sql",
+      "params": [
+        "anchor"
+      ],
+      "sql": "SELECT a.anchor_id, a.anchor_name, a.platform, a.category, a.fans, (SELECT ROUND(SUM(f.gmv_yuan), 2) FROM fact_live f WHERE f.anchor_id = a.anchor_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS gmv_2026, (SELECT ROUND(SUM(f.refund_orders) * 100.0 / NULLIF(SUM(f.orders), 0), 2) FROM fact_live f WHERE f.anchor_id = a.anchor_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS refund_rate_2026 FROM dim_anchor a WHERE a.anchor_name = {anchor} OR a.anchor_id = {anchor} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "直播电商",
+    "tags": [
+      "直播",
+      "电商",
+      "主播",
+      "转化"
+    ],
+    "highlights": [
+      "6 位主播 / 12 个商品",
+      "1,656 条月度直播记录",
+      "9 题闭卷基准",
+      "主播与商品双子模块"
+    ]
+  }
+}

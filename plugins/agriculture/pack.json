@@ -1,0 +1,958 @@
+{
+  "metrics": [
+    {
+      "name": "总产量",
+      "aliases": [
+        "总产量",
+        "产量",
+        "收获量"
+      ],
+      "description": "农产品产量合计（kg）",
+      "expression": "ROUND(SUM(f.yield_kg), 1)",
+      "base_table": "fact_harvest",
+      "format": "number",
+      "unit": "kg",
+      "sort_no": 1
+    },
+    {
+      "name": "种植收入",
+      "aliases": [
+        "种植收入",
+        "销售收入",
+        "农业收入"
+      ],
+      "description": "农产品销售收入合计（元）",
+      "expression": "ROUND(SUM(f.revenue_yuan), 2)",
+      "base_table": "fact_harvest",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 2
+    },
+    {
+      "name": "种植成本",
+      "aliases": [
+        "种植成本",
+        "生产成本",
+        "成本"
+      ],
+      "description": "种植投入成本合计（元）",
+      "expression": "ROUND(SUM(f.cost_yuan), 2)",
+      "base_table": "fact_harvest",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 3
+    },
+    {
+      "name": "亩均产量",
+      "aliases": [
+        "亩均产量",
+        "单产",
+        "每亩产量"
+      ],
+      "description": "总产量 ÷ 地块面积",
+      "expression": "ROUND(SUM(f.yield_kg) / NULLIF(SUM(DISTINCT p.area_mu), 0), 2)",
+      "base_table": "fact_harvest",
+      "format": "decimal",
+      "unit": "kg/亩",
+      "sort_no": 4
+    },
+    {
+      "name": "优果率",
+      "aliases": [
+        "优果率",
+        "优质率",
+        "优品率"
+      ],
+      "description": "优质农产品平均占比",
+      "expression": "ROUND(AVG(f.quality_rate), 2)",
+      "base_table": "fact_harvest",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 5
+    },
+    {
+      "name": "灌溉用水",
+      "aliases": [
+        "灌溉用水",
+        "用水量",
+        "灌溉量"
+      ],
+      "description": "灌溉用水合计（m³）",
+      "expression": "ROUND(SUM(f.water_m3), 1)",
+      "base_table": "fact_harvest",
+      "format": "number",
+      "unit": "m³",
+      "sort_no": 6
+    },
+    {
+      "name": "有机种植收入",
+      "aliases": [
+        "有机种植收入",
+        "有机收入",
+        "有机农产品收入"
+      ],
+      "description": "有机种植地块的销售收入",
+      "expression": "ROUND(SUM(CASE WHEN f.organic_flag = 1 THEN f.revenue_yuan ELSE 0 END), 2)",
+      "base_table": "fact_harvest",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 7
+    },
+    {
+      "name": "记录数",
+      "aliases": [
+        "记录数",
+        "种植记录数",
+        "条数"
+      ],
+      "description": "月度种植记录条数",
+      "expression": "COUNT(f.record_id)",
+      "base_table": "fact_harvest",
+      "format": "integer",
+      "unit": "条",
+      "sort_no": 8
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "农场",
+      "aliases": [
+        "农场",
+        "基地",
+        "农场名称"
+      ],
+      "column_ref": "fm.farm_name",
+      "kind": "entity",
+      "values": [
+        "杨凌智慧农业示范园",
+        "洛川苹果种植基地",
+        "周至猕猴桃合作社",
+        "眉县猕猴桃家庭农场",
+        "大荔冬枣种植基地"
+      ],
+      "value_aliases": {
+        "杨凌示范园": "杨凌智慧农业示范园",
+        "洛川基地": "洛川苹果种植基地",
+        "周至合作社": "周至猕猴桃合作社"
+      },
+      "description": "农场名称",
+      "sort_no": 1
+    },
+    {
+      "name": "地块",
+      "aliases": [
+        "地块",
+        "田块",
+        "地块名称"
+      ],
+      "column_ref": "p.plot_name",
+      "kind": "entity",
+      "values": [
+        "杨凌1号地块",
+        "杨凌2号地块",
+        "杨凌3号地块",
+        "洛川1号地块",
+        "洛川2号地块",
+        "周至1号地块",
+        "周至2号地块",
+        "眉县1号地块",
+        "眉县2号地块",
+        "大荔1号地块",
+        "大荔2号地块",
+        "大荔3号地块"
+      ],
+      "value_aliases": {},
+      "description": "地块名称",
+      "sort_no": 2
+    },
+    {
+      "name": "作物",
+      "aliases": [
+        "作物",
+        "农作物",
+        "品种"
+      ],
+      "column_ref": "f.crop",
+      "kind": "category",
+      "values": [
+        "苹果",
+        "猕猴桃",
+        "冬枣",
+        "小麦",
+        "玉米",
+        "葡萄"
+      ],
+      "value_aliases": {},
+      "description": "作物类型",
+      "sort_no": 3
+    },
+    {
+      "name": "城市",
+      "aliases": [
+        "城市",
+        "地市",
+        "所在城市"
+      ],
+      "column_ref": "fm.city",
+      "kind": "category",
+      "values": [
+        "咸阳",
+        "延安",
+        "西安",
+        "宝鸡",
+        "渭南"
+      ],
+      "value_aliases": {},
+      "description": "农场所在城市",
+      "sort_no": 4
+    },
+    {
+      "name": "土壤类型",
+      "aliases": [
+        "土壤类型",
+        "土壤",
+        "土质"
+      ],
+      "column_ref": "p.soil_type",
+      "kind": "category",
+      "values": [
+        "壤土",
+        "沙壤土",
+        "黏土"
+      ],
+      "value_aliases": {},
+      "description": "地块土壤类型",
+      "sort_no": 5
+    }
+  ],
+  "joins": [
+    {
+      "alias": "fm",
+      "table_name": "dim_farm",
+      "join_type": "LEFT JOIN",
+      "on_clause": "fm.farm_id = {base}.farm_id",
+      "base_tables": [
+        "fact_harvest"
+      ],
+      "sort_no": 1
+    },
+    {
+      "alias": "p",
+      "table_name": "dim_plot",
+      "join_type": "LEFT JOIN",
+      "on_clause": "p.plot_id = {base}.plot_id",
+      "base_tables": [
+        "fact_harvest"
+      ],
+      "sort_no": 2
+    }
+  ],
+  "terms": [
+    {
+      "name": "有机种植",
+      "aliases": [
+        "有机种植",
+        "有机农业",
+        "有机地块"
+      ],
+      "description": "有机种植地块",
+      "apply_kind": "filter",
+      "apply_value": "f.organic_flag = 1",
+      "sort_no": 1
+    },
+    {
+      "name": "优等果",
+      "aliases": [
+        "优等果",
+        "优质果",
+        "高品质"
+      ],
+      "description": "优果率不低于 90%",
+      "apply_kind": "filter",
+      "apply_value": "f.quality_rate >= 90",
+      "sort_no": 2
+    },
+    {
+      "name": "节水灌溉",
+      "aliases": [
+        "节水灌溉",
+        "节水"
+      ],
+      "description": "单条灌溉用水不超过 300 m³",
+      "apply_kind": "filter",
+      "apply_value": "f.water_m3 <= 300",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "农场墒情",
+      "aliases": [
+        "墒情",
+        "土壤墒情",
+        "农场墒情",
+        "灌溉情况"
+      ],
+      "description": "查询农场当前墒情与 2026 年种植概况",
+      "method": "GET",
+      "url": "mock://plugin_agriculture_soil?farm={farm}",
+      "params": [
+        {
+          "name": "farm",
+          "type": "string",
+          "required": true,
+          "source": "farm",
+          "value": "label",
+          "description": "农场名称，如 周至猕猴桃合作社"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "farm_name",
+          "desc": "农场"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "farm_type",
+          "desc": "类型"
+        },
+        {
+          "name": "water_2026",
+          "desc": "2026年灌溉用水(m³)"
+        },
+        {
+          "name": "yield_2026",
+          "desc": "2026年总产量(kg)"
+        },
+        {
+          "name": "quality_rate_2026",
+          "desc": "2026年优果率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/farm/{farm_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "农场档案",
+      "aliases": [
+        "农场档案",
+        "农场信息",
+        "农场资料",
+        "农场详情"
+      ],
+      "description": "查询农场基础档案与 2026 年经营概况",
+      "method": "GET",
+      "url": "mock://plugin_agriculture_farm?farm={farm}",
+      "params": [
+        {
+          "name": "farm",
+          "type": "string",
+          "required": true,
+          "source": "farm",
+          "value": "label",
+          "description": "农场名称，如 周至猕猴桃合作社"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "farm_name",
+          "desc": "农场"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "farm_type",
+          "desc": "类型"
+        },
+        {
+          "name": "area_mu",
+          "desc": "面积(亩)"
+        },
+        {
+          "name": "yield_2026",
+          "desc": "2026年总产量(kg)"
+        },
+        {
+          "name": "revenue_2026",
+          "desc": "2026年种植收入(元)"
+        }
+      ],
+      "deep_link_template": "/sub/farm/{farm_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是亩均产量？",
+      "answer": "亩均产量 = 总产量 ÷ 地块面积，用于衡量单位面积产出水平。",
+      "aliases": [
+        "亩均产量怎么算",
+        "亩均产量口径"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "有机种植是怎么定义的？",
+      "answer": "本演示插件将 organic_flag = 1 的地块记录定义为有机种植，对应术语规则 f.organic_flag = 1。",
+      "aliases": [
+        "有机种植定义",
+        "什么是有机种植"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "农业数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 5 个农场、12 个地块、6 种作物、276 条月度种植记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "农业数据说明",
+        "农场数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_harvest": "f"
+    },
+    "time_columns": {
+      "fact_harvest": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "总产量",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.record_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "fm.farm_name",
+        "label": "农场"
+      },
+      {
+        "column_ref": "p.plot_name",
+        "label": "地块"
+      },
+      {
+        "column_ref": "f.crop",
+        "label": "作物"
+      },
+      {
+        "column_ref": "p.soil_type",
+        "label": "土壤类型"
+      },
+      {
+        "column_ref": "f.yield_kg",
+        "label": "产量(kg)"
+      },
+      {
+        "column_ref": "f.cost_yuan",
+        "label": "种植成本(元)"
+      },
+      {
+        "column_ref": "f.revenue_yuan",
+        "label": "种植收入(元)"
+      },
+      {
+        "column_ref": "f.water_m3",
+        "label": "灌溉用水(m³)"
+      },
+      {
+        "column_ref": "f.quality_rate",
+        "label": "优果率(%)"
+      },
+      {
+        "column_ref": "f.organic_flag",
+        "label": "有机种植"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-SOIL",
+        "name": "墒情类问题优先走业务 API",
+        "when_keywords": [
+          "墒情",
+          "现在",
+          "当前",
+          "实时"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "实时墒情不在分析库中"
+      }
+    ],
+    "home_title": "农业种植问数",
+    "home_subtitle": "第九个业务场景以目录插件方式放入 plugins/agriculture：5 个农场、12 个地块、6 种作物、276 条月度种植记录，支持产量、成本、收入、墒情 API 与农场/地块子模块。",
+    "home_hint": "试试：2026年各农场的总产量 / 2026年各作物的种植收入 / 周至猕猴桃合作社现在墒情如何 / 什么是亩均产量？",
+    "home_examples": [
+      {
+        "q": "2026年各农场的总产量",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各作物的种植收入",
+        "tag": "作物 · 分组"
+      },
+      {
+        "q": "2026年种植成本",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年总产量",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年有机种植的种植收入",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年优等果总产量",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年各城市的种植收入",
+        "tag": "城市 · 分组"
+      },
+      {
+        "q": "周至猕猴桃合作社现在墒情如何？",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是亩均产量？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "农场",
+        "table": "dim_farm",
+        "id_column": "farm_id",
+        "label_column": "farm_name",
+        "param_key": "farm",
+        "pronouns": [
+          "这个农场",
+          "该农场"
+        ],
+        "search_columns": "farm_name",
+        "filter_column_ref": "fm.farm_name",
+        "detail_route": "/sub/farm/{id}",
+        "description": "农场档案：城市、类型、面积与月度种植记录",
+        "display_columns": [
+          {
+            "column": "city",
+            "label": "城市"
+          },
+          {
+            "column": "farm_type",
+            "label": "类型"
+          },
+          {
+            "column": "area_mu",
+            "label": "面积(亩)"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_harvest",
+            "foreign_key": "farm_id",
+            "label": "月度种植记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "plot_id",
+                "label": "地块"
+              },
+              {
+                "column": "crop",
+                "label": "作物"
+              },
+              {
+                "column": "yield_kg",
+                "label": "产量(kg)"
+              },
+              {
+                "column": "revenue_yuan",
+                "label": "种植收入(元)"
+              },
+              {
+                "column": "quality_rate",
+                "label": "优果率(%)"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "地块",
+        "table": "dim_plot",
+        "id_column": "plot_id",
+        "label_column": "plot_name",
+        "param_key": "plot",
+        "pronouns": [
+          "这个地块",
+          "该地块"
+        ],
+        "search_columns": "plot_name",
+        "filter_column_ref": "p.plot_name",
+        "detail_route": "/sub/plot/{id}",
+        "description": "地块档案：作物、土壤、面积与月度种植记录",
+        "display_columns": [
+          {
+            "column": "crop",
+            "label": "作物"
+          },
+          {
+            "column": "soil_type",
+            "label": "土壤类型"
+          },
+          {
+            "column": "area_mu",
+            "label": "面积(亩)"
+          }
+        ],
+        "lookups": [
+          {
+            "column": "farm_id",
+            "table": "dim_farm",
+            "key": "farm_id",
+            "value": "farm_name",
+            "label": "农场"
+          }
+        ],
+        "related": [
+          {
+            "table": "fact_harvest",
+            "foreign_key": "plot_id",
+            "label": "月度种植记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "crop",
+                "label": "作物"
+              },
+              {
+                "column": "yield_kg",
+                "label": "产量(kg)"
+              },
+              {
+                "column": "water_m3",
+                "label": "灌溉用水(m³)"
+              },
+              {
+                "column": "quality_rate",
+                "label": "优果率(%)"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "ak1",
+        "title": "亩均产量口径",
+        "content": "亩均产量 = 总产量 ÷ 地块面积。",
+        "tags": [
+          "亩均产量",
+          "口径"
+        ],
+        "source": "农业口径"
+      },
+      {
+        "id": "ak2",
+        "title": "有机种植定义",
+        "content": "organic_flag = 1 的地块记录定义为有机种植。",
+        "tags": [
+          "有机种植",
+          "口径"
+        ],
+        "source": "农业口径"
+      },
+      {
+        "id": "ak3",
+        "title": "农业插件数据范围",
+        "content": "合成演示数据：5 个农场、12 个地块、6 种作物、276 条月度种植记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "农场档案",
+          "地块档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "农业"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "农场",
+      "地块",
+      "作物",
+      "城市",
+      "土壤类型"
+    ],
+    "submodules": [
+      {
+        "id": "farm",
+        "name": "农场档案",
+        "type": "entity",
+        "entity_type": "农场",
+        "route": "/sub/farm/{id}",
+        "description": "农场档案、面积与月度种植记录"
+      },
+      {
+        "id": "plot",
+        "name": "地块档案",
+        "type": "entity",
+        "entity_type": "地块",
+        "route": "/sub/plot/{id}",
+        "description": "地块档案、作物土壤与月度种植记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部农场",
+      "description": "可查看全部农场数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "farm1",
+      "name": "杨凌智慧农业示范园管理员",
+      "description": "仅可见杨凌智慧农业示范园（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "fm.farm_name",
+          "value": "杨凌智慧农业示范园",
+          "label": "杨凌智慧农业示范园"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_harvest",
+      "description": "地块月度种植事实表",
+      "aliases": [
+        "种植",
+        "产量",
+        "农业"
+      ]
+    },
+    {
+      "table_name": "dim_farm",
+      "description": "农场维度表",
+      "aliases": [
+        "农场",
+        "基地"
+      ]
+    },
+    {
+      "table_name": "dim_plot",
+      "description": "地块维度表",
+      "aliases": [
+        "地块",
+        "田块"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_harvest",
+      "column_name": "yield_kg",
+      "description": "产量",
+      "aliases": [
+        "产量"
+      ]
+    },
+    {
+      "table_name": "fact_harvest",
+      "column_name": "revenue_yuan",
+      "description": "种植收入",
+      "aliases": [
+        "种植收入"
+      ]
+    },
+    {
+      "table_name": "fact_harvest",
+      "column_name": "cost_yuan",
+      "description": "种植成本",
+      "aliases": [
+        "种植成本"
+      ]
+    },
+    {
+      "table_name": "fact_harvest",
+      "column_name": "water_m3",
+      "description": "灌溉用水",
+      "aliases": [
+        "灌溉用水"
+      ]
+    },
+    {
+      "table_name": "fact_harvest",
+      "column_name": "quality_rate",
+      "description": "优果率",
+      "aliases": [
+        "优果率"
+      ]
+    },
+    {
+      "table_name": "dim_farm",
+      "column_name": "farm_name",
+      "description": "农场名称",
+      "aliases": [
+        "农场"
+      ]
+    },
+    {
+      "table_name": "dim_plot",
+      "column_name": "plot_name",
+      "description": "地块名称",
+      "aliases": [
+        "地块"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各农场的总产量",
+      "sql": "SELECT fm.farm_name AS \"农场\", ROUND(SUM(f.yield_kg), 1) AS \"总产量\" FROM fact_harvest f LEFT JOIN dim_farm fm ON fm.farm_id = f.farm_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各作物的种植收入",
+      "sql": "SELECT f.crop AS \"作物\", ROUND(SUM(f.revenue_yuan), 2) AS \"种植收入\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年种植成本",
+      "sql": "SELECT ROUND(SUM(f.cost_yuan), 2) AS \"种植成本\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年总产量",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", ROUND(SUM(f.yield_kg), 1) AS \"总产量\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年有机种植的种植收入",
+      "sql": "SELECT ROUND(SUM(f.revenue_yuan), 2) AS \"种植收入\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.organic_flag = 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年优等果总产量",
+      "sql": "SELECT ROUND(SUM(f.yield_kg), 1) AS \"总产量\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.quality_rate >= 90",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-agriculture",
+  "name": "农业种植业务插件",
+  "version": "1.0.0",
+  "description": "第九个业务场景：5 个农场、12 个地块、6 种作物、276 条月度种植记录；验证产量/成本/收入分析、墒情 API 与农场/地块子模块。",
+  "datasource_id": "ds-agriculture"
+}

@@ -1,0 +1,80 @@
+{
+  "id": "plugin-agriculture",
+  "name": "农业种植业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第九个业务场景：5 个农场、12 个地块、6 种作物、276 条月度种植记录；验证产量/成本/收入分析、墒情 API 与农场/地块子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-agriculture",
+      "name": "插件数据源 · 农业种植业务插件",
+      "file": "plugin-agriculture.db",
+      "description": "由 plugins/agriculture/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_farm",
+        "file": "data/dim_farm.csv"
+      },
+      {
+        "name": "dim_plot",
+        "file": "data/dim_plot.csv"
+      },
+      {
+        "name": "fact_harvest",
+        "file": "data/fact_harvest.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "farm",
+      "name": "农场档案",
+      "type": "entity",
+      "entity_type": "农场",
+      "route": "/sub/farm/{id}",
+      "description": "农场档案、面积与月度种植记录"
+    },
+    {
+      "id": "plot",
+      "name": "地块档案",
+      "type": "entity",
+      "entity_type": "地块",
+      "route": "/sub/plot/{id}",
+      "description": "地块档案、作物土壤与月度种植记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_agriculture_soil": {
+      "kind": "sql",
+      "params": [
+        "farm"
+      ],
+      "sql": "SELECT fm.farm_id, fm.farm_name, fm.city, fm.farm_type, (SELECT ROUND(SUM(f.water_m3), 1) FROM fact_harvest f WHERE f.farm_id = fm.farm_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS water_2026, (SELECT ROUND(SUM(f.yield_kg), 1) FROM fact_harvest f WHERE f.farm_id = fm.farm_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS yield_2026, (SELECT ROUND(AVG(f.quality_rate), 2) FROM fact_harvest f WHERE f.farm_id = fm.farm_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS quality_rate_2026 FROM dim_farm fm WHERE fm.farm_name = {farm} OR fm.farm_id = {farm} LIMIT 1"
+    },
+    "plugin_agriculture_farm": {
+      "kind": "sql",
+      "params": [
+        "farm"
+      ],
+      "sql": "SELECT fm.farm_id, fm.farm_name, fm.city, fm.farm_type, fm.area_mu, (SELECT ROUND(SUM(f.yield_kg), 1) FROM fact_harvest f WHERE f.farm_id = fm.farm_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS yield_2026, (SELECT ROUND(SUM(f.revenue_yuan), 2) FROM fact_harvest f WHERE f.farm_id = fm.farm_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026 FROM dim_farm fm WHERE fm.farm_name = {farm} OR fm.farm_id = {farm} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "农业种植",
+    "tags": [
+      "农场",
+      "地块",
+      "作物",
+      "墒情"
+    ],
+    "highlights": [
+      "5 个农场 / 12 个地块",
+      "276 条月度种植记录",
+      "9 题闭卷基准",
+      "农场与地块双子模块"
+    ]
+  }
+}

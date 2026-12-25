@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各学校的平均分",
+    "expected_sql": "SELECT s.school_name AS \"学校\", ROUND(AVG(f.avg_score), 1) AS \"平均分\" FROM fact_exam f LEFT JOIN dim_school s ON s.school_id = f.school_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各科目的及格率",
+    "expected_sql": "SELECT f.subject AS \"科目\", ROUND(SUM(f.pass_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2) AS \"及格率\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年优秀率",
+    "expected_sql": "SELECT ROUND(SUM(f.excellent_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2) AS \"优秀率\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "按月统计2026年平均分",
+    "expected_sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", ROUND(AVG(f.avg_score), 1) AS \"平均分\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年高中学生人次",
+    "expected_sql": "SELECT SUM(f.student_count) AS \"学生人次\" FROM fact_exam f LEFT JOIN dim_school s ON s.school_id = f.school_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND s.school_type = '高中'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年主科平均分",
+    "expected_sql": "SELECT ROUND(AVG(f.avg_score), 1) AS \"平均分\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.subject IN ('语文','数学','英语')",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各年级的学生人次",
+    "expected_sql": "SELECT c.grade AS \"年级\", SUM(f.student_count) AS \"学生人次\" FROM fact_exam f LEFT JOIN dim_class c ON c.class_id = f.class_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "高一1班现在班级学情如何？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是及格率？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

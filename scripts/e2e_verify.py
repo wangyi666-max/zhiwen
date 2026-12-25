@@ -38,6 +38,20 @@ from mock_saml_idp import MockSAMLIdP  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 DEFAULT_SCREENSHOTS = ROOT / "data" / "e2e-screenshots"
+DIRECTORY_PACKS = [
+    "pack-energy", "pack-healthcare", "pack-education", "pack-tourism", "pack-agriculture",
+    "pack-logistics", "pack-community", "pack-restaurant", "pack-ecommerce",
+]
+SCENARIO_CASES = [
+    ("pack-healthcare", "2026年各医院的门诊人次", "门诊人次", "24-scenario-healthcare"),
+    ("pack-education", "2026年各学校的平均分", "平均分", "25-scenario-education"),
+    ("pack-tourism", "2026年各景区的游客人次", "游客人次", "26-scenario-tourism"),
+    ("pack-agriculture", "2026年各农场的总产量", "总产量", "27-scenario-agriculture"),
+    ("pack-logistics", "2026年各分拨中心的运单量", "运单量", "28-scenario-logistics"),
+    ("pack-community", "2026年各小区的物业费收入", "物业费收入", "29-scenario-community"),
+    ("pack-restaurant", "2026年各门店的营业额", "营业额", "30-scenario-restaurant"),
+    ("pack-ecommerce", "2026年各主播的成交额", "成交额", "31-scenario-ecommerce"),
+]
 
 
 class Checker:
@@ -525,7 +539,8 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.check("capabilities >=6 systems", len(caps.get("systems", [])) >= 6)
     c.check("capabilities >=5 integration modes", len(caps.get("integration_modes", [])) >= 5)
     c.check("capabilities pack metrics >=24", caps.get("pack", {}).get("metrics", 0) >= 24)
-    c.check("capabilities plugins >=5", len(caps.get("plugins", [])) >= 5)
+    c.check("capabilities plugins >=13", len(caps.get("plugins", [])) >= 13)
+    c.check("capabilities scenarios ==13", caps.get("scenario_count") == 13 and len(caps.get("scenarios", [])) == 13)
     c.check("capabilities submodules >=2", len(caps.get("submodules", [])) >= 2)
     status, settings = client.json("GET", "/api/settings")
     c.eq("settings 200", status, 200)
@@ -679,7 +694,8 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.section("HTTP: plugins / generic submodules / data ingestion")
     status, plist = client.json("GET", "/api/plugins")
     pids = {p.get("id") for p in plist or []}
-    c.check("plugins list includes builtin + directory", status == 200 and {"plugin-transport", "plugin-retail", "plugin-maintenance", "plugin-gov", "plugin-energy"} <= pids, str(pids))
+    expected_plugins = {"plugin-transport", "plugin-retail", "plugin-maintenance", "plugin-gov", "plugin-energy", "plugin-healthcare", "plugin-education", "plugin-tourism", "plugin-agriculture", "plugin-logistics", "plugin-community", "plugin-restaurant", "plugin-ecommerce"}
+    c.check("plugins list includes 13 builtin + directory", status == 200 and expected_plugins <= pids, str(pids))
     status, pschema = client.json("GET", "/api/plugins/schema")
     c.check("plugin schema", status == 200 and "schema" in (pschema or {}) and "endpoints" in (pschema or {}))
     status, energy_metric = client.json("POST", "/api/ask", {"question": "2026年各园区的总能耗", "role_id": "all", "pack_id": "pack-energy"})
@@ -694,6 +710,29 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.check("generic submodule entities", status == 200 and any(e.get("id") == "P01" for e in sub_entities or []))
     status, sub_detail = client.json("GET", "/api/submodules/park/P01?pack_id=pack-energy")
     c.check("generic submodule detail", status == 200 and sub_detail.get("entity", {}).get("label") == "西安高新能源园" and bool(sub_detail.get("related")))
+    c.section("HTTP: scenario gallery / 13 scenarios")
+    status, scenarios = client.json("GET", "/api/scenarios")
+    c.check("scenario gallery 13", status == 200 and len(scenarios or []) == 13, str(scenarios)[:200])
+    cats = {s.get("category") for s in scenarios or []}
+    c.check("scenario categories cover life+industry", {"交通监管", "零售经营", "设备维保", "政务服务", "能源园区", "医疗健康", "教育校园", "文旅景区", "农业种植", "物流配送", "社区物业", "餐饮连锁", "直播电商"} <= cats, str(cats))
+    for pid in DIRECTORY_PACKS:
+        sc = next((s for s in scenarios or [] if s.get("id") == pid), {})
+        c.check(f"scenario {pid} metadata", sc.get("metrics", 0) >= 8 and sc.get("dimensions", 0) >= 4 and sc.get("benchmark_total") == 9 and bool(sc.get("submodules")), str(sc)[:160])
+        status, ev = client.json("POST", "/api/eval/run", {"mode": "local", "pack_id": pid}, timeout=180)
+        c.check(f"eval {pid} 9/9", status == 200 and ev.get("total") == 9 and ev.get("passed") == 9 and ev.get("accuracy") == 100.0, str(ev)[:160])
+        status, cases = client.json("GET", f"/api/eval/cases?pack_id={pid}")
+        api_q = next((x["question"] for x in cases or [] if x.get("expected_path") == "api"), "")
+        faq_q = next((x["question"] for x in cases or [] if x.get("expected_path") == "faq"), "")
+        status, api_msg = client.json("POST", "/api/ask", {"question": api_q, "role_id": "all", "pack_id": pid})
+        c.check(f"{pid} API route", status == 200 and api_msg.get("status") == "ok" and api_msg.get("path") == "api", str(api_msg)[:160])
+        status, faq_msg = client.json("POST", "/api/ask", {"question": faq_q, "role_id": "all", "pack_id": pid})
+        c.check(f"{pid} FAQ route", status == 200 and faq_msg.get("status") == "ok" and faq_msg.get("path") == "faq", str(faq_msg)[:160])
+        status, subs_p = client.json("GET", f"/api/submodules?pack_id={pid}")
+        sub = (subs_p or [{}])[0]
+        status, ents = client.json("GET", f"/api/submodules/{sub.get('id')}/entities?pack_id={pid}")
+        eid = (ents or [{}])[0].get("id")
+        status, detail = client.json("GET", f"/api/submodules/{sub.get('id')}/{eid}?pack_id={pid}")
+        c.check(f"{pid} submodule detail", status == 200 and bool(detail.get("entity", {}).get("label")), str(detail)[:160])
     csv_text = "region,amount,order_date\n西安,100,2026-01-05\n宝鸡,200,2026-01-06\n西安,150,2026-02-07\n"
     status, ingested = client.json("POST", "/api/datasources/ingest", {"name": "E2E 上传数据", "content": csv_text, "format": "csv", "activate": False})
     ingest_pid = ingested.get("pack_id") if isinstance(ingested, dict) else None
@@ -887,6 +926,37 @@ def run_browser_demo_chat(c: Checker, browser: Browser, base: str) -> None:
     browser.events.clear()
 
 
+def run_browser_scenarios(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: scenario gallery / 13 scenarios")
+    browser.goto(base + "/#/scenarios")
+    browser.wait_for("document.body.innerText.includes('场景中心 · 13 个业务场景')", 30)
+    browser.wait_for("document.querySelectorAll('.card').length >= 13", 20)
+    c.check("scenario gallery renders 13", browser.eval_js("document.body.innerText.includes('场景中心 · 13 个业务场景') && document.body.innerText.includes('医疗健康') && document.body.innerText.includes('直播电商')"))
+    c.check("scenario gallery no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("23-scenarios")
+    browser.events.clear()
+    browser.eval_js(js_click_button("2026年各医院的门诊人次"))
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-healthcare' && Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('门诊人次'))", 60)
+    c.check("scenario gallery sample question opens healthcare", browser.eval_js("document.querySelector('.pack-select').value === 'pack-healthcare' && Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('门诊人次'))"))
+    c.check("healthcare scenario no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("24-scenario-healthcare")
+    browser.events.clear()
+    for pid, q, expect, shot in SCENARIO_CASES[1:]:
+        browser.eval_js(f"""(() => {{ const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, {json.dumps(pid)}); el.dispatchEvent(new Event('change', {{ bubbles: true }})); return true; }})()""")
+        browser.wait_for(f"document.querySelector('.pack-select')?.value === {json.dumps(pid)}", 40)
+        browser.wait_for("document.querySelectorAll('.example-card').length >= 6", 30)
+        ask_in_page(browser, q, 1)
+        c.check(f"scenario {pid} answers in UI", browser.eval_js(f"Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes({json.dumps(expect)}))"))
+        c.check(f"scenario {pid} no console errors", not browser.errors(), str(browser.errors())[:300])
+        browser.screenshot(shot)
+        browser.events.clear()
+    browser.eval_js("""(() => { const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'pack-demo'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-demo'", 40)
+    browser.goto(base + "/#/chat")
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-demo'", 30)
+    c.check("scenario loop back to traffic", browser.eval_js("document.querySelector('.pack-select').value === 'pack-demo'"))
+
+
 def run_browser_host_pages(c: Checker, browser: Browser, base: str) -> None:
     c.section("Browser: dashboard / submodules / architecture")
     browser.goto(base + "/#/dashboard")
@@ -907,8 +977,9 @@ def run_browser_host_pages(c: Checker, browser: Browser, base: str) -> None:
     c.check("enterprise submodule no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.events.clear()
     browser.goto(base + "/#/arch")
-    browser.wait_for("document.body.innerText.includes('通用引擎能力地图')", 30)
+    browser.wait_for("document.body.innerText.includes('通用引擎能力地图') && document.body.innerText.includes('已加载业务包')", 30)
     c.check("architecture capability map", browser.eval_js("document.body.innerText.includes('已加载业务包') && document.body.innerText.includes('接入与交互层')"))
+    c.check("architecture scenario matrix", browser.eval_js("document.body.innerText.includes('场景矩阵') && document.body.innerText.includes('13 个业务场景')"))
     c.check("architecture no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.events.clear()
     browser.screenshot("06-architecture")
@@ -946,6 +1017,13 @@ def run_browser_admin(c: Checker, browser: Browser, base: str) -> None:
         errs = browser.errors()
         c.check(f"admin section {label} no console errors", not errs, str(errs)[:300])
         browser.events.clear()
+    browser.eval_js(js_click_button("插件与子模块", "document.querySelector('.subnav')"))
+    browser.wait_for("document.body.innerText.includes('13 个业务场景') && document.body.innerText.includes('plugin-healthcare') && document.body.innerText.includes('plugin-ecommerce')", 30)
+    c.check("admin plugins lists 13 scenarios", browser.eval_js("document.body.innerText.includes('plugin-healthcare') && document.body.innerText.includes('plugin-ecommerce')"))
+    browser.screenshot("32-admin-plugins")
+    browser.eval_js(js_click_button("数据接入", "document.querySelector('.subnav')"))
+    browser.wait_for("document.body.innerText.includes('数据接入')", 20)
+    browser.screenshot("33-admin-ingest")
     browser.eval_js(js_click_button("效果评测", "document.querySelector('.subnav')"))
     browser.wait_for("document.body.innerText.includes('效果评测（闭卷基准集）')", 20)
     browser.wait_for("document.body.innerText.includes('共 35 题')", 20)
@@ -1231,6 +1309,7 @@ def main() -> int:
                 c.skip("browser checks", str(exc))
         if browser:
             run_browser_demo_chat(c, browser, server1.base)
+            run_browser_scenarios(c, browser, server1.base)
             run_browser_host_pages(c, browser, server1.base)
             run_browser_admin(c, browser, server1.base)
             run_browser_embed_demo(c, browser, server1.base)

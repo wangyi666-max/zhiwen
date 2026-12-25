@@ -224,3 +224,27 @@ export type PluginMeta = {
   submodules?: SubmoduleMeta[];
   manifest?: any;
 };
+
+export type ScenarioItem = {
+  id: string;
+  pack_id: string;
+  plugin_id: string;
+  name: string;
+  description: string;
+  source: string;
+  category: string;
+  tags: string[];
+  highlights: string[];
+  metrics: number;
+  dimensions: number;
+  terms: number;
+  examples: number;
+  apis: number;
+  faqs: number;
+  roles: number;
+  submodules: SubmoduleMeta[];
+  benchmark_total: number;
+  last_eval: { total: number; passed: number; accuracy: number; routing_accuracy: number; created_at?: string } | null;
+  home_title: string;
+  home_examples: { q: string; tag?: string }[];
+};

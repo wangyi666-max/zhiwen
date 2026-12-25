@@ -1,0 +1,80 @@
+{
+  "id": "plugin-education",
+  "name": "教育校园业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第七个业务场景：5 所学校、12 个班级、6 个科目、1,656 条月度考试记录；验证成绩分析、班级学情 API 与学校/班级子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-education",
+      "name": "插件数据源 · 教育校园业务插件",
+      "file": "plugin-education.db",
+      "description": "由 plugins/education/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_school",
+        "file": "data/dim_school.csv"
+      },
+      {
+        "name": "dim_class",
+        "file": "data/dim_class.csv"
+      },
+      {
+        "name": "fact_exam",
+        "file": "data/fact_exam.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "school",
+      "name": "学校档案",
+      "type": "entity",
+      "entity_type": "学校",
+      "route": "/sub/school/{id}",
+      "description": "学校档案、区域类型与月度考试记录"
+    },
+    {
+      "id": "class",
+      "name": "班级档案",
+      "type": "entity",
+      "entity_type": "班级",
+      "route": "/sub/class/{id}",
+      "description": "班级档案、年级班主任与月度考试记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_education_class": {
+      "kind": "sql",
+      "params": [
+        "class"
+      ],
+      "sql": "SELECT c.class_id, c.class_name, c.grade, s.school_name, (SELECT ROUND(AVG(f.avg_score), 1) FROM fact_exam f WHERE f.class_id = c.class_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS avg_score_2026, (SELECT ROUND(SUM(f.pass_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2) FROM fact_exam f WHERE f.class_id = c.class_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS pass_rate_2026, (SELECT ROUND(AVG(f.attendance_rate), 2) FROM fact_exam f WHERE f.class_id = c.class_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS attendance_rate_2026 FROM dim_class c LEFT JOIN dim_school s ON s.school_id = c.school_id WHERE c.class_name = {class} OR c.class_id = {class} LIMIT 1"
+    },
+    "plugin_education_school": {
+      "kind": "sql",
+      "params": [
+        "school"
+      ],
+      "sql": "SELECT s.school_id, s.school_name, s.district, s.school_type, s.students, (SELECT ROUND(AVG(f.avg_score), 1) FROM fact_exam f WHERE f.school_id = s.school_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS avg_score_2026, (SELECT ROUND(SUM(f.pass_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2) FROM fact_exam f WHERE f.school_id = s.school_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS pass_rate_2026 FROM dim_school s WHERE s.school_name = {school} OR s.school_id = {school} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "教育校园",
+    "tags": [
+      "学校",
+      "成绩",
+      "班级",
+      "出勤"
+    ],
+    "highlights": [
+      "5 所学校 / 12 个班级",
+      "1,656 条月度考试记录",
+      "9 题闭卷基准",
+      "学校与班级双子模块"
+    ]
+  }
+}

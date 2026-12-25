@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各门店的营业额",
+    "expected_sql": "SELECT s.store_name AS \"门店\", ROUND(SUM(f.revenue_yuan), 2) AS \"营业额\" FROM fact_order f LEFT JOIN dim_store s ON s.store_id = f.store_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各菜品品类的订单数",
+    "expected_sql": "SELECT d.category AS \"菜品品类\", SUM(f.orders) AS \"订单数\" FROM fact_order f LEFT JOIN dim_dish d ON d.dish_id = f.dish_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年食材成本",
+    "expected_sql": "SELECT ROUND(SUM(f.food_cost), 2) AS \"食材成本\" FROM fact_order f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年营业额",
+    "expected_sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", ROUND(SUM(f.revenue_yuan), 2) AS \"营业额\" FROM fact_order f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年外卖渠道的订单数",
+    "expected_sql": "SELECT SUM(f.orders) AS \"订单数\" FROM fact_order f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.channel = '外卖'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年堂食营业额",
+    "expected_sql": "SELECT ROUND(SUM(f.revenue_yuan), 2) AS \"营业额\" FROM fact_order f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.channel = '堂食'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各渠道的营业额",
+    "expected_sql": "SELECT f.channel AS \"渠道\", ROUND(SUM(f.revenue_yuan), 2) AS \"营业额\" FROM fact_order f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "西安钟楼旗舰店现在排队情况如何？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是翻台率？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

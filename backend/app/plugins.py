@@ -25,10 +25,10 @@ from . import apis, appdb, config, datasources, ingest, pack as pack_mod, sql_gu
 
 PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
 BUILTIN_PLUGINS: list[dict[str, Any]] = [
-    {"id": "plugin-transport", "name": "交通监管业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-demo", "description": "陕西省两客一危一重安全监测：6 张表、24 指标、15 维度、4 业务 API、35 题基准"},
-    {"id": "plugin-retail", "name": "零售经营业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-retail", "description": "零售经营分析：12 门店、30 商品、约 3 万条销售明细、13 题基准"},
-    {"id": "plugin-maintenance", "name": "设备维保业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-maintenance", "description": "制造业设备维保：4 车间、24 台设备、约 1,400 条维修工单、15 题基准"},
-    {"id": "plugin-gov", "name": "政务服务热线业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-gov", "description": "12345 政务服务热线：10 区县、10 部门、约 3,000 条工单、16 题基准"},
+    {"id": "plugin-transport", "name": "交通监管业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-demo", "description": "陕西省两客一危一重安全监测：6 张表、24 指标、15 维度、4 业务 API、35 题基准", "scenario": {"category": "交通监管", "tags": ["两客一危", "道路运输", "安全监测"], "highlights": ["24 指标 / 15 维度", "35 题闭卷基准", "车辆与企业双子模块", "监管大屏示例宿主"]}},
+    {"id": "plugin-retail", "name": "零售经营业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-retail", "description": "零售经营分析：12 门店、30 商品、约 3 万条销售明细、13 题基准", "scenario": {"category": "零售经营", "tags": ["门店", "商品", "销售"], "highlights": ["12 门店 / 30 商品", "13 题闭卷基准", "门店与商品双子模块"]}},
+    {"id": "plugin-maintenance", "name": "设备维保业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-maintenance", "description": "制造业设备维保：4 车间、24 台设备、约 1,400 条维修工单、15 题基准", "scenario": {"category": "设备维保", "tags": ["制造业", "设备", "维修工单"], "highlights": ["4 车间 / 24 台设备", "15 题闭卷基准", "设备与车间双子模块"]}},
+    {"id": "plugin-gov", "name": "政务服务热线业务包", "version": "1.0.0", "kind": "business-pack", "source": "builtin", "pack_id": "pack-gov", "description": "12345 政务服务热线：10 区县、10 部门、约 3,000 条工单、16 题基准", "scenario": {"category": "政务服务", "tags": ["12345", "热线", "工单"], "highlights": ["10 区县 / 10 部门", "16 题闭卷基准", "区县/部门/工单子模块"]}},
 ]
 
 PLUGIN_SCHEMA: dict[str, Any] = {
@@ -407,6 +407,39 @@ def list_plugins() -> list[dict[str, Any]]:
     return out
 
 
+def list_scenarios() -> list[dict[str, Any]]:
+    """Scenario gallery: every enabled pack with stats, submodules and benchmark state."""
+    out: list[dict[str, Any]] = []
+    for p in list_plugins():
+        if not p.get("enabled") or not p.get("pack_exists"):
+            continue
+        try:
+            pack = pack_mod.load_pack(p["pack_id"], tenant_id=tenant_mod.DEFAULT_TENANT)
+        except Exception:
+            continue
+        manifest = p.get("manifest") or {}
+        scenario = manifest.get("scenario") if isinstance(manifest.get("scenario"), dict) else {}
+        with appdb.db() as conn:
+            case_count = conn.execute("SELECT COUNT(*) FROM eval_cases WHERE pack_id = ?", (p["pack_id"],)).fetchone()[0]
+            last = conn.execute(
+                "SELECT total, passed, accuracy, routing_accuracy, created_at FROM eval_runs WHERE pack_id = ? AND tenant_id = ? ORDER BY id DESC LIMIT 1",
+                (p["pack_id"], tenant_mod.DEFAULT_TENANT),
+            ).fetchone()
+        out.append({
+            "id": p["pack_id"], "pack_id": p["pack_id"], "plugin_id": p["id"], "name": pack.name,
+            "description": pack.description, "source": p.get("source") or "builtin", "enabled": True,
+            "category": scenario.get("category") or "业务场景", "tags": scenario.get("tags") or [],
+            "highlights": scenario.get("highlights") or [],
+            "metrics": len(pack.metrics), "dimensions": len(pack.dimensions), "terms": len(pack.terms),
+            "examples": len(pack.examples), "apis": len(pack.apis), "faqs": len(pack.faqs), "roles": len(pack.roles),
+            "submodules": p.get("submodules") or [], "benchmark_total": case_count,
+            "last_eval": dict(last) if last else None,
+            "home_title": pack.routing.get("home_title") or pack.name,
+            "home_examples": (pack.routing.get("home_examples") or [])[:4],
+        })
+    return out
+
+
 def get_plugin(plugin_id: str) -> dict[str, Any] | None:
     row = _get_row(plugin_id)
     if not row:
@@ -475,6 +508,8 @@ def bootstrap() -> dict[str, Any]:
             "id": spec["id"], "name": spec["name"], "version": spec["version"], "kind": spec["kind"],
             "description": spec["description"], "pack_id": spec["pack_id"],
         }
+        if spec.get("scenario"):
+            manifest["scenario"] = spec["scenario"]
         _upsert_plugin({
             "id": spec["id"], "name": spec["name"], "version": spec["version"], "description": spec["description"],
             "kind": spec["kind"], "source": "builtin", "path": "", "pack_id": spec["pack_id"],

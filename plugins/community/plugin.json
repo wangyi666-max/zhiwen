@@ -1,0 +1,80 @@
+{
+  "id": "plugin-community",
+  "name": "社区物业业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第十一个业务场景：6 个小区、12 栋楼、276 条月度物业记录；验证物业费/收缴率/报修分析、小区服务台 API 与小区/楼栋子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-community",
+      "name": "插件数据源 · 社区物业业务插件",
+      "file": "plugin-community.db",
+      "description": "由 plugins/community/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_community",
+        "file": "data/dim_community.csv"
+      },
+      {
+        "name": "dim_building",
+        "file": "data/dim_building.csv"
+      },
+      {
+        "name": "fact_property",
+        "file": "data/fact_property.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "community",
+      "name": "小区档案",
+      "type": "entity",
+      "entity_type": "小区",
+      "route": "/sub/community/{id}",
+      "description": "小区档案、户数与月度物业记录"
+    },
+    {
+      "id": "building",
+      "name": "楼栋档案",
+      "type": "entity",
+      "entity_type": "楼栋",
+      "route": "/sub/building/{id}",
+      "description": "楼栋档案、楼层户数与月度物业记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_community_desk": {
+      "kind": "sql",
+      "params": [
+        "community"
+      ],
+      "sql": "SELECT c.community_id, c.community_name, c.district, c.households, (SELECT ROUND(SUM(f.fee_income) * 100.0 / NULLIF(SUM(f.fee_due), 0), 2) FROM fact_property f WHERE f.community_id = c.community_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS fee_rate_2026, (SELECT SUM(f.repair_orders) FROM fact_property f WHERE f.community_id = c.community_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS repair_orders_2026, (SELECT ROUND(AVG(f.satisfaction), 2) FROM fact_property f WHERE f.community_id = c.community_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS satisfaction_2026 FROM dim_community c WHERE c.community_name = {community} OR c.community_id = {community} LIMIT 1"
+    },
+    "plugin_community_profile": {
+      "kind": "sql",
+      "params": [
+        "community"
+      ],
+      "sql": "SELECT c.community_id, c.community_name, c.district, c.built_year, c.households, (SELECT ROUND(SUM(f.fee_income), 2) FROM fact_property f WHERE f.community_id = c.community_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS fee_income_2026, (SELECT SUM(f.complaints) FROM fact_property f WHERE f.community_id = c.community_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS complaints_2026 FROM dim_community c WHERE c.community_name = {community} OR c.community_id = {community} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "社区物业",
+    "tags": [
+      "小区",
+      "物业",
+      "报修",
+      "缴费"
+    ],
+    "highlights": [
+      "6 个小区 / 12 栋楼",
+      "276 条月度物业记录",
+      "9 题闭卷基准",
+      "小区与楼栋双子模块"
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各农场的总产量",
+    "expected_sql": "SELECT fm.farm_name AS \"农场\", ROUND(SUM(f.yield_kg), 1) AS \"总产量\" FROM fact_harvest f LEFT JOIN dim_farm fm ON fm.farm_id = f.farm_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各作物的种植收入",
+    "expected_sql": "SELECT f.crop AS \"作物\", ROUND(SUM(f.revenue_yuan), 2) AS \"种植收入\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年种植成本",
+    "expected_sql": "SELECT ROUND(SUM(f.cost_yuan), 2) AS \"种植成本\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年总产量",
+    "expected_sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", ROUND(SUM(f.yield_kg), 1) AS \"总产量\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年有机种植的种植收入",
+    "expected_sql": "SELECT ROUND(SUM(f.revenue_yuan), 2) AS \"种植收入\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.organic_flag = 1",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年优等果总产量",
+    "expected_sql": "SELECT ROUND(SUM(f.yield_kg), 1) AS \"总产量\" FROM fact_harvest f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.quality_rate >= 90",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各城市的种植收入",
+    "expected_sql": "SELECT fm.city AS \"城市\", ROUND(SUM(f.revenue_yuan), 2) AS \"种植收入\" FROM fact_harvest f LEFT JOIN dim_farm fm ON fm.farm_id = f.farm_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "周至猕猴桃合作社现在墒情如何？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是亩均产量？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

@@ -7,7 +7,7 @@
 
 > 一个**业务无关**的对话式搜索与问数引擎 + 一个**独立管理后台**。业务差异全部通过「业务配置包」导入，不改引擎代码。
 > 一个入口同时检索**指标、实体、业务接口、知识文档、功能入口**；支持多轮追问、复合问题、指代与归因分析。
-> 内置四个业务包：陕西「两客一危一重」交通监管（24 指标）、零售经营分析（10 指标）、设备维保分析（制造业，12 指标）、政务服务热线分析（12345，12 指标）；另有 `plugins/energy` 目录插件（能源园区，8 指标）演示“放入插件即新增业务”。支持后台安装声明式插件、通用子模块运行时与 CSV/JSON 数据接入自动建模——**换包/放插件/传数据即换业务**。未配置大模型时自动使用本地确定性引擎，可完全离线运行。
+> 内置 4 个业务包：陕西「两客一危一重」交通监管（24 指标）、零售经营分析（10 指标）、设备维保分析（制造业，12 指标）、政务服务热线分析（12345，12 指标）；另有 9 个目录插件：能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商，共 **13 个业务场景**。支持场景中心、后台安装声明式插件、通用子模块运行时与 CSV/JSON 数据接入自动建模——**换包/放插件/传数据即换业务**。未配置大模型时自动使用本地确定性引擎，可完全离线运行。
 
 ![问数工作台](docs/screenshots/02-chat-answer-bar.png)
 
@@ -20,9 +20,9 @@
 - **独立搜索 API**：`POST /api/search` 只做多源检索，返回实体/指标/知识/功能/接口结果块，支持 `role_id` 行级过滤与 `pack_id` 切换，适合被宿主系统、IM 或 Agent 直接调用。
 - **企业嵌入 V2/V3**：`zhiwen-embed.js` SDK + `embed-demo.html` 向南科技示例宿主 + HMAC 签名嵌入令牌；支持 postMessage 提问/切角色/切包/跳转；`/api/messages/{id}/report` 导出 Markdown 报告；`/mcp` 提供只读 MCP 工具（search/ask/list_metrics/get_pack）。
 - **示例宿主**：监管大屏 + 车辆/企业子模块，演示「通用搜索入口 + 业务子模块」定位；问数结果中的深链可跳转到业务子模块。
-- **四个内置业务包 + 目录插件**：交通监管（6 表、1,500 车、60 企业、52,553 条报警）、零售经营（3 表、12 门店、30 商品、约 3 万条销售明细）、设备维保（3 表、4 车间、24 台设备、约 1,400 条维修工单）、政务服务热线（3 表、10 区县、10 部门、约 3,000 条热线工单），以及 `plugins/energy` 能源园区插件（4 园区、276 条月度能耗记录），顶部下拉即可切换。
-- **插件与子模块平台**：`plugins/<id>/plugin.json` 自动发现；后台「插件与子模块」可安装/启停/卸载声明式插件；子模块支持 entity / iframe / external，统一 `/sub/<子模块>/<实体>` 通用详情页与「子模块中心」；后台「数据接入」上传 CSV/JSON 自动建表并生成可编辑业务配置包。详见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)。
-- **架构说明**：见 [ARCHITECTURE.md](ARCHITECTURE.md)（一页看懂分层架构、四个内置包 + 插件平台、接入方式与新增行业步骤）；汇报材料见 [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)，插件接入见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)。
+- **13 个业务场景（4 内置 + 9 目录插件）**：交通监管（6 表、1,500 车、60 企业、52,553 条报警）、零售经营（12 门店、30 商品、约 3 万条销售明细）、设备维保（4 车间、24 台设备、约 1,400 条维修工单）、政务服务热线（10 区县、10 部门、约 3,000 条热线工单）；目录插件覆盖能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商。顶部下拉或「场景中心」一键切换，每个场景均带 9 题闭卷基准（内置包为 35/13/15/16 题）。
+- **场景中心与插件平台**：`/scenarios` 场景中心展示 13 个场景的分类、指标/维度、子模块、闭卷基准与示例问题直达；`plugins/<id>/plugin.json` 自动发现；后台「插件与子模块」可安装/启停/卸载声明式插件；子模块支持 entity / iframe / external，统一 `/sub/<子模块>/<实体>` 通用详情页与「子模块中心」；后台「数据接入」上传 CSV/JSON 自动建表并生成可编辑业务配置包。详见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md) 与 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)。
+- **架构说明**：见 [ARCHITECTURE.md](ARCHITECTURE.md)（一页看懂分层架构、13 个业务场景 + 插件平台、接入方式与新增行业步骤）；汇报材料见 [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)，插件接入见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)，同行竞品研究见 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)。
 
 ## 快速启动
 
@@ -68,7 +68,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 </details>
 
-- 首次启动会自动生成四个内置演示库（`data/demo_transport.db`、`data/demo_retail.db`、`data/demo_maintenance.db`、`data/demo_gov.db`）与应用库 `data/app.db`；目录插件 `plugins/energy` 会自动生成 `data/plugins/plugin-energy.db`；数据接入上传的库在 `data/uploads/`。`data/*.db`、`data/plugins/`、`data/uploads/` 均已被 `.gitignore` 忽略，不会进入版本库（原因见 [data/README.md](data/README.md)）。
+- 首次启动会自动生成四个内置演示库（`data/demo_transport.db`、`data/demo_retail.db`、`data/demo_maintenance.db`、`data/demo_gov.db`）与应用库 `data/app.db`；`plugins/` 下 9 个目录插件会自动生成 `data/plugins/plugin-*.db`；数据接入上传的库在 `data/uploads/`。`data/*.db`、`data/plugins/`、`data/uploads/` 均已被 `.gitignore` 忽略，不会进入版本库（原因见 [data/README.md](data/README.md)）。
 - 重置演示数据：Windows 运行 `.\scripts\reset-demo.ps1`，macOS/Linux 运行 `./scripts/reset-demo.sh`，或删除 `data/*.db` 后重启。
 - 开发模式（前后端热更新）：`.\scripts\dev.ps1`（后端 8000，前端 5173 代理到 8000）。
 - 接入大模型：管理后台 → 模型设置，或参考 [.env.example](.env.example) 设置环境变量；**不要把 Key 写进代码或提交到仓库**。
@@ -131,14 +131,14 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ## 核心特性
 
 - **通用搜索，不是单一路径问答**：同一句话同时检索指标、实体、接口、知识、功能入口，返回带相关度的多条结果；支持复合问题拆解、指代消解、归因分析、能力介绍。
-- **配置驱动、业务无关**：引擎代码不含任何行业词汇；内置交通、零售、设备维保、政务热线四个配置包，换包即换业务（`POST /api/packs/import` 可继续导入新行业）。
+- **配置驱动、业务无关**：引擎代码不含任何行业词汇；内置 4 个配置包 + 9 个目录插件共 13 个业务场景，换包/放插件即换业务（`POST /api/packs/import` 可继续导入新行业）。
 - **确定性优先**：高频问题走语义层 SQL 编译器（指标表达式 + 维度 + 术语规则 + 时间解析），不依赖模型猜口径；LLM 只做受控增强。
 - **可离线**：无大模型时，语义解析、综合搜索、路由、SQL 编译、图表推断、结论生成、归因分析、评测全部可运行。
 - **可解释**：每次问数记录候选路径、得分、阈值、规则命中、语义解析结果、结果块与最终 SQL（「溯源与依据」面板 + 审计日志）。
 - **可治理**：sqlglot AST 护栏（单条 SELECT、表白名单、禁 DDL/DML、自动 LIMIT、只读连接、超时中断）、行级规则注入（含实体检索与 LLM 路径校验）、列级脱敏、全量审计。
 - **反馈闭环**：点赞/点踩；「纠正 SQL」校验通过后一键回流为已验证示例；未答问题进入「能力缺口」，可转为示例或忽略。
-- **内置评测**：交通 35 题 + 零售 13 题 + 设备维保 15 题 + 政务热线 16 题 + 能源插件 9 题闭卷基准（执行准确率 + 路由准确率），本地确定性引擎基线均 **100%**；搜索/边界基准 16/16。
-- **通用引擎能力地图**：`GET /api/engine/capabilities` 与「方案架构」页展示 5 类能力域（理解与对话、搜索与检索、分析与执行、治理与运营、接入与开放）、8 个接入系统、7 种接入模式——一个通用引擎，服务多个业务系统。
+- **内置评测**：交通 35 题 + 零售 13 题 + 设备维保 15 题 + 政务热线 16 题 + 9 个目录插件各 9 题，共 **160 题闭卷基准**（执行准确率 + 路由准确率），本地确定性引擎基线均 **100%**；搜索/边界基准 16/16。
+- **通用引擎能力地图**：`GET /api/engine/capabilities` 与「方案架构」页展示 5 类能力域（理解与对话、搜索与检索、分析与执行、治理与运营、接入与开放）、9 个接入系统、7 种接入模式——一个通用引擎，服务多个业务系统。
 - **企业级边界（2.2.0）**：
   - **SSO**：OIDC Authorization Code + PKCE + JWKS/ID Token 校验；SAML 2.0 SP metadata/login/ACS 签名断言校验；HMAC 会话 Cookie；`ZHIWEN_AUTH_REQUIRED=1` 门禁；前端登录页/用户卡/退出。
   - **多租户**：`X-Tenant-Id` / 会话 / 嵌入令牌 / MCP token 租户上下文；配置包、会话、审计、缺口、评测、Action 全隔离；新租户自动克隆内置包与评测集。
@@ -146,10 +146,11 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
   - **Action 网关**：配置化写操作；申请 → 管理员审批 → 执行 → 回滚；幂等、HTTP handler/rollback、全链路审计；不暴露给问数/搜索/MCP；前端 `/actions` 页面。
   - **真实数据库/业务 API**：PostgreSQL 18.6、MariaDB 11.4.5 真实查询通过；达梦 `dm+dmPython` 方言适配（本机无达梦服务，未真实联调）；真实 HTTP 业务 API 测试通过。
   - **跨域 iframe / JimuReport**：不同 origin 宿主页 E2E 通过；`/jimu` 并排页 + 模拟报表服务 E2E 通过（真实 JimuReport Java/MySQL 部署需试点环境联调）。
-  - **真实 LLM E2E / 压测 / 移动端**：全量 `--with-real-llm` **262 项通过**；200 请求 / 20 并发 0 错误（12.0 QPS，P95 1.94s）；390×844 移动端 E2E 通过。
+  - **真实 LLM E2E / 压测 / 移动端**：真实 LLM 专项检查已通过（本轮 2.5.0 以本地确定性引擎全量验收）；200 请求 / 20 并发 0 错误（12.0 QPS，P95 1.94s）；390×844 移动端 E2E 通过。
 - **通用性扩展（2.3.0）**：新增设备维保（制造业）与政务服务热线（12345）两个完整内置业务包，四个包共用同一引擎/后台/评测；租户克隆改为按 `is_builtin` 动态克隆；TopN 支持「台」并修复维度名包含取值子串的解析问题。
 - **插件化平台（2.4.0）**：`plugins/<id>/plugin.json` 目录插件自动发现；后台安装声明式插件/启停/卸载/重载；通用子模块运行时（entity/iframe/external）与子模块中心；CSV/JSON 数据接入自动建模；`plugins/energy` 能源园区插件（9 题基准 100%）不改引擎代码。
-- **研究依据**：2026 同行与顶刊蒸馏见 [docs/01 第 7 节](docs/01-行业与文献研究.md)（AtScale 2026、dbt 2026 语义层基准、SMQ 语义层智能体、BIRD-Interact、DABstep、ThoughtSpot Spotter Semantics、Snowflake Cortex Analyst、Cube/dbt MCP 等）。
+- **场景中心与 13 场景（2.5.0）**：新增 `/scenarios` 场景中心与 `/api/scenarios`；新增 8 个目录插件（医疗、教育、文旅、农业、物流、物业、餐饮、直播电商），目录插件共 9 个、业务场景共 13 个；每个插件 9 题基准 100%，含 2 个业务 API、3 条 FAQ、3 条知识、3 个角色与双子模块；修复「各年级」被误判为「各年」的解析问题。
+- **研究依据**：2026 同行与顶刊蒸馏见 [docs/01 第 7 节](docs/01-行业与文献研究.md) 与 [docs/20 同行竞品深研](docs/20-同行竞品深研与能力对标.md)（AtScale 2026、dbt 2026 语义层基准、SMQ 语义层智能体、BIRD-Interact、DABstep、ThoughtSpot Spotter Semantics、Snowflake Cortex Analyst、Databricks Genie、Tableau Pulse、FineChatBI、观远、SwiftAgent、WrenAI/Vanna、Cube/dbt MCP 等）。
 
 ## 目录结构
 
@@ -186,16 +187,16 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     embed.py             嵌入令牌
     report.py            Markdown 报告
     mcp.py               只读 MCP JSON-RPC
-  tests/                 157 个 pytest 用例（156 passed + 1 skipped；含 1 个 MySQL 条件用例）
+  tests/                 160 个 pytest 用例（159 passed + 1 skipped；含 1 个 MySQL 条件用例）
 frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 子模块中心 / 通用子模块 / 示例宿主大屏 / 管理后台 / 方案架构 / Action 网关 / JimuReport 并排
   src/admin/             后台各配置与运营模块
 docs/                    项目式交付文档（研究、架构、PRD、API、评测、路线图、答辩、全流程复盘）
-  screenshots/           运行截图（30 张历史 + 22 张 E2E，E2E 位于 e2e/）
-plugins/                 目录插件（energy：plugin.json + pack.json + CSV + benchmark）
+  screenshots/           运行截图（30 张历史 + 33 张 E2E，E2E 位于 e2e/）
+plugins/                 目录插件（9 个：energy / healthcare / education / tourism / agriculture / logistics / community / restaurant / ecommerce）
 scripts/                 启动、开发、重置、基准生成、全链路 E2E、压测、mock OIDC/SAML、MCP stdio 桥接
 data/                    运行时数据（演示库、应用库；*.db 不进入 Git，见 data/README.md）
-.github/                 CI（后端测试 + 五套基准 + 前端构建）、Issue 模板、PR 模板
+.github/                 CI（后端测试 + 基准 + 前端构建）、Issue 模板、PR 模板
 CONTRIBUTING.md          贡献指南
 SECURITY.md              安全策略与密钥/数据红线
 CODE_OF_CONDUCT.md       行为准则
@@ -208,13 +209,14 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 156 passed + 1 skipped（未设置 MySQL 环境变量；设置 ZHIWEN_TEST_MYSQL_URL 后 157 passed；含真实 PostgreSQL）
-python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 88%（6838 statements / 832 missed）
+python -m pytest tests -q          # 159 passed + 1 skipped（未设置 MySQL 环境变量；设置 ZHIWEN_TEST_MYSQL_URL 后 160 passed；含真实 PostgreSQL）
+python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 88%（6860 statements / 831 missed）
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-maintenance'); print(r['accuracy'])"  # 设备维保 15 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-gov'); print(r['accuracy'])"       # 政务热线 16 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-energy'); print(r['accuracy'])"    # 能源插件 9 题 100%
+# 其余 8 个目录插件（healthcare/education/tourism/agriculture/logistics/community/restaurant/ecommerce）各 9 题，均 100%
 python -c "from app import evaluation; r = evaluation.run_search_eval(); print(r['accuracy'])"                                  # 搜索/边界 16 题 100%
 ```
 
@@ -228,13 +230,13 @@ backend/.venv/Scripts/python.exe scripts/e2e_verify.py
 backend/.venv/Scripts/python.exe scripts/load_test.py --requests 200 --workers 20
 ```
 
-E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、四个业务包 + 能源插件、搜索 API、五套基准与搜索评测、配置包导出/校验/快照/回滚/导入、插件列表/安装/启停/卸载、通用子模块、CSV 数据接入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；2.2.0 新增多租户隔离、Action 网关、MCP OAuth/SSE/stdio、跨域 iframe、JimuReport 并排、移动端、OIDC/SAML 浏览器登录；当前 **258 项检查全部通过**；全量 `--with-real-llm` **262 项全部通过**。
+E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、13 个业务场景（4 内置 + 9 目录插件）、场景中心、搜索 API、13 场景基准（160 题）与搜索评测、配置包导出/校验/快照/回滚/导入、插件列表/安装/启停/卸载、通用子模块、CSV 数据接入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；2.2.0 新增多租户隔离、Action 网关、MCP OAuth/SSE/stdio、跨域 iframe、JimuReport 并排、移动端、OIDC/SAML 浏览器登录；2.5.0 新增场景中心与 13 场景浏览器检查、8 个新场景截图、后台插件/数据接入截图；当前 **327 项检查全部通过**。
 
 > `mode='local'` 强制使用本地确定性引擎，不调用 LLM；不传 `mode` 时按后台当前引擎模式运行（未配置 LLM 自动回退本地）。
 
 ## 文档索引
 
-见 [docs/README.md](docs/README.md)。建议阅读顺序：`ARCHITECTURE.md` → `00-项目总览与交付清单` → `18-系统全景与汇报指南` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖` → `15-2026前沿研究与同行系统蒸馏` → `16-企业嵌入与V2V3升级` → `17-功能全景、模块化与全链路验收`。
+见 [docs/README.md](docs/README.md)。建议阅读顺序：`ARCHITECTURE.md` → `00-项目总览与交付清单` → `18-系统全景与汇报指南` → `01-行业与文献研究` → `02-JimuReport蒸馏与集成方案` → `04-总体架构设计` → `05-核心引擎设计` → `06-管理后台与业务配置包规范` → `11-演示脚本与答辩提纲` → `13-项目全流程复盘` → `14-通用性验证与测试覆盖` → `15-2026前沿研究与同行系统蒸馏` → `16-企业嵌入与V2V3升级` → `17-功能全景、模块化与全链路验收` → `19-插件化与通用接入` → `20-同行竞品深研与能力对标`。
 
 ## 项目全流程
 

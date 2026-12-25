@@ -1,0 +1,80 @@
+{
+  "id": "plugin-logistics",
+  "name": "物流配送业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第十个业务场景：6 个网点、12 条线路、276 条月度运单记录；验证运单/时效/准时率分析、网点运单概况 API 与网点/线路子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-logistics",
+      "name": "插件数据源 · 物流配送业务插件",
+      "file": "plugin-logistics.db",
+      "description": "由 plugins/logistics/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_hub",
+        "file": "data/dim_hub.csv"
+      },
+      {
+        "name": "dim_route",
+        "file": "data/dim_route.csv"
+      },
+      {
+        "name": "fact_shipment",
+        "file": "data/fact_shipment.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "hub",
+      "name": "网点档案",
+      "type": "entity",
+      "entity_type": "分拨中心",
+      "route": "/sub/hub/{id}",
+      "description": "网点档案、产能与月度运单记录"
+    },
+    {
+      "id": "route",
+      "name": "线路档案",
+      "type": "entity",
+      "entity_type": "线路",
+      "route": "/sub/route/{id}",
+      "description": "线路档案、起终点与月度运单记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_logistics_hub": {
+      "kind": "sql",
+      "params": [
+        "hub"
+      ],
+      "sql": "SELECT h.hub_id, h.hub_name, h.city, h.hub_type, h.capacity, (SELECT SUM(f.orders) FROM fact_shipment f WHERE f.hub_id = h.hub_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS orders_2026, (SELECT ROUND(SUM(f.revenue_yuan), 2) FROM fact_shipment f WHERE f.hub_id = h.hub_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026, (SELECT ROUND(SUM(f.on_time_count) * 100.0 / NULLIF(SUM(f.orders), 0), 2) FROM fact_shipment f WHERE f.hub_id = h.hub_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS on_time_rate_2026 FROM dim_hub h WHERE h.hub_name = {hub} OR h.hub_id = {hub} LIMIT 1"
+    },
+    "plugin_logistics_profile": {
+      "kind": "sql",
+      "params": [
+        "hub"
+      ],
+      "sql": "SELECT h.hub_id, h.hub_name, h.city, h.hub_type, h.capacity, (SELECT SUM(f.orders) FROM fact_shipment f WHERE f.hub_id = h.hub_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS orders_2026, (SELECT ROUND(SUM(f.revenue_yuan), 2) FROM fact_shipment f WHERE f.hub_id = h.hub_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026 FROM dim_hub h WHERE h.hub_name = {hub} OR h.hub_id = {hub} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "物流配送",
+    "tags": [
+      "物流",
+      "运单",
+      "时效",
+      "冷链"
+    ],
+    "highlights": [
+      "6 个网点 / 12 条线路",
+      "276 条月度运单记录",
+      "9 题闭卷基准",
+      "网点与线路双子模块"
+    ]
+  }
+}

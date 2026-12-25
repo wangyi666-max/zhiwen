@@ -1,0 +1,68 @@
+{
+  "id": "plugin-tourism",
+  "name": "文旅景区业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第八个业务场景：6 个景区、414 条月度客流记录；验证游客/门票/二次消费分析、景区实时客流 API 与景区子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-tourism",
+      "name": "插件数据源 · 文旅景区业务插件",
+      "file": "plugin-tourism.db",
+      "description": "由 plugins/tourism/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_scenic",
+        "file": "data/dim_scenic.csv"
+      },
+      {
+        "name": "fact_tourism",
+        "file": "data/fact_tourism.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "scenic",
+      "name": "景区档案",
+      "type": "entity",
+      "entity_type": "景区",
+      "route": "/sub/scenic/{id}",
+      "description": "景区档案、等级门票与月度客流记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_tourism_flow": {
+      "kind": "sql",
+      "params": [
+        "scenic"
+      ],
+      "sql": "SELECT s.scenic_id, s.scenic_name, s.city, s.level, (SELECT SUM(f.visitors) FROM fact_tourism f WHERE f.scenic_id = s.scenic_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS visitors_2026, (SELECT SUM(f.visitors) FROM fact_tourism f WHERE f.scenic_id = s.scenic_id AND f.stat_date >= '2026-11-01') AS latest_visitors, (SELECT ROUND(AVG(f.hotel_occupancy), 2) FROM fact_tourism f WHERE f.scenic_id = s.scenic_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS hotel_occupancy_2026 FROM dim_scenic s WHERE s.scenic_name = {scenic} OR s.scenic_id = {scenic} LIMIT 1"
+    },
+    "plugin_tourism_profile": {
+      "kind": "sql",
+      "params": [
+        "scenic"
+      ],
+      "sql": "SELECT s.scenic_id, s.scenic_name, s.city, s.level, s.area_km2, s.ticket_price, (SELECT SUM(f.visitors) FROM fact_tourism f WHERE f.scenic_id = s.scenic_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS visitors_2026, (SELECT ROUND(SUM(f.ticket_revenue + f.secondary_revenue), 2) FROM fact_tourism f WHERE f.scenic_id = s.scenic_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026 FROM dim_scenic s WHERE s.scenic_name = {scenic} OR s.scenic_id = {scenic} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "文旅景区",
+    "tags": [
+      "景区",
+      "客流",
+      "门票",
+      "酒店"
+    ],
+    "highlights": [
+      "6 个景区 / 414 条月度记录",
+      "9 题闭卷基准",
+      "景区实时客流 API",
+      "景区档案子模块"
+    ]
+  }
+}

@@ -1,0 +1,835 @@
+{
+  "metrics": [
+    {
+      "name": "游客人次",
+      "aliases": [
+        "游客人次",
+        "游客量",
+        "接待人次",
+        "客流量"
+      ],
+      "description": "景区接待游客人次",
+      "expression": "SUM(f.visitors)",
+      "base_table": "fact_tourism",
+      "format": "integer",
+      "unit": "人次",
+      "sort_no": 1
+    },
+    {
+      "name": "门票收入",
+      "aliases": [
+        "门票收入",
+        "门票销售额",
+        "票务收入"
+      ],
+      "description": "景区门票收入合计（元）",
+      "expression": "ROUND(SUM(f.ticket_revenue), 2)",
+      "base_table": "fact_tourism",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 2
+    },
+    {
+      "name": "二次消费收入",
+      "aliases": [
+        "二次消费收入",
+        "二次消费",
+        "园内消费"
+      ],
+      "description": "餐饮、住宿、文创等二次消费收入",
+      "expression": "ROUND(SUM(f.secondary_revenue), 2)",
+      "base_table": "fact_tourism",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 3
+    },
+    {
+      "name": "旅游总收入",
+      "aliases": [
+        "旅游总收入",
+        "文旅收入",
+        "总收入"
+      ],
+      "description": "门票收入与二次消费收入合计",
+      "expression": "ROUND(SUM(f.ticket_revenue + f.secondary_revenue), 2)",
+      "base_table": "fact_tourism",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 4
+    },
+    {
+      "name": "平均入住率",
+      "aliases": [
+        "平均入住率",
+        "酒店入住率",
+        "入住率"
+      ],
+      "description": "周边酒店平均入住率",
+      "expression": "ROUND(AVG(f.hotel_occupancy), 2)",
+      "base_table": "fact_tourism",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 5
+    },
+    {
+      "name": "人均消费",
+      "aliases": [
+        "人均消费",
+        "客单价",
+        "游客人均消费"
+      ],
+      "description": "旅游总收入 ÷ 游客人次",
+      "expression": "ROUND(SUM(f.ticket_revenue + f.secondary_revenue) / NULLIF(SUM(f.visitors), 0), 2)",
+      "base_table": "fact_tourism",
+      "format": "decimal",
+      "unit": "元",
+      "sort_no": 6
+    },
+    {
+      "name": "游客满意度",
+      "aliases": [
+        "游客满意度",
+        "满意度",
+        "景区满意度"
+      ],
+      "description": "游客满意度平均分（1-5）",
+      "expression": "ROUND(AVG(f.satisfaction), 2)",
+      "base_table": "fact_tourism",
+      "format": "decimal",
+      "unit": "分",
+      "sort_no": 7
+    },
+    {
+      "name": "记录数",
+      "aliases": [
+        "记录数",
+        "客流记录数",
+        "条数"
+      ],
+      "description": "月度客流记录条数",
+      "expression": "COUNT(f.record_id)",
+      "base_table": "fact_tourism",
+      "format": "integer",
+      "unit": "条",
+      "sort_no": 8
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "景区",
+      "aliases": [
+        "景区",
+        "景点",
+        "景区名称"
+      ],
+      "column_ref": "s.scenic_name",
+      "kind": "entity",
+      "values": [
+        "秦始皇兵马俑",
+        "华山风景名胜区",
+        "大雁塔·大唐芙蓉园",
+        "法门寺文化景区",
+        "黄帝陵景区",
+        "壶口瀑布"
+      ],
+      "value_aliases": {
+        "兵马俑": "秦始皇兵马俑",
+        "华山": "华山风景名胜区",
+        "大唐芙蓉园": "大雁塔·大唐芙蓉园"
+      },
+      "description": "景区名称",
+      "sort_no": 1
+    },
+    {
+      "name": "城市",
+      "aliases": [
+        "城市",
+        "地市",
+        "所在城市"
+      ],
+      "column_ref": "s.city",
+      "kind": "category",
+      "values": [
+        "西安",
+        "渭南",
+        "宝鸡",
+        "延安"
+      ],
+      "value_aliases": {
+        "西安市": "西安",
+        "渭南市": "渭南",
+        "宝鸡市": "宝鸡",
+        "延安市": "延安"
+      },
+      "description": "景区所在城市",
+      "sort_no": 2
+    },
+    {
+      "name": "景区等级",
+      "aliases": [
+        "景区等级",
+        "等级",
+        "A级"
+      ],
+      "column_ref": "s.level",
+      "kind": "category",
+      "values": [
+        "5A",
+        "4A"
+      ],
+      "value_aliases": {},
+      "description": "景区质量等级",
+      "sort_no": 3
+    },
+    {
+      "name": "客源地",
+      "aliases": [
+        "客源地",
+        "来源地",
+        "游客来源"
+      ],
+      "column_ref": "f.source_region",
+      "kind": "category",
+      "values": [
+        "省内",
+        "省外",
+        "境外"
+      ],
+      "value_aliases": {},
+      "description": "游客来源区域",
+      "sort_no": 4
+    }
+  ],
+  "joins": [
+    {
+      "alias": "s",
+      "table_name": "dim_scenic",
+      "join_type": "LEFT JOIN",
+      "on_clause": "s.scenic_id = {base}.scenic_id",
+      "base_tables": [
+        "fact_tourism"
+      ],
+      "sort_no": 1
+    }
+  ],
+  "terms": [
+    {
+      "name": "5A景区",
+      "aliases": [
+        "5A景区",
+        "5A级景区",
+        "五A景区"
+      ],
+      "description": "国家 5A 级旅游景区",
+      "apply_kind": "filter",
+      "apply_value": "s.level = '5A'",
+      "sort_no": 1
+    },
+    {
+      "name": "省外游客",
+      "aliases": [
+        "省外游客",
+        "外省游客"
+      ],
+      "description": "客源地为省外的游客",
+      "apply_kind": "filter",
+      "apply_value": "f.source_region = '省外'",
+      "sort_no": 2
+    },
+    {
+      "name": "高入住率",
+      "aliases": [
+        "高入住率",
+        "入住率高"
+      ],
+      "description": "酒店入住率不低于 80%",
+      "apply_kind": "filter",
+      "apply_value": "f.hotel_occupancy >= 80",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "景区实时客流",
+      "aliases": [
+        "实时客流",
+        "当前客流",
+        "现在客流",
+        "景区客流",
+        "客流"
+      ],
+      "description": "查询景区当前客流与 2026 年接待概况",
+      "method": "GET",
+      "url": "mock://plugin_tourism_flow?scenic={scenic}",
+      "params": [
+        {
+          "name": "scenic",
+          "type": "string",
+          "required": true,
+          "source": "scenic",
+          "value": "label",
+          "description": "景区名称，如 秦始皇兵马俑"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "scenic_name",
+          "desc": "景区"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "level",
+          "desc": "等级"
+        },
+        {
+          "name": "visitors_2026",
+          "desc": "2026年游客人次"
+        },
+        {
+          "name": "latest_visitors",
+          "desc": "本月游客人次"
+        },
+        {
+          "name": "hotel_occupancy_2026",
+          "desc": "2026年平均入住率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/scenic/{scenic_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "景区档案",
+      "aliases": [
+        "景区档案",
+        "景区信息",
+        "景区资料",
+        "景区详情"
+      ],
+      "description": "查询景区基础档案与 2026 年经营概况",
+      "method": "GET",
+      "url": "mock://plugin_tourism_profile?scenic={scenic}",
+      "params": [
+        {
+          "name": "scenic",
+          "type": "string",
+          "required": true,
+          "source": "scenic",
+          "value": "label",
+          "description": "景区名称，如 秦始皇兵马俑"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "scenic_name",
+          "desc": "景区"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "level",
+          "desc": "等级"
+        },
+        {
+          "name": "area_km2",
+          "desc": "面积(km²)"
+        },
+        {
+          "name": "ticket_price",
+          "desc": "门票价格(元)"
+        },
+        {
+          "name": "visitors_2026",
+          "desc": "2026年游客人次"
+        },
+        {
+          "name": "revenue_2026",
+          "desc": "2026年旅游总收入(元)"
+        }
+      ],
+      "deep_link_template": "/sub/scenic/{scenic_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是旅游总收入？",
+      "answer": "旅游总收入 = 门票收入 + 二次消费收入（餐饮、住宿、文创等），反映景区综合经营能力。",
+      "aliases": [
+        "旅游总收入怎么算",
+        "旅游总收入口径"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "人均消费怎么算？",
+      "answer": "人均消费 = 旅游总收入 ÷ 游客人次，用于衡量每位游客的平均消费水平。",
+      "aliases": [
+        "人均消费口径",
+        "客单价怎么算"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "文旅数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 6 个景区、414 条月度客流记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "文旅数据说明",
+        "景区数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_tourism": "f"
+    },
+    "time_columns": {
+      "fact_tourism": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "游客人次",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.record_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "s.scenic_name",
+        "label": "景区"
+      },
+      {
+        "column_ref": "s.city",
+        "label": "城市"
+      },
+      {
+        "column_ref": "s.level",
+        "label": "等级"
+      },
+      {
+        "column_ref": "f.source_region",
+        "label": "客源地"
+      },
+      {
+        "column_ref": "f.visitors",
+        "label": "游客人次"
+      },
+      {
+        "column_ref": "f.ticket_revenue",
+        "label": "门票收入(元)"
+      },
+      {
+        "column_ref": "f.secondary_revenue",
+        "label": "二次消费收入(元)"
+      },
+      {
+        "column_ref": "f.hotel_occupancy",
+        "label": "入住率(%)"
+      },
+      {
+        "column_ref": "f.satisfaction",
+        "label": "满意度"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-FLOW",
+        "name": "景区客流类问题优先走业务 API",
+        "when_keywords": [
+          "客流",
+          "现在",
+          "当前",
+          "实时"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "实时客流不在分析库中"
+      }
+    ],
+    "home_title": "文旅景区问数",
+    "home_subtitle": "第八个业务场景以目录插件方式放入 plugins/tourism：6 个景区、414 条月度客流记录，支持游客、门票、二次消费、入住率与景区实时客流 API。",
+    "home_hint": "试试：2026年各景区的游客人次 / 2026年各城市的旅游总收入 / 秦始皇兵马俑现在客流如何 / 什么是旅游总收入？",
+    "home_examples": [
+      {
+        "q": "2026年各景区的游客人次",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各城市的旅游总收入",
+        "tag": "城市 · 分组"
+      },
+      {
+        "q": "2026年门票收入",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年游客人次",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年5A景区游客人次",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年省外游客人次",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年各客源地的游客人次",
+        "tag": "客源地 · 分组"
+      },
+      {
+        "q": "秦始皇兵马俑现在客流如何？",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是旅游总收入？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "景区",
+        "table": "dim_scenic",
+        "id_column": "scenic_id",
+        "label_column": "scenic_name",
+        "param_key": "scenic",
+        "pronouns": [
+          "这个景区",
+          "该景区"
+        ],
+        "search_columns": "scenic_name",
+        "filter_column_ref": "s.scenic_name",
+        "detail_route": "/sub/scenic/{id}",
+        "description": "景区档案：城市、等级、面积、门票与月度客流记录",
+        "display_columns": [
+          {
+            "column": "city",
+            "label": "城市"
+          },
+          {
+            "column": "level",
+            "label": "等级"
+          },
+          {
+            "column": "area_km2",
+            "label": "面积(km²)"
+          },
+          {
+            "column": "ticket_price",
+            "label": "门票价格(元)"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_tourism",
+            "foreign_key": "scenic_id",
+            "label": "月度客流记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "source_region",
+                "label": "客源地"
+              },
+              {
+                "column": "visitors",
+                "label": "游客人次"
+              },
+              {
+                "column": "ticket_revenue",
+                "label": "门票收入(元)"
+              },
+              {
+                "column": "secondary_revenue",
+                "label": "二次消费收入(元)"
+              },
+              {
+                "column": "hotel_occupancy",
+                "label": "入住率(%)"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "tk1",
+        "title": "旅游总收入口径",
+        "content": "旅游总收入 = 门票收入 + 二次消费收入（餐饮、住宿、文创等）。",
+        "tags": [
+          "旅游总收入",
+          "口径"
+        ],
+        "source": "文旅口径"
+      },
+      {
+        "id": "tk2",
+        "title": "人均消费口径",
+        "content": "人均消费 = 旅游总收入 ÷ 游客人次。",
+        "tags": [
+          "人均消费",
+          "口径"
+        ],
+        "source": "文旅口径"
+      },
+      {
+        "id": "tk3",
+        "title": "文旅插件数据范围",
+        "content": "合成演示数据：6 个景区、414 条月度客流记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "景区档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "文旅"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "景区",
+      "城市",
+      "景区等级",
+      "客源地"
+    ],
+    "submodules": [
+      {
+        "id": "scenic",
+        "name": "景区档案",
+        "type": "entity",
+        "entity_type": "景区",
+        "route": "/sub/scenic/{id}",
+        "description": "景区档案、等级门票与月度客流记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部景区",
+      "description": "可查看全部景区数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "scenic1",
+      "name": "秦始皇兵马俑管理员",
+      "description": "仅可见秦始皇兵马俑（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "s.scenic_name",
+          "value": "秦始皇兵马俑",
+          "label": "秦始皇兵马俑"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_tourism",
+      "description": "景区月度客流事实表",
+      "aliases": [
+        "客流",
+        "旅游",
+        "门票"
+      ]
+    },
+    {
+      "table_name": "dim_scenic",
+      "description": "景区维度表",
+      "aliases": [
+        "景区",
+        "景点"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_tourism",
+      "column_name": "visitors",
+      "description": "游客人次",
+      "aliases": [
+        "游客人次",
+        "客流"
+      ]
+    },
+    {
+      "table_name": "fact_tourism",
+      "column_name": "ticket_revenue",
+      "description": "门票收入",
+      "aliases": [
+        "门票收入"
+      ]
+    },
+    {
+      "table_name": "fact_tourism",
+      "column_name": "secondary_revenue",
+      "description": "二次消费收入",
+      "aliases": [
+        "二次消费收入"
+      ]
+    },
+    {
+      "table_name": "fact_tourism",
+      "column_name": "hotel_occupancy",
+      "description": "入住率",
+      "aliases": [
+        "入住率"
+      ]
+    },
+    {
+      "table_name": "dim_scenic",
+      "column_name": "scenic_name",
+      "description": "景区名称",
+      "aliases": [
+        "景区"
+      ]
+    },
+    {
+      "table_name": "dim_scenic",
+      "column_name": "city",
+      "description": "城市",
+      "aliases": [
+        "城市"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各景区的游客人次",
+      "sql": "SELECT s.scenic_name AS \"景区\", SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f LEFT JOIN dim_scenic s ON s.scenic_id = f.scenic_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各城市的旅游总收入",
+      "sql": "SELECT s.city AS \"城市\", ROUND(SUM(f.ticket_revenue + f.secondary_revenue), 2) AS \"旅游总收入\" FROM fact_tourism f LEFT JOIN dim_scenic s ON s.scenic_id = f.scenic_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年门票收入",
+      "sql": "SELECT ROUND(SUM(f.ticket_revenue), 2) AS \"门票收入\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年游客人次",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年5A景区游客人次",
+      "sql": "SELECT SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f LEFT JOIN dim_scenic s ON s.scenic_id = f.scenic_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND s.level = '5A'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年省外游客人次",
+      "sql": "SELECT SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.source_region = '省外'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-tourism",
+  "name": "文旅景区业务插件",
+  "version": "1.0.0",
+  "description": "第八个业务场景：6 个景区、414 条月度客流记录；验证游客/门票/二次消费分析、景区实时客流 API 与景区子模块。",
+  "datasource_id": "ds-tourism"
+}

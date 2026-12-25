@@ -1,0 +1,81 @@
+{
+  "id": "plugin-healthcare",
+  "name": "医疗门诊业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第六个业务场景：5 家医院、10 个科室、1,150 条月度就诊记录；验证医疗门诊问数、科室候诊 API 与医院/科室子模块。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-healthcare",
+      "name": "插件数据源 · 医疗门诊业务插件",
+      "file": "plugin-healthcare.db",
+      "description": "由 plugins/healthcare/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_hospital",
+        "file": "data/dim_hospital.csv"
+      },
+      {
+        "name": "dim_department",
+        "file": "data/dim_department.csv"
+      },
+      {
+        "name": "fact_visit",
+        "file": "data/fact_visit.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "hospital",
+      "name": "医院档案",
+      "type": "entity",
+      "entity_type": "医院",
+      "route": "/sub/hospital/{id}",
+      "description": "医院档案、等级床位与月度就诊记录"
+    },
+    {
+      "id": "department",
+      "name": "科室档案",
+      "type": "entity",
+      "entity_type": "科室",
+      "route": "/sub/department/{id}",
+      "description": "科室档案、医生数与月度就诊记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_healthcare_wait": {
+      "kind": "sql",
+      "params": [
+        "hospital",
+        "dept"
+      ],
+      "sql": "SELECT h.hospital_id, h.hospital_name, dp.dept_id, dp.dept_name, (SELECT ROUND(AVG(f.wait_minutes), 1) FROM fact_visit f WHERE f.hospital_id = h.hospital_id AND f.dept_id = dp.dept_id AND f.stat_date >= '2026-11-01') AS avg_wait_minutes, (SELECT SUM(f.visits) FROM fact_visit f WHERE f.hospital_id = h.hospital_id AND f.dept_id = dp.dept_id AND f.stat_date >= '2026-11-01') AS latest_visits FROM dim_hospital h JOIN dim_department dp ON 1 = 1 WHERE h.hospital_name = {hospital} AND dp.dept_name = {dept} LIMIT 1"
+    },
+    "plugin_healthcare_profile": {
+      "kind": "sql",
+      "params": [
+        "hospital"
+      ],
+      "sql": "SELECT h.hospital_id, h.hospital_name, h.city, h.level, h.beds, (SELECT SUM(f.visits) FROM fact_visit f WHERE f.hospital_id = h.hospital_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS visits_2026, (SELECT ROUND(SUM(f.revenue), 2) FROM fact_visit f WHERE f.hospital_id = h.hospital_id AND f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01') AS revenue_2026 FROM dim_hospital h WHERE h.hospital_name = {hospital} OR h.hospital_id = {hospital} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "医疗健康",
+    "tags": [
+      "医院",
+      "门诊",
+      "医保",
+      "候诊"
+    ],
+    "highlights": [
+      "5 家医院 / 10 个科室",
+      "1,150 条月度就诊记录",
+      "9 题闭卷基准",
+      "医院与科室双子模块"
+    ]
+  }
+}

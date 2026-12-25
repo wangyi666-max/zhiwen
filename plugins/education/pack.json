@@ -1,0 +1,948 @@
+{
+  "metrics": [
+    {
+      "name": "平均分",
+      "aliases": [
+        "平均分",
+        "平均成绩",
+        "均分"
+      ],
+      "description": "考试平均分",
+      "expression": "ROUND(AVG(f.avg_score), 1)",
+      "base_table": "fact_exam",
+      "format": "decimal",
+      "unit": "分",
+      "sort_no": 1
+    },
+    {
+      "name": "及格率",
+      "aliases": [
+        "及格率",
+        "合格率"
+      ],
+      "description": "及格人数占学生人次的比例",
+      "expression": "ROUND(SUM(f.pass_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2)",
+      "base_table": "fact_exam",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 2
+    },
+    {
+      "name": "优秀率",
+      "aliases": [
+        "优秀率",
+        "优良率"
+      ],
+      "description": "优秀人数占学生人次的比例",
+      "expression": "ROUND(SUM(f.excellent_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2)",
+      "base_table": "fact_exam",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 3
+    },
+    {
+      "name": "学生人次",
+      "aliases": [
+        "学生人次",
+        "参考人次",
+        "考试人次"
+      ],
+      "description": "参加考试的学生人次",
+      "expression": "SUM(f.student_count)",
+      "base_table": "fact_exam",
+      "format": "integer",
+      "unit": "人次",
+      "sort_no": 4
+    },
+    {
+      "name": "出勤率",
+      "aliases": [
+        "出勤率",
+        "到课率"
+      ],
+      "description": "平均出勤率",
+      "expression": "ROUND(AVG(f.attendance_rate), 2)",
+      "base_table": "fact_exam",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 5
+    },
+    {
+      "name": "作业提交率",
+      "aliases": [
+        "作业提交率",
+        "作业完成率"
+      ],
+      "description": "平均作业提交率",
+      "expression": "ROUND(AVG(f.homework_rate), 2)",
+      "base_table": "fact_exam",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 6
+    },
+    {
+      "name": "考试场次",
+      "aliases": [
+        "考试场次",
+        "场次",
+        "考试次数"
+      ],
+      "description": "考试记录场次",
+      "expression": "COUNT(f.exam_id)",
+      "base_table": "fact_exam",
+      "format": "integer",
+      "unit": "场",
+      "sort_no": 7
+    },
+    {
+      "name": "优秀人数",
+      "aliases": [
+        "优秀人数",
+        "优秀学生数"
+      ],
+      "description": "优秀学生人次",
+      "expression": "SUM(f.excellent_count)",
+      "base_table": "fact_exam",
+      "format": "integer",
+      "unit": "人",
+      "sort_no": 8
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "学校",
+      "aliases": [
+        "学校",
+        "校区",
+        "学校名称"
+      ],
+      "column_ref": "s.school_name",
+      "kind": "entity",
+      "values": [
+        "西安高新第一中学",
+        "西安铁一中分校",
+        "宝鸡中学",
+        "咸阳实验中学",
+        "渭南高级中学"
+      ],
+      "value_aliases": {
+        "铁一中": "西安铁一中分校",
+        "宝鸡中学": "宝鸡中学",
+        "高新一中": "西安高新第一中学"
+      },
+      "description": "学校名称",
+      "sort_no": 1
+    },
+    {
+      "name": "班级",
+      "aliases": [
+        "班级",
+        "班"
+      ],
+      "column_ref": "c.class_name",
+      "kind": "entity",
+      "values": [
+        "高一1班",
+        "高一2班",
+        "高二1班",
+        "高二2班",
+        "高三1班",
+        "高三2班",
+        "初一1班",
+        "初一2班",
+        "初二1班",
+        "初二2班",
+        "初三1班",
+        "初三2班"
+      ],
+      "value_aliases": {},
+      "description": "班级名称",
+      "sort_no": 2
+    },
+    {
+      "name": "年级",
+      "aliases": [
+        "年级"
+      ],
+      "column_ref": "c.grade",
+      "kind": "category",
+      "values": [
+        "高一",
+        "高二",
+        "高三",
+        "初一",
+        "初二",
+        "初三"
+      ],
+      "value_aliases": {},
+      "description": "年级",
+      "sort_no": 3
+    },
+    {
+      "name": "科目",
+      "aliases": [
+        "科目",
+        "学科",
+        "课程"
+      ],
+      "column_ref": "f.subject",
+      "kind": "category",
+      "values": [
+        "语文",
+        "数学",
+        "英语",
+        "物理",
+        "化学",
+        "生物"
+      ],
+      "value_aliases": {},
+      "description": "考试科目",
+      "sort_no": 4
+    },
+    {
+      "name": "区域",
+      "aliases": [
+        "区域",
+        "区县",
+        "所在区"
+      ],
+      "column_ref": "s.district",
+      "kind": "category",
+      "values": [
+        "雁塔区",
+        "碑林区",
+        "渭滨区",
+        "秦都区",
+        "临渭区"
+      ],
+      "value_aliases": {},
+      "description": "学校所在区县",
+      "sort_no": 5
+    }
+  ],
+  "joins": [
+    {
+      "alias": "s",
+      "table_name": "dim_school",
+      "join_type": "LEFT JOIN",
+      "on_clause": "s.school_id = {base}.school_id",
+      "base_tables": [
+        "fact_exam"
+      ],
+      "sort_no": 1
+    },
+    {
+      "alias": "c",
+      "table_name": "dim_class",
+      "join_type": "LEFT JOIN",
+      "on_clause": "c.class_id = {base}.class_id",
+      "base_tables": [
+        "fact_exam"
+      ],
+      "sort_no": 2
+    }
+  ],
+  "terms": [
+    {
+      "name": "高中",
+      "aliases": [
+        "高中",
+        "高中学校"
+      ],
+      "description": "高中学校",
+      "apply_kind": "filter",
+      "apply_value": "s.school_type = '高中'",
+      "sort_no": 1
+    },
+    {
+      "name": "主科",
+      "aliases": [
+        "主科",
+        "主要科目"
+      ],
+      "description": "语文、数学、英语",
+      "apply_kind": "filter",
+      "apply_value": "f.subject IN ('语文','数学','英语')",
+      "sort_no": 2
+    },
+    {
+      "name": "高出勤",
+      "aliases": [
+        "高出勤",
+        "高出勤率"
+      ],
+      "description": "出勤率不低于 95%",
+      "apply_kind": "filter",
+      "apply_value": "f.attendance_rate >= 95",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "班级学情",
+      "aliases": [
+        "班级学情",
+        "班级情况",
+        "班级成绩",
+        "班级表现"
+      ],
+      "description": "查询班级当前学情与 2026 年成绩概况",
+      "method": "GET",
+      "url": "mock://plugin_education_class?class={class}",
+      "params": [
+        {
+          "name": "class",
+          "type": "string",
+          "required": true,
+          "source": "class",
+          "value": "label",
+          "description": "班级名称，如 高一1班"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "class_name",
+          "desc": "班级"
+        },
+        {
+          "name": "grade",
+          "desc": "年级"
+        },
+        {
+          "name": "school_name",
+          "desc": "学校"
+        },
+        {
+          "name": "avg_score_2026",
+          "desc": "2026年平均分"
+        },
+        {
+          "name": "pass_rate_2026",
+          "desc": "2026年及格率(%)"
+        },
+        {
+          "name": "attendance_rate_2026",
+          "desc": "2026年出勤率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/class/{class_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "学校档案",
+      "aliases": [
+        "学校档案",
+        "学校信息",
+        "学校资料",
+        "学校详情"
+      ],
+      "description": "查询学校基础档案与 2026 年学情概况",
+      "method": "GET",
+      "url": "mock://plugin_education_school?school={school}",
+      "params": [
+        {
+          "name": "school",
+          "type": "string",
+          "required": true,
+          "source": "school",
+          "value": "label",
+          "description": "学校名称，如 西安高新第一小学"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "school_name",
+          "desc": "学校"
+        },
+        {
+          "name": "district",
+          "desc": "区域"
+        },
+        {
+          "name": "school_type",
+          "desc": "类型"
+        },
+        {
+          "name": "students",
+          "desc": "学生数"
+        },
+        {
+          "name": "avg_score_2026",
+          "desc": "2026年平均分"
+        },
+        {
+          "name": "pass_rate_2026",
+          "desc": "2026年及格率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/school/{school_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是及格率？",
+      "answer": "及格率 = 及格人数合计 ÷ 参考学生人次 × 100%，用于衡量考试整体达标情况。",
+      "aliases": [
+        "及格率怎么算",
+        "及格率口径"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "优秀率是怎么定义的？",
+      "answer": "优秀率 = 优秀人数合计 ÷ 参考学生人次 × 100%，本演示插件将平均分 90 分及以上计为优秀。",
+      "aliases": [
+        "优秀率怎么算",
+        "优秀率口径"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "教育数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 5 所学校、12 个班级、6 个科目、1,656 条月度考试记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "教育数据说明",
+        "学校数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_exam": "f"
+    },
+    "time_columns": {
+      "fact_exam": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "平均分",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.exam_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "s.school_name",
+        "label": "学校"
+      },
+      {
+        "column_ref": "c.class_name",
+        "label": "班级"
+      },
+      {
+        "column_ref": "c.grade",
+        "label": "年级"
+      },
+      {
+        "column_ref": "f.subject",
+        "label": "科目"
+      },
+      {
+        "column_ref": "f.student_count",
+        "label": "参考人次"
+      },
+      {
+        "column_ref": "f.avg_score",
+        "label": "平均分"
+      },
+      {
+        "column_ref": "f.pass_count",
+        "label": "及格人数"
+      },
+      {
+        "column_ref": "f.excellent_count",
+        "label": "优秀人数"
+      },
+      {
+        "column_ref": "f.attendance_rate",
+        "label": "出勤率(%)"
+      },
+      {
+        "column_ref": "f.homework_rate",
+        "label": "作业提交率(%)"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-CLASS",
+        "name": "班级学情类问题优先走业务 API",
+        "when_keywords": [
+          "学情",
+          "现在",
+          "当前",
+          "实时"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "班级学情实时数据不在分析库中"
+      }
+    ],
+    "home_title": "教育校园问数",
+    "home_subtitle": "第七个业务场景以目录插件方式放入 plugins/education：5 所学校、12 个班级、6 个科目、1,656 条月度考试记录，支持成绩、及格率、出勤与班级学情 API。",
+    "home_hint": "试试：2026年各学校的平均分 / 2026年各科目的及格率 / 高一1班现在班级学情如何 / 什么是及格率？",
+    "home_examples": [
+      {
+        "q": "2026年各学校的平均分",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各科目的及格率",
+        "tag": "科目 · 分组"
+      },
+      {
+        "q": "2026年优秀率",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年平均分",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年高中学生人次",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年主科平均分",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年各年级的学生人次",
+        "tag": "年级 · 分组"
+      },
+      {
+        "q": "高一1班现在班级学情如何？",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是及格率？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "学校",
+        "table": "dim_school",
+        "id_column": "school_id",
+        "label_column": "school_name",
+        "param_key": "school",
+        "pronouns": [
+          "这个学校",
+          "该学校"
+        ],
+        "search_columns": "school_name",
+        "filter_column_ref": "s.school_name",
+        "detail_route": "/sub/school/{id}",
+        "description": "学校档案：区域、类型、学生数与月度考试记录",
+        "display_columns": [
+          {
+            "column": "district",
+            "label": "区域"
+          },
+          {
+            "column": "school_type",
+            "label": "类型"
+          },
+          {
+            "column": "students",
+            "label": "学生数"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_exam",
+            "foreign_key": "school_id",
+            "label": "月度考试记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "class_id",
+                "label": "班级"
+              },
+              {
+                "column": "subject",
+                "label": "科目"
+              },
+              {
+                "column": "avg_score",
+                "label": "平均分"
+              },
+              {
+                "column": "pass_count",
+                "label": "及格人数"
+              },
+              {
+                "column": "student_count",
+                "label": "参考人次"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "班级",
+        "table": "dim_class",
+        "id_column": "class_id",
+        "label_column": "class_name",
+        "param_key": "class",
+        "pronouns": [
+          "这个班级",
+          "该班级"
+        ],
+        "search_columns": "class_name",
+        "filter_column_ref": "c.class_name",
+        "detail_route": "/sub/class/{id}",
+        "description": "班级档案：年级、班主任与月度考试记录",
+        "display_columns": [
+          {
+            "column": "grade",
+            "label": "年级"
+          },
+          {
+            "column": "teacher",
+            "label": "班主任"
+          }
+        ],
+        "lookups": [
+          {
+            "column": "school_id",
+            "table": "dim_school",
+            "key": "school_id",
+            "value": "school_name",
+            "label": "学校"
+          }
+        ],
+        "related": [
+          {
+            "table": "fact_exam",
+            "foreign_key": "class_id",
+            "label": "月度考试记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "subject",
+                "label": "科目"
+              },
+              {
+                "column": "avg_score",
+                "label": "平均分"
+              },
+              {
+                "column": "pass_count",
+                "label": "及格人数"
+              },
+              {
+                "column": "student_count",
+                "label": "参考人次"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "ek1",
+        "title": "及格率口径",
+        "content": "及格率 = 及格人数合计 ÷ 参考学生人次 × 100%。",
+        "tags": [
+          "及格率",
+          "口径"
+        ],
+        "source": "教育口径"
+      },
+      {
+        "id": "ek2",
+        "title": "优秀率定义",
+        "content": "优秀率 = 优秀人数合计 ÷ 参考学生人次 × 100%，平均分 90 分及以上计为优秀。",
+        "tags": [
+          "优秀率",
+          "口径"
+        ],
+        "source": "教育口径"
+      },
+      {
+        "id": "ek3",
+        "title": "教育插件数据范围",
+        "content": "合成演示数据：5 所学校、12 个班级、6 个科目、1,656 条月度考试记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "学校档案",
+          "班级档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "教育"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "学校",
+      "班级",
+      "年级",
+      "科目",
+      "区域"
+    ],
+    "submodules": [
+      {
+        "id": "school",
+        "name": "学校档案",
+        "type": "entity",
+        "entity_type": "学校",
+        "route": "/sub/school/{id}",
+        "description": "学校档案、区域类型与月度考试记录"
+      },
+      {
+        "id": "class",
+        "name": "班级档案",
+        "type": "entity",
+        "entity_type": "班级",
+        "route": "/sub/class/{id}",
+        "description": "班级档案、年级班主任与月度考试记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部学校",
+      "description": "可查看全部学校数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "school1",
+      "name": "西安高新第一中学管理员",
+      "description": "仅可见西安高新第一中学（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "s.school_name",
+          "value": "西安高新第一中学",
+          "label": "西安高新第一中学"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_exam",
+      "description": "学校月度考试事实表",
+      "aliases": [
+        "考试",
+        "成绩",
+        "学情"
+      ]
+    },
+    {
+      "table_name": "dim_school",
+      "description": "学校维度表",
+      "aliases": [
+        "学校"
+      ]
+    },
+    {
+      "table_name": "dim_class",
+      "description": "班级维度表",
+      "aliases": [
+        "班级",
+        "年级"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_exam",
+      "column_name": "avg_score",
+      "description": "平均分",
+      "aliases": [
+        "平均分",
+        "成绩"
+      ]
+    },
+    {
+      "table_name": "fact_exam",
+      "column_name": "pass_count",
+      "description": "及格人数",
+      "aliases": [
+        "及格人数"
+      ]
+    },
+    {
+      "table_name": "fact_exam",
+      "column_name": "excellent_count",
+      "description": "优秀人数",
+      "aliases": [
+        "优秀人数"
+      ]
+    },
+    {
+      "table_name": "fact_exam",
+      "column_name": "student_count",
+      "description": "参考人次",
+      "aliases": [
+        "参考人次",
+        "学生人次"
+      ]
+    },
+    {
+      "table_name": "fact_exam",
+      "column_name": "attendance_rate",
+      "description": "出勤率",
+      "aliases": [
+        "出勤率"
+      ]
+    },
+    {
+      "table_name": "dim_school",
+      "column_name": "school_name",
+      "description": "学校名称",
+      "aliases": [
+        "学校"
+      ]
+    },
+    {
+      "table_name": "dim_class",
+      "column_name": "class_name",
+      "description": "班级名称",
+      "aliases": [
+        "班级"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各学校的平均分",
+      "sql": "SELECT s.school_name AS \"学校\", ROUND(AVG(f.avg_score), 1) AS \"平均分\" FROM fact_exam f LEFT JOIN dim_school s ON s.school_id = f.school_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各科目的及格率",
+      "sql": "SELECT f.subject AS \"科目\", ROUND(SUM(f.pass_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2) AS \"及格率\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年优秀率",
+      "sql": "SELECT ROUND(SUM(f.excellent_count) * 100.0 / NULLIF(SUM(f.student_count), 0), 2) AS \"优秀率\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年平均分",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", ROUND(AVG(f.avg_score), 1) AS \"平均分\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年高中学生人次",
+      "sql": "SELECT SUM(f.student_count) AS \"学生人次\" FROM fact_exam f LEFT JOIN dim_school s ON s.school_id = f.school_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND s.school_type = '高中'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年主科平均分",
+      "sql": "SELECT ROUND(AVG(f.avg_score), 1) AS \"平均分\" FROM fact_exam f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.subject IN ('语文','数学','英语')",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-education",
+  "name": "教育校园业务插件",
+  "version": "1.0.0",
+  "description": "第七个业务场景：5 所学校、12 个班级、6 个科目、1,656 条月度考试记录；验证成绩分析、班级学情 API 与学校/班级子模块。",
+  "datasource_id": "ds-education"
+}

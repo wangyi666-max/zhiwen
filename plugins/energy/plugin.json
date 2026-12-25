@@ -49,5 +49,19 @@
       "sql": "SELECT p.park_id, p.park_name, p.region, p.park_type, p.manager, p.area_sqm, (SELECT ROUND(SUM(e.usage_kwh), 1) FROM fact_energy e WHERE e.park_id = p.park_id AND e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01') AS usage_2026_kwh, (SELECT ROUND(SUM(e.cost_yuan), 2) FROM fact_energy e WHERE e.park_id = p.park_id AND e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01') AS cost_2026_yuan FROM dim_park p WHERE p.park_name = {park} OR p.park_id = {park} LIMIT 1"
     }
   },
-  "benchmark_file": "benchmark.json"
+  "benchmark_file": "benchmark.json",
+  "scenario": {
+    "category": "能源园区",
+    "tags": [
+      "能耗",
+      "双碳",
+      "园区"
+    ],
+    "highlights": [
+      "4 个园区 / 276 条月度记录",
+      "9 题闭卷基准",
+      "园区实时负荷 API",
+      "园区档案子模块"
+    ]
+  }
 }

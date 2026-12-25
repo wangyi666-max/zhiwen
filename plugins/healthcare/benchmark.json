@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各医院的门诊人次",
+    "expected_sql": "SELECT d.hospital_name AS \"医院\", SUM(f.visits) AS \"门诊人次\" FROM fact_visit f LEFT JOIN dim_hospital d ON d.hospital_id = f.hospital_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各科室的医疗收入",
+    "expected_sql": "SELECT dp.dept_name AS \"科室\", ROUND(SUM(f.revenue), 2) AS \"医疗收入\" FROM fact_visit f LEFT JOIN dim_department dp ON dp.dept_id = f.dept_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年医疗收入",
+    "expected_sql": "SELECT ROUND(SUM(f.revenue), 2) AS \"医疗收入\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年门诊人次",
+    "expected_sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.visits) AS \"门诊人次\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年医保患者门诊人次",
+    "expected_sql": "SELECT SUM(f.visits) AS \"门诊人次\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.insurance_type = '医保'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年药占比",
+    "expected_sql": "SELECT ROUND(SUM(f.drug_cost) * 100.0 / NULLIF(SUM(f.revenue), 0), 2) AS \"药占比\" FROM fact_visit f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各城市的门诊人次",
+    "expected_sql": "SELECT d.city AS \"城市\", SUM(f.visits) AS \"门诊人次\" FROM fact_visit f LEFT JOIN dim_hospital d ON d.hospital_id = f.hospital_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "西安市第一医院内科现在候诊人数",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是药占比？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

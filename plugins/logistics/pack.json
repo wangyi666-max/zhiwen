@@ -1,0 +1,983 @@
+{
+  "metrics": [
+    {
+      "name": "运单量",
+      "aliases": [
+        "运单量",
+        "订单量",
+        "发货量",
+        "单量"
+      ],
+      "description": "物流运单量合计",
+      "expression": "SUM(f.orders)",
+      "base_table": "fact_shipment",
+      "format": "integer",
+      "unit": "单",
+      "sort_no": 1
+    },
+    {
+      "name": "运费收入",
+      "aliases": [
+        "运费收入",
+        "物流收入",
+        "运输收入"
+      ],
+      "description": "运费收入合计（元）",
+      "expression": "ROUND(SUM(f.revenue_yuan), 2)",
+      "base_table": "fact_shipment",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 2
+    },
+    {
+      "name": "运输成本",
+      "aliases": [
+        "运输成本",
+        "物流成本",
+        "成本"
+      ],
+      "description": "运输成本合计（元）",
+      "expression": "ROUND(SUM(f.cost_yuan), 2)",
+      "base_table": "fact_shipment",
+      "format": "number",
+      "unit": "元",
+      "sort_no": 3
+    },
+    {
+      "name": "平均时效",
+      "aliases": [
+        "平均时效",
+        "时效",
+        "平均运输时长"
+      ],
+      "description": "运单平均运输时长",
+      "expression": "ROUND(AVG(f.avg_hours), 1)",
+      "base_table": "fact_shipment",
+      "format": "decimal",
+      "unit": "小时",
+      "sort_no": 4
+    },
+    {
+      "name": "准时率",
+      "aliases": [
+        "准时率",
+        "准时送达率"
+      ],
+      "description": "准时送达运单占比",
+      "expression": "ROUND(SUM(f.on_time_count) * 100.0 / NULLIF(SUM(f.orders), 0), 2)",
+      "base_table": "fact_shipment",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 5
+    },
+    {
+      "name": "破损率",
+      "aliases": [
+        "破损率",
+        "货损率"
+      ],
+      "description": "破损运单占比",
+      "expression": "ROUND(SUM(f.damaged_count) * 100.0 / NULLIF(SUM(f.orders), 0), 2)",
+      "base_table": "fact_shipment",
+      "format": "percent",
+      "unit": "%",
+      "sort_no": 6
+    },
+    {
+      "name": "货重",
+      "aliases": [
+        "货重",
+        "货物重量",
+        "总重量"
+      ],
+      "description": "运输货物重量合计（kg）",
+      "expression": "ROUND(SUM(f.weight_kg), 1)",
+      "base_table": "fact_shipment",
+      "format": "number",
+      "unit": "kg",
+      "sort_no": 7
+    },
+    {
+      "name": "记录数",
+      "aliases": [
+        "记录数",
+        "运单记录数",
+        "条数"
+      ],
+      "description": "月度运单记录条数",
+      "expression": "COUNT(f.shipment_id)",
+      "base_table": "fact_shipment",
+      "format": "integer",
+      "unit": "条",
+      "sort_no": 8
+    }
+  ],
+  "dimensions": [
+    {
+      "name": "分拨中心",
+      "aliases": [
+        "分拨中心",
+        "网点",
+        "站点",
+        "分拨中心名称"
+      ],
+      "column_ref": "h.hub_name",
+      "kind": "entity",
+      "values": [
+        "西安分拨中心",
+        "宝鸡分拨中心",
+        "咸阳配送站",
+        "渭南配送站",
+        "延安配送站",
+        "榆林配送站"
+      ],
+      "value_aliases": {
+        "西安分拨": "西安分拨中心",
+        "宝鸡分拨": "宝鸡分拨中心"
+      },
+      "description": "分拨中心/网点名称",
+      "sort_no": 1
+    },
+    {
+      "name": "线路",
+      "aliases": [
+        "线路",
+        "路线",
+        "运输线路"
+      ],
+      "column_ref": "r.route_name",
+      "kind": "entity",
+      "values": [
+        "西安-宝鸡干线",
+        "西安-咸阳支线",
+        "西安-渭南支线",
+        "西安-延安干线",
+        "西安-榆林干线",
+        "宝鸡-咸阳支线",
+        "宝鸡-渭南支线",
+        "咸阳-渭南支线",
+        "延安-榆林支线",
+        "西安-上海航空线",
+        "西安-广州铁路线",
+        "宝鸡-成都公路线"
+      ],
+      "value_aliases": {},
+      "description": "运输线路名称",
+      "sort_no": 2
+    },
+    {
+      "name": "城市",
+      "aliases": [
+        "城市",
+        "地市",
+        "所在城市"
+      ],
+      "column_ref": "h.city",
+      "kind": "category",
+      "values": [
+        "西安",
+        "宝鸡",
+        "咸阳",
+        "渭南",
+        "延安",
+        "榆林"
+      ],
+      "value_aliases": {},
+      "description": "网点所在城市",
+      "sort_no": 3
+    },
+    {
+      "name": "运输方式",
+      "aliases": [
+        "运输方式",
+        "运输类型",
+        "方式"
+      ],
+      "column_ref": "r.transport_mode",
+      "kind": "category",
+      "values": [
+        "公路",
+        "铁路",
+        "航空"
+      ],
+      "value_aliases": {},
+      "description": "公路/铁路/航空",
+      "sort_no": 4
+    },
+    {
+      "name": "客户类型",
+      "aliases": [
+        "客户类型",
+        "客户类别",
+        "货主类型"
+      ],
+      "column_ref": "f.customer_type",
+      "kind": "category",
+      "values": [
+        "电商",
+        "制造",
+        "商贸",
+        "个人"
+      ],
+      "value_aliases": {},
+      "description": "客户行业类型",
+      "sort_no": 5
+    }
+  ],
+  "joins": [
+    {
+      "alias": "h",
+      "table_name": "dim_hub",
+      "join_type": "LEFT JOIN",
+      "on_clause": "h.hub_id = {base}.hub_id",
+      "base_tables": [
+        "fact_shipment"
+      ],
+      "sort_no": 1
+    },
+    {
+      "alias": "r",
+      "table_name": "dim_route",
+      "join_type": "LEFT JOIN",
+      "on_clause": "r.route_id = {base}.route_id",
+      "base_tables": [
+        "fact_shipment"
+      ],
+      "sort_no": 2
+    }
+  ],
+  "terms": [
+    {
+      "name": "冷链",
+      "aliases": [
+        "冷链",
+        "冷链运输"
+      ],
+      "description": "冷链运输运单",
+      "apply_kind": "filter",
+      "apply_value": "f.is_cold_chain = 1",
+      "sort_no": 1
+    },
+    {
+      "name": "准时",
+      "aliases": [
+        "准时",
+        "准时送达"
+      ],
+      "description": "准时率不低于 95%",
+      "apply_kind": "filter",
+      "apply_value": "f.on_time_count * 1.0 / NULLIF(f.orders, 0) >= 0.95",
+      "sort_no": 2
+    },
+    {
+      "name": "航空运输",
+      "aliases": [
+        "航空运输",
+        "空运"
+      ],
+      "description": "航空运输线路",
+      "apply_kind": "filter",
+      "apply_value": "r.transport_mode = '航空'",
+      "sort_no": 3
+    }
+  ],
+  "apis": [
+    {
+      "name": "网点运单概况",
+      "aliases": [
+        "运单轨迹",
+        "物流轨迹",
+        "网点概况",
+        "运单状态"
+      ],
+      "description": "查询网点当前运单概况与 2026 年经营数据",
+      "method": "GET",
+      "url": "mock://plugin_logistics_hub?hub={hub}",
+      "params": [
+        {
+          "name": "hub",
+          "type": "string",
+          "required": true,
+          "source": "hub",
+          "value": "label",
+          "description": "网点名称，如 西安分拨中心"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "hub_name",
+          "desc": "网点"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "hub_type",
+          "desc": "类型"
+        },
+        {
+          "name": "capacity",
+          "desc": "产能"
+        },
+        {
+          "name": "orders_2026",
+          "desc": "2026年运单量"
+        },
+        {
+          "name": "revenue_2026",
+          "desc": "2026年运费收入(元)"
+        },
+        {
+          "name": "on_time_rate_2026",
+          "desc": "2026年准时率(%)"
+        }
+      ],
+      "deep_link_template": "/sub/hub/{hub_id}",
+      "enabled": true,
+      "sort_no": 1
+    },
+    {
+      "name": "网点档案",
+      "aliases": [
+        "网点档案",
+        "网点信息",
+        "分拨中心档案",
+        "网点详情"
+      ],
+      "description": "查询网点基础档案与 2026 年经营概况",
+      "method": "GET",
+      "url": "mock://plugin_logistics_profile?hub={hub}",
+      "params": [
+        {
+          "name": "hub",
+          "type": "string",
+          "required": true,
+          "source": "hub",
+          "value": "label",
+          "description": "网点名称，如 西安分拨中心"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "hub_name",
+          "desc": "网点"
+        },
+        {
+          "name": "city",
+          "desc": "城市"
+        },
+        {
+          "name": "hub_type",
+          "desc": "类型"
+        },
+        {
+          "name": "capacity",
+          "desc": "产能"
+        },
+        {
+          "name": "orders_2026",
+          "desc": "2026年运单量"
+        },
+        {
+          "name": "revenue_2026",
+          "desc": "2026年运费收入(元)"
+        }
+      ],
+      "deep_link_template": "/sub/hub/{hub_id}",
+      "enabled": true,
+      "sort_no": 2
+    }
+  ],
+  "faqs": [
+    {
+      "question": "什么是准时率？",
+      "answer": "准时率 = 准时送达运单数 ÷ 运单量 × 100%，用于衡量物流履约时效。",
+      "aliases": [
+        "准时率怎么算",
+        "准时率口径"
+      ],
+      "sort_no": 1
+    },
+    {
+      "question": "破损率怎么算？",
+      "answer": "破损率 = 破损运单数 ÷ 运单量 × 100%，用于衡量运输质量。",
+      "aliases": [
+        "破损率口径",
+        "货损率怎么算"
+      ],
+      "sort_no": 2
+    },
+    {
+      "question": "物流数据范围是什么？",
+      "answer": "本插件为合成演示数据，包含 6 个网点、12 条线路、276 条月度运单记录，时间范围 2025-01 至 2026-11。",
+      "aliases": [
+        "物流数据说明",
+        "运单数据范围"
+      ],
+      "sort_no": 3
+    }
+  ],
+  "routing": {
+    "thresholds": {
+      "route": 0.72,
+      "clarify": 0.4
+    },
+    "weights": {
+      "alias": 1.0,
+      "rule": 1.0,
+      "example": 0.75,
+      "faq": 0.9,
+      "llm": 1.0
+    },
+    "use_llm_when_low_confidence": true,
+    "llm_insight": false,
+    "path_priority": [
+      "api",
+      "faq",
+      "metric",
+      "example",
+      "llm_sql"
+    ],
+    "base_aliases": {
+      "fact_shipment": "f"
+    },
+    "time_columns": {
+      "fact_shipment": {
+        "column": "f.stat_date",
+        "type": "datetime"
+      }
+    },
+    "default_metric": "运单量",
+    "default_top_n": {},
+    "detail_order_by": "f.stat_date DESC",
+    "detail_columns": [
+      {
+        "column_ref": "f.shipment_id",
+        "label": "记录号"
+      },
+      {
+        "column_ref": "f.stat_date",
+        "label": "日期"
+      },
+      {
+        "column_ref": "h.hub_name",
+        "label": "分拨中心"
+      },
+      {
+        "column_ref": "r.route_name",
+        "label": "线路"
+      },
+      {
+        "column_ref": "r.transport_mode",
+        "label": "运输方式"
+      },
+      {
+        "column_ref": "f.customer_type",
+        "label": "客户类型"
+      },
+      {
+        "column_ref": "f.orders",
+        "label": "运单量"
+      },
+      {
+        "column_ref": "f.revenue_yuan",
+        "label": "运费收入(元)"
+      },
+      {
+        "column_ref": "f.cost_yuan",
+        "label": "运输成本(元)"
+      },
+      {
+        "column_ref": "f.avg_hours",
+        "label": "平均时效(小时)"
+      },
+      {
+        "column_ref": "f.on_time_count",
+        "label": "准时单数"
+      },
+      {
+        "column_ref": "f.damaged_count",
+        "label": "破损单数"
+      },
+      {
+        "column_ref": "f.weight_kg",
+        "label": "货重(kg)"
+      },
+      {
+        "column_ref": "f.is_cold_chain",
+        "label": "冷链"
+      }
+    ],
+    "rules": [
+      {
+        "id": "R-API-TRACK",
+        "name": "运单轨迹类问题优先走业务 API",
+        "when_keywords": [
+          "轨迹",
+          "现在",
+          "当前",
+          "实时"
+        ],
+        "when_path": "api",
+        "priority": 20,
+        "enabled": true,
+        "note": "实时轨迹不在分析库中"
+      }
+    ],
+    "home_title": "物流配送问数",
+    "home_subtitle": "第十个业务场景以目录插件方式放入 plugins/logistics：6 个网点、12 条线路、276 条月度运单记录，支持运单、时效、准时率、破损率与网点运单概况 API。",
+    "home_hint": "试试：2026年各分拨中心的运单量 / 2026年各线路的运费收入 / 西安分拨中心现在运单轨迹如何 / 什么是准时率？",
+    "home_examples": [
+      {
+        "q": "2026年各分拨中心的运单量",
+        "tag": "指标 · 分组"
+      },
+      {
+        "q": "2026年各线路的运费收入",
+        "tag": "线路 · 分组"
+      },
+      {
+        "q": "2026年运输成本",
+        "tag": "指标计算"
+      },
+      {
+        "q": "按月统计2026年运单量",
+        "tag": "趋势"
+      },
+      {
+        "q": "2026年冷链运单量",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年航空运输运费收入",
+        "tag": "业务术语"
+      },
+      {
+        "q": "2026年各客户类型的运单量",
+        "tag": "客户类型 · 分组"
+      },
+      {
+        "q": "西安分拨中心现在运单轨迹如何？",
+        "tag": "业务 API"
+      },
+      {
+        "q": "什么是准时率？",
+        "tag": "知识问答"
+      }
+    ],
+    "entities": [
+      {
+        "name": "分拨中心",
+        "table": "dim_hub",
+        "id_column": "hub_id",
+        "label_column": "hub_name",
+        "param_key": "hub",
+        "pronouns": [
+          "这个分拨中心",
+          "该分拨中心"
+        ],
+        "search_columns": "hub_name",
+        "filter_column_ref": "h.hub_name",
+        "detail_route": "/sub/hub/{id}",
+        "description": "网点档案：城市、类型、产能与月度运单记录",
+        "display_columns": [
+          {
+            "column": "city",
+            "label": "城市"
+          },
+          {
+            "column": "hub_type",
+            "label": "类型"
+          },
+          {
+            "column": "capacity",
+            "label": "产能"
+          }
+        ],
+        "lookups": [],
+        "related": [
+          {
+            "table": "fact_shipment",
+            "foreign_key": "hub_id",
+            "label": "月度运单记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "route_id",
+                "label": "线路"
+              },
+              {
+                "column": "customer_type",
+                "label": "客户类型"
+              },
+              {
+                "column": "orders",
+                "label": "运单量"
+              },
+              {
+                "column": "revenue_yuan",
+                "label": "运费收入(元)"
+              },
+              {
+                "column": "on_time_count",
+                "label": "准时单数"
+              },
+              {
+                "column": "damaged_count",
+                "label": "破损单数"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "线路",
+        "table": "dim_route",
+        "id_column": "route_id",
+        "label_column": "route_name",
+        "param_key": "route",
+        "pronouns": [
+          "这个线路",
+          "该线路"
+        ],
+        "search_columns": "route_name",
+        "filter_column_ref": "r.route_name",
+        "detail_route": "/sub/route/{id}",
+        "description": "线路档案：起点、终点、运输方式与月度运单记录",
+        "display_columns": [
+          {
+            "column": "transport_mode",
+            "label": "运输方式"
+          },
+          {
+            "column": "distance_km",
+            "label": "里程(km)"
+          }
+        ],
+        "lookups": [
+          {
+            "column": "origin_hub_id",
+            "table": "dim_hub",
+            "key": "hub_id",
+            "value": "hub_name",
+            "label": "起点网点"
+          },
+          {
+            "column": "dest_hub_id",
+            "table": "dim_hub",
+            "key": "hub_id",
+            "value": "hub_name",
+            "label": "终点网点"
+          }
+        ],
+        "related": [
+          {
+            "table": "fact_shipment",
+            "foreign_key": "route_id",
+            "label": "月度运单记录",
+            "columns": [
+              {
+                "column": "stat_date",
+                "label": "日期"
+              },
+              {
+                "column": "orders",
+                "label": "运单量"
+              },
+              {
+                "column": "revenue_yuan",
+                "label": "运费收入(元)"
+              },
+              {
+                "column": "avg_hours",
+                "label": "平均时效(小时)"
+              },
+              {
+                "column": "on_time_count",
+                "label": "准时单数"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "knowledge": [
+      {
+        "id": "lk1",
+        "title": "准时率口径",
+        "content": "准时率 = 准时送达运单数 ÷ 运单量 × 100%。",
+        "tags": [
+          "准时率",
+          "口径"
+        ],
+        "source": "物流口径"
+      },
+      {
+        "id": "lk2",
+        "title": "破损率口径",
+        "content": "破损率 = 破损运单数 ÷ 运单量 × 100%。",
+        "tags": [
+          "破损率",
+          "口径"
+        ],
+        "source": "物流口径"
+      },
+      {
+        "id": "lk3",
+        "title": "物流插件数据范围",
+        "content": "合成演示数据：6 个网点、12 条线路、276 条月度运单记录，时间范围 2025-01 至 2026-11。",
+        "tags": [
+          "数据范围",
+          "演示数据"
+        ],
+        "source": "插件说明"
+      }
+    ],
+    "modules": [
+      {
+        "name": "智能搜索",
+        "route": "/chat",
+        "keywords": [
+          "搜索",
+          "问数",
+          "对话"
+        ],
+        "description": "对话式搜索与问数工作台"
+      },
+      {
+        "name": "子模块中心",
+        "route": "/submodules",
+        "keywords": [
+          "子模块",
+          "网点档案",
+          "线路档案"
+        ],
+        "description": "当前业务包的全部子模块与实体入口"
+      },
+      {
+        "name": "场景中心",
+        "route": "/scenarios",
+        "keywords": [
+          "场景",
+          "插件",
+          "物流"
+        ],
+        "description": "全部业务场景与插件一览"
+      },
+      {
+        "name": "管理后台",
+        "route": "/admin",
+        "keywords": [
+          "后台",
+          "管理",
+          "配置"
+        ],
+        "description": "业务配置包、指标、维度、权限与评测管理"
+      }
+    ],
+    "diagnose_dimensions": [
+      "分拨中心",
+      "线路",
+      "城市",
+      "运输方式",
+      "客户类型"
+    ],
+    "submodules": [
+      {
+        "id": "hub",
+        "name": "网点档案",
+        "type": "entity",
+        "entity_type": "分拨中心",
+        "route": "/sub/hub/{id}",
+        "description": "网点档案、产能与月度运单记录"
+      },
+      {
+        "id": "route",
+        "name": "线路档案",
+        "type": "entity",
+        "entity_type": "线路",
+        "route": "/sub/route/{id}",
+        "description": "线路档案、起终点与月度运单记录"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": "all",
+      "name": "全部网点",
+      "description": "可查看全部网点数据",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 1
+    },
+    {
+      "id": "hub1",
+      "name": "西安分拨中心管理员",
+      "description": "仅可见西安分拨中心（行级权限示例）",
+      "row_rules": [
+        {
+          "column_ref": "h.hub_name",
+          "value": "西安分拨中心",
+          "label": "西安分拨中心"
+        }
+      ],
+      "col_rules": [],
+      "sort_no": 2
+    },
+    {
+      "id": "admin",
+      "name": "系统管理员",
+      "description": "全量数据与后台管理权限",
+      "row_rules": [],
+      "col_rules": [],
+      "sort_no": 3
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "fact_shipment",
+      "description": "网点月度运单事实表",
+      "aliases": [
+        "运单",
+        "物流",
+        "运输"
+      ]
+    },
+    {
+      "table_name": "dim_hub",
+      "description": "网点维度表",
+      "aliases": [
+        "网点",
+        "分拨中心"
+      ]
+    },
+    {
+      "table_name": "dim_route",
+      "description": "线路维度表",
+      "aliases": [
+        "线路",
+        "路线"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "fact_shipment",
+      "column_name": "orders",
+      "description": "运单量",
+      "aliases": [
+        "运单量",
+        "单量"
+      ]
+    },
+    {
+      "table_name": "fact_shipment",
+      "column_name": "revenue_yuan",
+      "description": "运费收入",
+      "aliases": [
+        "运费收入"
+      ]
+    },
+    {
+      "table_name": "fact_shipment",
+      "column_name": "cost_yuan",
+      "description": "运输成本",
+      "aliases": [
+        "运输成本"
+      ]
+    },
+    {
+      "table_name": "fact_shipment",
+      "column_name": "avg_hours",
+      "description": "平均时效",
+      "aliases": [
+        "时效"
+      ]
+    },
+    {
+      "table_name": "fact_shipment",
+      "column_name": "on_time_count",
+      "description": "准时单数",
+      "aliases": [
+        "准时单数"
+      ]
+    },
+    {
+      "table_name": "fact_shipment",
+      "column_name": "damaged_count",
+      "description": "破损单数",
+      "aliases": [
+        "破损单数"
+      ]
+    },
+    {
+      "table_name": "dim_hub",
+      "column_name": "hub_name",
+      "description": "网点名称",
+      "aliases": [
+        "网点"
+      ]
+    },
+    {
+      "table_name": "dim_route",
+      "column_name": "route_name",
+      "description": "线路名称",
+      "aliases": [
+        "线路"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "2026年各分拨中心的运单量",
+      "sql": "SELECT h.hub_name AS \"分拨中心\", SUM(f.orders) AS \"运单量\" FROM fact_shipment f LEFT JOIN dim_hub h ON h.hub_id = f.hub_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年各线路的运费收入",
+      "sql": "SELECT r.route_name AS \"线路\", ROUND(SUM(f.revenue_yuan), 2) AS \"运费收入\" FROM fact_shipment f LEFT JOIN dim_route r ON r.route_id = f.route_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年运输成本",
+      "sql": "SELECT ROUND(SUM(f.cost_yuan), 2) AS \"运输成本\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "按月统计2026年运单量",
+      "sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.orders) AS \"运单量\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年冷链运单量",
+      "sql": "SELECT SUM(f.orders) AS \"运单量\" FROM fact_shipment f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.is_cold_chain = 1",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    },
+    {
+      "question": "2026年航空运输运费收入",
+      "sql": "SELECT ROUND(SUM(f.revenue_yuan), 2) AS \"运费收入\" FROM fact_shipment f LEFT JOIN dim_route r ON r.route_id = f.route_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND r.transport_mode = '航空'",
+      "path": "sql",
+      "verified": true,
+      "source": "manual"
+    }
+  ],
+  "id": "pack-logistics",
+  "name": "物流配送业务插件",
+  "version": "1.0.0",
+  "description": "第十个业务场景：6 个网点、12 条线路、276 条月度运单记录；验证运单/时效/准时率分析、网点运单概况 API 与网点/线路子模块。",
+  "datasource_id": "ds-logistics"
+}

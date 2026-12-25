@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各景区的游客人次",
+    "expected_sql": "SELECT s.scenic_name AS \"景区\", SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f LEFT JOIN dim_scenic s ON s.scenic_id = f.scenic_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各城市的旅游总收入",
+    "expected_sql": "SELECT s.city AS \"城市\", ROUND(SUM(f.ticket_revenue + f.secondary_revenue), 2) AS \"旅游总收入\" FROM fact_tourism f LEFT JOIN dim_scenic s ON s.scenic_id = f.scenic_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年门票收入",
+    "expected_sql": "SELECT ROUND(SUM(f.ticket_revenue), 2) AS \"门票收入\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年游客人次",
+    "expected_sql": "SELECT substr(f.stat_date, 1, 7) AS \"月份\", SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年5A景区游客人次",
+    "expected_sql": "SELECT SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f LEFT JOIN dim_scenic s ON s.scenic_id = f.scenic_id WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND s.level = '5A'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年省外游客人次",
+    "expected_sql": "SELECT SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' AND f.source_region = '省外'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各客源地的游客人次",
+    "expected_sql": "SELECT f.source_region AS \"客源地\", SUM(f.visitors) AS \"游客人次\" FROM fact_tourism f WHERE f.stat_date >= '2026-01-01' AND f.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "秦始皇兵马俑现在客流如何？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是旅游总收入？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]
