@@ -1,6 +1,6 @@
 # E2E 截图索引（2.5.0）
 
-> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 33 张。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
+> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 37 张。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
 > 运行产物输出到 `data/e2e-screenshots/`（不入库），本目录为归档副本。
 
 ## 01-chat-home
@@ -200,3 +200,28 @@ SAML 2.0 浏览器登录
 管理后台数据接入：CSV/JSON 自动建模
 
 ![33-admin-ingest](33-admin-ingest.png)
+
+
+## 34-search-home
+
+通用搜索首页：简洁搜索框、热门搜索、13 个场景入口、外部权威来源与同行参考、接入方式。
+
+![34-search-home](34-search-home.png)
+
+## 35-search-results
+
+通用搜索结果：跨场景检索结果、类型筛选、来源场景与直达链接。
+
+![35-search-results](35-search-results.png)
+
+## 36-search-link-hospital
+
+点击搜索结果跳转到医院档案子模块（`/#/sub/hospital/H01`）。
+
+![36-search-link-hospital](36-search-link-hospital.png)
+
+## 37-search-link-education
+
+点击教育指标结果跳转到智能搜索工作台并自动提问「2026年各年级的平均分」。
+
+![37-search-link-education](37-search-link-education.png)

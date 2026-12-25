@@ -220,14 +220,14 @@ zhiwen/
 │  │  ├─ embed.py            嵌入令牌
 │  │  ├─ evaluation.py       基准评测与搜索评测
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 160 个 pytest 用例（159 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 169 个 pytest 用例（168 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
 │  └─ public/                zhiwen-embed.js、embed-demo.html
 ├─ plugins/                  目录插件（9 个：energy / healthcare / education / tourism / agriculture / logistics / community / restaurant / ecommerce）
 ├─ scripts/                  启动/重置、E2E、压测、mock OIDC/SAML/JimuReport、MCP stdio
-├─ docs/                     00–20 文档 + 30 张历史截图 + 33 张 E2E 截图
+├─ docs/                     00–21 文档 + 30 张历史截图 + 37 张 E2E 截图
 ├─ data/                     运行时数据库（*.db 不入库）
 └─ .github/                  CI、Issue/PR 模板
 ```
@@ -263,7 +263,7 @@ zhiwen/
 
 ## 10. 当前完成度与边界
 
-**已完成并验证**：13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（327 项）。
+**已完成并验证**：通用搜索首页与 4,319 条全局收录索引（结果直达档案/问数/外链）、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（349 项）。
 
 **仍需外部环境或试点数据**：真实达梦数据库实例与 `dmPython` 驱动；真实 JimuReport Java/MySQL 部署；真实企业 IdP（Keycloak/ADFS/Azure AD）；Firefox/Safari 回归；生产 HTTPS/限流/日志平台；真实客户数据与 50–100 题闭卷评测；真实 LLM 全量基准（当前真实 LLM 已通过连接、受控 Text2SQL、交易拒答 E2E）。
 
@@ -271,7 +271,7 @@ zhiwen/
 
 ## 11. 汇报时三句话怎么讲
 
-1. **能跑**：13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 327 项通过（真实 LLM 另测）。
+1. **能跑**：通用搜索首页 + 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 349 项通过（真实 LLM 另测）。
 2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；插件可安装/启停/卸载，配置包可导入导出、快照回滚。
 3. **能复制**：引擎不懂业务，换配置包、放插件或上传 CSV/JSON 就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
 
@@ -287,3 +287,16 @@ zhiwen/
 - [docs/09-评测与验收方案.md](docs/09-评测与验收方案.md)：基准、E2E 与现场闭卷评测流程
 - [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)：插件清单、目录插件、通用子模块与数据接入
 - [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)：同行竞品研究、能力对标与后续路线
+- [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)：通用搜索首页、4,319 条收录索引与结果直达链接
+
+
+---
+
+## 13. 2.6.0 架构增补：通用搜索与收录跳转
+
+- **前端入口**：`/#/search` 为通用搜索首页（非嵌入模式默认首页）；`/#/chat` 保留为智能搜索工作台；`SearchPage.tsx` 提供大搜索框、热门搜索、搜索建议、13 场景入口、外部收录与接入方式。
+- **收录层**：`backend/app/catalog.py` 从 13 个配置包/插件构建 4,319 条索引（场景/指标/维度/实体值/知识/FAQ/接口/功能/子模块/示例/外部来源），支持中文分词、加权排序、类型/场景筛选与角色行级过滤。
+- **检索 API**：`GET /api/catalog`、`GET /api/catalog/entries`、`POST /api/catalog/reindex`、`GET /api/search/universal`、`GET /api/search/suggest`；`/api/engine/capabilities` 增加 `catalog` 与「通用搜索」系统入口。
+- **结果直达**：每条结果带 `link`、`link_type`、`action`、`pack_id`、`question`；`App.tsx` 的 `openSearchResult` 按动作切换配置包并跳转档案、问数、场景或外链。
+- **缓存与失效**：索引按租户+角色缓存；插件安装/启停/卸载/重载、配置包导入/恢复、CRUD `_touch`、数据接入后自动失效重建。
+- **验收**：后端 168 passed + 1 skipped、覆盖率 88%（7203/859）；E2E 349 项全部通过；截图 37 张；真实 LLM 连接与两题受控 Text2SQL 实测通过。

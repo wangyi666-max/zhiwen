@@ -248,3 +248,53 @@ export type ScenarioItem = {
   home_title: string;
   home_examples: { q: string; tag?: string }[];
 };
+
+
+export type CatalogResult = {
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  snippet: string;
+  pack_id: string;
+  scenario: string;
+  category: string;
+  tags: string[];
+  link: string;
+  link_type: 'internal' | 'external' | string;
+  action: 'ask' | 'open' | 'scenario' | 'navigate' | 'external' | string;
+  question: string;
+  meta?: Record<string, any>;
+  score?: number;
+};
+
+export type CatalogOverview = {
+  stats: {
+    total_entries: number;
+    by_kind: Record<string, number>;
+    scenarios: number;
+    metrics: number;
+    entities: number;
+    knowledge: number;
+    apis: number;
+    submodules: number;
+    external: number;
+    build_ms: number;
+    last_indexed: string;
+  };
+  kinds: { id: string; label: string; count: number }[];
+  hot_queries: string[];
+  scenarios: {
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    source: string;
+    metrics: number;
+    dimensions: number;
+    benchmark_total: number;
+    home_examples: { q: string; tag?: string }[];
+    submodules: any[];
+  }[];
+  external_sources: CatalogResult[];
+};

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Boxes, Compass, FileBarChart, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import { api, setTenant } from './api';
-import type { Role } from './types';
+import type { CatalogResult, Role } from './types';
 import ChatPage from './pages/ChatPage';
 import DashboardPage from './pages/DashboardPage';
 import AdminPage from './pages/AdminPage';
@@ -9,6 +9,7 @@ import SubModulePage from './pages/SubModulePage';
 import GenericSubModulePage from './pages/GenericSubModulePage';
 import SubModulesPage from './pages/SubModulesPage';
 import ScenarioGalleryPage from './pages/ScenarioGalleryPage';
+import SearchPage from './pages/SearchPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
@@ -16,7 +17,9 @@ import { ToastHost, toast } from './components/ui';
 
 function parseHash(): string {
   const h = window.location.hash.replace(/^#/, '');
-  return h || '/chat';
+  if (h) return h;
+  const p = new URLSearchParams(window.location.search);
+  return p.get('embed') === '1' ? '/chat' : '/search';
 }
 
 function parseEmbed() {
@@ -261,11 +264,60 @@ export default function App() {
     navigate(target === 'submodules' ? '/submodules' : '/chat');
   };
 
+  const openSearchResult = async (item: CatalogResult) => {
+    if (item.link_type === 'external' || item.action === 'external') {
+      if (item.link) window.open(item.link, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const packId = item.pack_id || '';
+    const question = item.question || '';
+    if (item.action === 'ask') {
+      if (packId && packId !== activePackId) {
+        try {
+          await api.post(`/api/packs/${packId}/activate`);
+        } catch (e: any) {
+          toast(e.message || '切换业务包失败', 'error');
+          return;
+        }
+        if (question) localStorage.setItem('zw_pending_question', question);
+        window.location.hash = '#/chat';
+        window.location.reload();
+        return;
+      }
+      if (question) setPendingAsk(question);
+      navigate('/chat');
+      return;
+    }
+    if (item.action === 'scenario') {
+      await openScenario(packId, question || undefined, 'chat');
+      return;
+    }
+    const link = item.link || '/#/chat';
+    if (link.startsWith('http')) {
+      window.open(link, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const path = link.replace(/^#/, '').replace(/^\/#/, '');
+    if (packId && packId !== activePackId) {
+      try {
+        await api.post(`/api/packs/${packId}/activate`);
+      } catch (e: any) {
+        toast(e.message || '切换业务包失败', 'error');
+        return;
+      }
+      window.location.hash = '#' + path;
+      window.location.reload();
+      return;
+    }
+    navigate(path);
+  };
+
   const activePackName = pack?.name || health?.active_pack?.name || '加载中…';
   const isTrafficPack = activePackId === 'pack-demo' || activePackId.endsWith('-pack-demo');
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
+    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个入口，搜遍 13 个业务场景 · 收录后直达链接' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
     if (route.startsWith('/admin')) return { t: '问数管理后台', c: '业务配置 · 路由策略 · 评测 · 审计' };
     if (route.startsWith('/actions')) return { t: '写操作 Action 网关', c: '申请 · 审批 · 执行 · 回滚 · 审计' };
@@ -333,6 +385,23 @@ export default function App() {
     );
   }
 
+  if (route.startsWith('/search') && !embed.enabled) {
+    return (
+      <div className="search-shell">
+        <SearchPage
+          roleId={roleId}
+          roles={roles}
+          onChangeRole={changeRole}
+          onOpenResult={openSearchResult}
+          onOpenScenario={openScenario}
+          onNavigate={navigate}
+          llmReady={llmReady}
+        />
+        <ToastHost />
+      </div>
+    );
+  }
+
   return (
     <div className={`app-shell ${embed.enabled ? 'embed-mode' : ''}`}>
       {!embed.enabled && <aside className="sidebar">
@@ -344,6 +413,9 @@ export default function App() {
           </div>
         </div>
         <div className="nav-section">工作区</div>
+        <button className={`nav-item ${route.startsWith('/search') ? 'active' : ''}`} onClick={() => navigate('/search')}>
+          <Search size={17} /> <span>通用搜索</span>
+        </button>
         <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')}>
           <Search size={17} /> <span>智能搜索</span>
         </button>

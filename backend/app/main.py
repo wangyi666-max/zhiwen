@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, config, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, plugins, report, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, plugins, report, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -266,6 +266,54 @@ def search(body: SearchIn, request: Request) -> dict:
     }
 
 
+@app.get("/api/catalog")
+def catalog_overview(request: Request, role_id: str | None = None) -> dict:
+    """Universal catalog overview: indexed entries, kinds, hot queries, scenarios and external sources."""
+    rid = _role_from_request(request, role_id)
+    return catalog.catalog_overview(role_id=rid)
+
+
+@app.get("/api/catalog/entries")
+def catalog_entries(
+    request: Request,
+    kind: str | None = None,
+    pack_id: str | None = None,
+    q: str | None = None,
+    role_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict:
+    rid = _role_from_request(request, role_id)
+    return catalog.list_entries(kind=kind, pack_id=pack_id, query=q, role_id=rid, limit=limit, offset=offset)
+
+
+@app.post("/api/catalog/reindex")
+def catalog_reindex(request: Request, role_id: str | None = None) -> dict:
+    rid = _role_from_request(request, role_id)
+    catalog.invalidate_catalog()
+    return {"ok": True, **catalog.catalog_overview(role_id=rid)}
+
+
+@app.get("/api/search/universal")
+def universal_search(
+    request: Request,
+    q: str = "",
+    kind: str | None = None,
+    pack_id: str | None = None,
+    role_id: str | None = None,
+    limit: int = 30,
+) -> dict:
+    """Search the whole catalog across all scenarios; every result carries a link."""
+    rid = _role_from_request(request, role_id)
+    return catalog.search(q, kind=kind, pack_id=pack_id, role_id=rid, limit=limit)
+
+
+@app.get("/api/search/suggest")
+def universal_suggest(request: Request, q: str = "", role_id: str | None = None, limit: int = 8) -> dict:
+    rid = _role_from_request(request, role_id)
+    return catalog.suggest(q, role_id=rid, limit=limit)
+
+
 @app.get("/api/sessions")
 def list_sessions() -> list[dict]:
     with appdb.db() as conn:
@@ -503,6 +551,7 @@ def engine_capabilities() -> dict:
             ]},
         ],
         "systems": [
+            {"name": "通用搜索", "route": "/search", "mode": "内置", "desc": "简洁搜索入口：跨 13 个场景检索指标/实体/知识/接口/功能/外部收录，结果直达链接"},
             {"name": "智能搜索工作台", "route": "/chat", "mode": "内置", "desc": "对话式搜索与问数、结果块、上下文条、溯源"},
             {"name": "管理后台", "route": "/admin", "mode": "内置", "desc": "配置包、指标、维度、术语、示例、API、FAQ、路由、角色、评测、审计、缺口"},
             {"name": "示例宿主 · 监管大屏", "route": "/dashboard", "mode": "宿主系统", "desc": "交通监管大屏（演示宿主；非交通包访问时提示切换）"},
@@ -527,6 +576,11 @@ def engine_capabilities() -> dict:
         "plugins": plugin_list,
         "submodules": submodule_list,
         "scenario_count": len(scenario_list),
+        "catalog": {
+            "total_entries": catalog.catalog_overview(role_id="province")["stats"]["total_entries"],
+            "by_kind": catalog.catalog_overview(role_id="province")["stats"]["by_kind"],
+            "hot_queries": catalog.catalog_overview(role_id="province")["hot_queries"],
+        },
         "scenarios": [
             {"id": s["id"], "name": s["name"], "category": s["category"], "source": s["source"], "metrics": s["metrics"], "dimensions": s["dimensions"], "benchmark_total": s["benchmark_total"]}
             for s in scenario_list
@@ -556,14 +610,18 @@ def plugin_schema() -> dict:
 @app.post("/api/plugins/install")
 def install_plugin(body: dict[str, Any] = Body(...)) -> dict:
     try:
-        return {"ok": True, "plugin": plugins.install_payload(body)}
+        result = {"ok": True, "plugin": plugins.install_payload(body)}
+        catalog.invalidate_catalog()
+        return result
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
 
 @app.post("/api/plugins/reload")
 def reload_plugins() -> dict:
-    return plugins.reload_plugins()
+    result = plugins.reload_plugins()
+    catalog.invalidate_catalog()
+    return result
 
 
 @app.get("/api/plugins/{plugin_id}")
@@ -577,7 +635,9 @@ def get_plugin(plugin_id: str) -> dict:
 @app.post("/api/plugins/{plugin_id}/enable")
 def enable_plugin(plugin_id: str) -> dict:
     try:
-        return {"ok": True, "plugin": plugins.set_enabled(plugin_id, True)}
+        result = {"ok": True, "plugin": plugins.set_enabled(plugin_id, True)}
+        catalog.invalidate_catalog()
+        return result
     except KeyError:
         raise HTTPException(404, "插件不存在")
     except ValueError as exc:
@@ -587,7 +647,9 @@ def enable_plugin(plugin_id: str) -> dict:
 @app.post("/api/plugins/{plugin_id}/disable")
 def disable_plugin(plugin_id: str) -> dict:
     try:
-        return {"ok": True, "plugin": plugins.set_enabled(plugin_id, False)}
+        result = {"ok": True, "plugin": plugins.set_enabled(plugin_id, False)}
+        catalog.invalidate_catalog()
+        return result
     except KeyError:
         raise HTTPException(404, "插件不存在")
 
@@ -595,7 +657,9 @@ def disable_plugin(plugin_id: str) -> dict:
 @app.delete("/api/plugins/{plugin_id}")
 def remove_plugin(plugin_id: str) -> dict:
     try:
-        return plugins.delete_plugin(plugin_id)
+        result = plugins.delete_plugin(plugin_id)
+        catalog.invalidate_catalog()
+        return result
     except KeyError:
         raise HTTPException(404, "插件不存在")
     except ValueError as exc:
@@ -654,10 +718,12 @@ class IngestIn(BaseModel):
 @app.post("/api/datasources/ingest")
 def ingest_dataset(body: IngestIn) -> dict:
     try:
-        return ingest.ingest_dataset(
+        result = ingest.ingest_dataset(
             name=body.name, content=body.content, fmt=body.format, table_name=body.table_name,
             activate=body.activate, description=body.description,
         )
+        catalog.invalidate_catalog()
+        return result
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
@@ -695,6 +761,7 @@ def import_pack(body: PackImportIn) -> dict:
     pack_mod.snapshot_pack(new_id, "导入配置包")
     if body.activate:
         appdb.set_tenant_setting("active_pack_id", new_id)
+    catalog.invalidate_catalog()
     return {"ok": True, "pack_id": new_id, "issues": issues}
 
 
@@ -763,6 +830,7 @@ def restore_snapshot(pack_id: str, body: RestoreIn) -> dict:
         pack_mod.restore_snapshot(pack_id, body.version_id)
     except KeyError:
         raise HTTPException(404, "快照不存在")
+    catalog.invalidate_catalog()
     return {"ok": True}
 
 
@@ -774,6 +842,7 @@ def _touch(pack_id: str) -> None:
     _pack_or_404(pack_id)
     with appdb.db() as conn:
         conn.execute("UPDATE packs SET updated_at = ? WHERE id = ? AND tenant_id = ?", (appdb.now_iso(), pack_id, _tenant()))
+    catalog.invalidate_catalog()
 
 
 @app.get("/api/packs/{pack_id}/metrics")

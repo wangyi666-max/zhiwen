@@ -7,12 +7,16 @@
 
 > 一个**业务无关**的对话式搜索与问数引擎 + 一个**独立管理后台**。业务差异全部通过「业务配置包」导入，不改引擎代码。
 > 一个入口同时检索**指标、实体、业务接口、知识文档、功能入口**；支持多轮追问、复合问题、指代与归因分析。
+> 2.6.0 新增独立**通用搜索首页** `/#/search`：一个搜索框搜遍 13 个业务场景的 **4,319 条收录**（场景/指标/实体/知识/FAQ/接口/功能/子模块/示例/外部来源），结果直达档案、问数、接口或外链。
 > 内置 4 个业务包：陕西「两客一危一重」交通监管（24 指标）、零售经营分析（10 指标）、设备维保分析（制造业，12 指标）、政务服务热线分析（12345，12 指标）；另有 9 个目录插件：能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商，共 **13 个业务场景**。支持场景中心、后台安装声明式插件、通用子模块运行时与 CSV/JSON 数据接入自动建模——**换包/放插件/传数据即换业务**。未配置大模型时自动使用本地确定性引擎，可完全离线运行。
+
+![通用搜索首页](docs/screenshots/e2e/34-search-home.png)
 
 ![问数工作台](docs/screenshots/02-chat-answer-bar.png)
 
 ## 这是什么
 
+- **通用搜索（2.6.0 默认首页）**：`/#/search` 是一个简洁搜索框 + 跨场景收录索引；支持热门搜索、搜索建议、类型筛选、13 场景入口、外部权威来源与同行参考；每条结果带链接，点击后按类型跳转到业务档案、问数、场景或外链。详见 [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)。
 - **智能搜索（对话式工作台）**：用一句自然语言提问，引擎先做综合检索——同一句话可能同时命中指标、企业/车辆/门店实体、业务接口、知识文档和功能入口，按相关度返回多条结果；也能理解复合问题（「查一下陕A00001现在在哪，顺便看看它今年的报警数」）、指代追问（「它今年有几次报警」）、归因分析（「为什么2026年报警总数下降」）和闲聊/能力介绍（「你能做什么」）。
 - **五条回答路径**：语义层指标查询（确定性 SQL 编译）、受控 Text2SQL（LLM + 护栏 + 自修复）、业务 API 工具（含深链跳转子模块）、示例复用、知识问答；低置信度澄清，超范围拒答并记录能力缺口。
 - **管理后台**：把指标、维度、术语规则、示例问答、业务 API、FAQ、路由策略、角色权限、实体/知识/功能检索配置、表/字段注释全部沉淀为可导入导出、可快照回滚的**业务配置包**；并提供效果评测、审计日志、用户反馈、能力缺口闭环、模型设置。
@@ -22,7 +26,7 @@
 - **示例宿主**：监管大屏 + 车辆/企业子模块，演示「通用搜索入口 + 业务子模块」定位；问数结果中的深链可跳转到业务子模块。
 - **13 个业务场景（4 内置 + 9 目录插件）**：交通监管（6 表、1,500 车、60 企业、52,553 条报警）、零售经营（12 门店、30 商品、约 3 万条销售明细）、设备维保（4 车间、24 台设备、约 1,400 条维修工单）、政务服务热线（10 区县、10 部门、约 3,000 条热线工单）；目录插件覆盖能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商。顶部下拉或「场景中心」一键切换，每个场景均带 9 题闭卷基准（内置包为 35/13/15/16 题）。
 - **场景中心与插件平台**：`/scenarios` 场景中心展示 13 个场景的分类、指标/维度、子模块、闭卷基准与示例问题直达；`plugins/<id>/plugin.json` 自动发现；后台「插件与子模块」可安装/启停/卸载声明式插件；子模块支持 entity / iframe / external，统一 `/sub/<子模块>/<实体>` 通用详情页与「子模块中心」；后台「数据接入」上传 CSV/JSON 自动建表并生成可编辑业务配置包。详见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md) 与 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)。
-- **架构说明**：见 [ARCHITECTURE.md](ARCHITECTURE.md)（一页看懂分层架构、13 个业务场景 + 插件平台、接入方式与新增行业步骤）；汇报材料见 [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)，插件接入见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)，同行竞品研究见 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)。
+- **架构说明**：见 [ARCHITECTURE.md](ARCHITECTURE.md)（一页看懂分层架构、13 个业务场景 + 插件平台、接入方式与新增行业步骤）；汇报材料见 [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)，插件接入见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)，同行竞品研究见 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)，通用搜索与收录跳转见 [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)。
 
 ## 快速启动
 
@@ -44,7 +48,7 @@ chmod +x scripts/start.sh
 ./scripts/start.sh
 ```
 
-打开 <http://127.0.0.1:8000> 即可使用（前端构建产物由后端同源托管）。
+打开 <http://127.0.0.1:8000> 默认进入通用搜索首页（`/#/search`）；点击「智能搜索工作台」或访问 `/#/chat` 进入对话式问数（前端构建产物由后端同源托管）。
 
 <details>
 <summary>手动启动（不使用一键脚本）</summary>
@@ -187,12 +191,12 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     embed.py             嵌入令牌
     report.py            Markdown 报告
     mcp.py               只读 MCP JSON-RPC
-  tests/                 160 个 pytest 用例（159 passed + 1 skipped；含 1 个 MySQL 条件用例）
+  tests/                 169 个 pytest 用例（168 passed + 1 skipped；含 1 个 MySQL 条件用例）
 frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 子模块中心 / 通用子模块 / 示例宿主大屏 / 管理后台 / 方案架构 / Action 网关 / JimuReport 并排
   src/admin/             后台各配置与运营模块
 docs/                    项目式交付文档（研究、架构、PRD、API、评测、路线图、答辩、全流程复盘）
-  screenshots/           运行截图（30 张历史 + 33 张 E2E，E2E 位于 e2e/）
+  screenshots/           运行截图（30 张历史 + 37 张 E2E，E2E 位于 e2e/）
 plugins/                 目录插件（9 个：energy / healthcare / education / tourism / agriculture / logistics / community / restaurant / ecommerce）
 scripts/                 启动、开发、重置、基准生成、全链路 E2E、压测、mock OIDC/SAML、MCP stdio 桥接
 data/                    运行时数据（演示库、应用库；*.db 不进入 Git，见 data/README.md）
@@ -209,8 +213,8 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 159 passed + 1 skipped（未设置 MySQL 环境变量；设置 ZHIWEN_TEST_MYSQL_URL 后 160 passed；含真实 PostgreSQL）
-python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 88%（6860 statements / 831 missed）
+python -m pytest tests -q          # 168 passed + 1 skipped（未设置 MySQL 环境变量；设置 ZHIWEN_TEST_MYSQL_URL 后 169 passed；含真实 PostgreSQL）
+python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 88%（7203 statements / 859 missed）
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-maintenance'); print(r['accuracy'])"  # 设备维保 15 题 100%
@@ -230,7 +234,7 @@ backend/.venv/Scripts/python.exe scripts/e2e_verify.py
 backend/.venv/Scripts/python.exe scripts/load_test.py --requests 200 --workers 20
 ```
 
-E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、13 个业务场景（4 内置 + 9 目录插件）、场景中心、搜索 API、13 场景基准（160 题）与搜索评测、配置包导出/校验/快照/回滚/导入、插件列表/安装/启停/卸载、通用子模块、CSV 数据接入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；2.2.0 新增多租户隔离、Action 网关、MCP OAuth/SSE/stdio、跨域 iframe、JimuReport 并排、移动端、OIDC/SAML 浏览器登录；2.5.0 新增场景中心与 13 场景浏览器检查、8 个新场景截图、后台插件/数据接入截图；当前 **327 项检查全部通过**。
+E2E 覆盖：健康检查、设置脱敏、问数/多轮/报告/CSV/反馈、交易边界与缺口、角色行级/列级/跨企业拒绝、13 个业务场景（4 内置 + 9 目录插件）、场景中心、搜索 API、13 场景基准（160 题）与搜索评测、配置包导出/校验/快照/回滚/导入、插件列表/安装/启停/卸载、通用子模块、CSV 数据接入、大屏/子模块/模拟 API、只读 MCP、嵌入 Demo 宿主、嵌入模式、跨包建议、签名令牌与生产模式拦截；2.2.0 新增多租户隔离、Action 网关、MCP OAuth/SSE/stdio、跨域 iframe、JimuReport 并排、移动端、OIDC/SAML 浏览器登录；2.5.0 新增场景中心与 13 场景浏览器检查、8 个新场景截图、后台插件/数据接入截图；2.6.0 新增通用搜索首页、实体跳转医院档案、教育指标跳转问数、外部收录/接入卡片检查；当前 **349 项检查全部通过**。
 
 > `mode='local'` 强制使用本地确定性引擎，不调用 LLM；不传 `mode` 时按后台当前引擎模式运行（未配置 LLM 自动回退本地）。
 

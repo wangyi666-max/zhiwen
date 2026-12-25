@@ -833,3 +833,18 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | `energy` | `data/plugins/plugin-energy.db` | 4 园区、276 条月度能耗记录 |
 
 数据由插件内 CSV 在首次启动时确定性导入；`data/plugins/` 为运行时目录，不进入 Git。
+
+
+---
+
+## 11. 2.6.0 增补：通用搜索与收录 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/catalog` | 收录概览：统计、类型、热门搜索、13 场景、外部来源 |
+| GET | `/api/catalog/entries` | 收录条目：`kind`、`pack_id`、`q`、`limit`、`offset` |
+| POST | `/api/catalog/reindex` | 清空缓存并重建收录索引 |
+| GET | `/api/search/universal` | 全局搜索：`q`、`kind`、`pack_id`、`role_id`、`limit` |
+| GET | `/api/search/suggest` | 搜索建议：`q`、`role_id`、`limit` |
+
+结果字段：`id`、`kind`、`kind_label`、`title`、`snippet`、`pack_id`、`scenario`、`category`、`tags`、`link`、`link_type`、`action`、`question`、`meta`、`score`。

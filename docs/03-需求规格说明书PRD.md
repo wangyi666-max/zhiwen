@@ -350,3 +350,17 @@
 | FR-EDU-YEAR | 修复「各年级」被误解析为「各年」的时间解析问题 | `test_plugins.py` 教育年级解析回归 |
 | FR-BENCH-13 | 评测体系覆盖 13 个场景 160 题 + 搜索/边界 16 题 | 基准全量 100% |
 | FR-COMPETE | 输出同行竞品深研与能力对标文档 | `docs/20-同行竞品深研与能力对标.md` |
+
+
+---
+
+## 11. 2.6.0 需求增补（通用搜索首页与收录跳转）
+
+| 编号 | 需求 | 验收 |
+|---|---|---|
+| FR-SEARCH-HOME | 非嵌入模式默认首页为 `/#/search` 通用搜索：大搜索框、热门搜索、搜索建议、统计卡、13 场景入口、外部收录、接入方式 | E2E 通用搜索首页 |
+| FR-CATALOG | 全局收录 13 场景 4,319 条：场景/指标/维度/实体值/知识/FAQ/接口/功能/子模块/示例/外部来源 | `test_catalog.py`、`/api/catalog` |
+| FR-SEARCH-API | `GET /api/search/universal`、`GET /api/search/suggest`、`GET /api/catalog/entries`、`POST /api/catalog/reindex` | `test_catalog.py`、E2E HTTP |
+| FR-SEARCH-LINK | 每条结果带 `link`/`action`；实体跳档案、指标/知识/FAQ/接口跳问数、场景切包、外部来源开外链 | E2E 跳转医院档案/教育问数 |
+| FR-SEARCH-ROLE | 实体值按角色行级规则过滤；无法映射时跳过该场景实体值 | `test_catalog.py` 角色过滤 |
+| FR-EXTERNAL | 人工收录 10 个权威来源 + 8 个同行/开源参考，点击跳转外链 | `/api/catalog`、E2E 外部卡片 |
