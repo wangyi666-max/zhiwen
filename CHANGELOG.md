@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.2.1] - 2026-12-25
+
+### 新增
+
+- 新增 `scripts/mock_jimu_report.py` 本地模拟 JimuReport 服务，支持 `/jmreport/view/<id>`，用于 `/jimu` 并排演示与 E2E。
+- 17 张 E2E 截图归档至 `docs/screenshots/e2e/`（SSO、Action 网关、JimuReport 并排、跨域嵌入、移动端等），GitHub 可直接查看。
+
+### 文档
+
+- 同步 `docs/00`、`docs/17`、`docs/03`、`docs/10`、`docs/11`、`docs/README.md`、`README.md` 的最新验收数字（140 passed / 89% / E2E 222 项 / 226 项真实 LLM）与截图归档路径。
+
 ## [2.2.0] - 2026-12-25
 
 本轮把 V2/V3 边界项全部工程化落地：企业 SSO（OIDC + SAML 2.0）、多租户隔离、MCP OAuth/SSE/stdio、写操作 Action 网关、真实 PostgreSQL/MySQL 与真实 HTTP 业务 API、跨域 iframe、真实 LLM E2E、并发压测、移动端与 JimuReport 并排集成验证。
@@ -23,7 +34,7 @@
 - 后端测试 125 → **140 passed**（含真实 PostgreSQL 与真实 MariaDB 测试；未设置 `ZHIWEN_TEST_MYSQL_URL` 时 MySQL 用例自动跳过）；覆盖率 **89%**（5626 statements / 622 missed）。
 - 交通 35/35、零售 13/13、搜索 10/10 保持 100%。
 - 全链路 E2E **222 项全部通过**（HTTP + 浏览器，含 OIDC/SAML 浏览器登录、跨域 iframe、Action 网关 UI、JimuReport 并排、移动端、MCP OAuth/SSE/stdio）；全量 `--with-real-llm` **226 项全部通过**（`--no-browser --with-real-llm` 为 117 项）。
-- 前端 `pnpm build` 通过；E2E 截图 17 张（运行时产物不入库）。
+- 前端 `pnpm build` 通过；E2E 截图 17 张（运行时输出到 `data/e2e-screenshots/` 不入库，已归档至 `docs/screenshots/e2e/`）。
 
 ### 安全与边界
 

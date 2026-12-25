@@ -178,7 +178,7 @@ frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 示例宿主大屏 / 管理后台 / 子模块 / 方案架构 / Action 网关 / JimuReport 并排
   src/admin/             后台各配置与运营模块
 docs/                    项目式交付文档（研究、架构、PRD、API、评测、路线图、答辩、全流程复盘）
-  screenshots/           运行截图（30 张）
+  screenshots/           运行截图（30 张历史 + 17 张 E2E，E2E 位于 e2e/）
 scripts/                 启动、开发、重置、基准生成、全链路 E2E、压测、mock OIDC/SAML、MCP stdio 桥接
 data/                    运行时数据（演示库、应用库；*.db 不进入 Git，见 data/README.md）
 .github/                 CI（后端测试 + 双基准 + 前端构建）、Issue 模板、PR 模板
