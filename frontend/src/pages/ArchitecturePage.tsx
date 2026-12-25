@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Boxes, Cpu, Database, GitBranch, Layers, MessageSquareText, Search, ShieldCheck, Sparkles, Workflow } from 'lucide-react';
+import { Boxes, Cpu, Database, GitBranch, Layers, MessageSquareText, Puzzle, Search, ShieldCheck, Sparkles, Workflow } from 'lucide-react';
 import { api } from '../api';
 
 function Layer({ title, icon, children }: { title: string; icon: any; children: any }) {
@@ -27,6 +27,8 @@ type CapItem = { name: string; desc: string; status: string };
 type CapGroup = { group: string; items: CapItem[] };
 type SystemItem = { name: string; route: string; mode: string; desc: string };
 type IntegrationMode = { name: string; desc: string };
+type PluginItem = { id: string; name: string; source: string; enabled: boolean; pack_id: string; submodules?: any[] };
+type SubmoduleItem = { id: string; name: string; type: string; entity_type?: string; route?: string };
 type Capabilities = {
   name: string;
   tagline: string;
@@ -40,10 +42,14 @@ type Capabilities = {
 
 export default function ArchitecturePage() {
   const [caps, setCaps] = useState<Capabilities | null>(null);
+  const [plugins, setPlugins] = useState<PluginItem[]>([]);
+  const [submodules, setSubmodules] = useState<SubmoduleItem[]>([]);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     api.get<Capabilities>('/api/engine/capabilities').then(setCaps).catch((e) => setErr(String(e?.message || e)));
+    api.get<PluginItem[]>('/api/plugins').then(setPlugins).catch(() => {});
+    api.get<SubmoduleItem[]>('/api/submodules').then(setSubmodules).catch(() => {});
   }, []);
 
   const pack = caps?.pack || {};
@@ -116,7 +122,7 @@ export default function ArchitecturePage() {
             {(caps?.packs || []).map((p) => (
               <Box key={p.id} t={`${p.name}（${p.id}）`} d={p.description || `${p.metrics ?? 0} 指标 · ${p.dimensions ?? 0} 维度 · ${p.apis ?? 0} 业务 API`} accent={p.active} />
             ))}
-            {!caps && <Box t="业务配置包" d="交通监管、零售经营、设备维保、政务热线四个内置业务包；换包即换业务" />}
+            {!caps && <Box t="业务配置包 / 插件" d="交通、零售、设备维保、政务热线四个内置包 + plugins/ 目录插件（能源园区）+ 后台安装插件 + CSV/JSON 数据接入自动建模" />}
             <Box t="业务系统 API" d="车辆定位/档案、门店客流/档案、设备状态/档案、工单进度/部门值班（演示为 mock://，可切换真实 HTTP）" />
             <Box t="LLM 网关（可选）" d="OpenAI 兼容接口：DeepSeek / Qwen / GPT / vLLM / Ollama；未配置或失败时自动回退本地引擎" />
             <Box t="JimuReport 集成" d="报表/大屏呈现层：问数结果可导出为积木数据集配置，通过 iframe/链接嵌入积木报表与仪表盘" />
@@ -175,6 +181,23 @@ export default function ArchitecturePage() {
         )}
       </div>
 
+      <div className="card card-pad">
+        <div className="card-title"><Puzzle size={15} /> 插件与子模块平台</div>
+        <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>
+          业务能力以插件方式放入：<code>plugins/&lt;id&gt;/plugin.json</code> 自动发现，或在后台「插件与子模块」安装声明式插件；子模块支持 entity / iframe / external，由通用路由 <code>/sub/&lt;子模块&gt;/&lt;实体&gt;</code> 渲染。
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>已登记插件：</span>
+          {plugins.map((p) => <span key={p.id} className="context-chip">{p.name} · {p.source === 'builtin' ? '内置' : p.source === 'directory' ? '目录插件' : '后台安装'}{p.enabled ? '' : '（停用）'}</span>)}
+          {!plugins.length && <span className="small muted">加载中…</span>}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>当前业务包子模块：</span>
+          {submodules.map((s) => <span key={s.id} className="context-chip">{s.name} · {s.type}{s.entity_type ? ` · ${s.entity_type}` : ''}</span>)}
+          {!submodules.length && <span className="small muted">当前业务包暂无子模块</span>}
+        </div>
+      </div>
+
       <div className="arch-cols">
         <div className="card card-pad">
           <div className="card-title"><GitBranch size={15} /> 各业务系统如何接入</div>
@@ -200,7 +223,7 @@ export default function ArchitecturePage() {
           <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9, fontSize: 13 }}>
             <li><strong>确定性优先</strong>：高频问题走配置化语义层，不依赖模型「猜」口径；LLM 只做受控增强。2026 年多项研究（AtScale、dbt、SMQ 语义层智能体）均表明语义层比换模型更能提升准确率。</li>
             <li><strong>可离线</strong>：未配置大模型时，语义解析、综合搜索、对话层、SQL 编译、结论生成全部可运行。</li>
-            <li><strong>业务无关</strong>：引擎代码不含任何行业词汇，换一个配置包即可服务零售、设备维保、政务热线等场景；内置 4 个业务包均通过 100% 基准。</li>
+            <li><strong>业务无关</strong>：引擎代码不含任何行业词汇；内置 4 个业务包 + 目录插件（能源园区）+ 数据接入自动建模均通过同一引擎运行；插件可携带配置包、seed 数据、子模块与 mock API。</li>
             <li><strong>可解释</strong>：每次路由的候选、得分、阈值、规则命中、结果块与 SQL 全部可追溯。</li>
             <li><strong>可治理</strong>：只读连接 + AST 护栏 + 行级/列级权限 + 全量审计 + 能力缺口闭环。</li>
           </ul>

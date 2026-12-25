@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, config, dashboard, datasources, embed, engine, evaluation, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, report, seed_app, sql_guard, tenant as tenant_mod
+from . import actions, apis, appdb, auth, config, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, plugins, report, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -376,17 +376,32 @@ def run_sql(body: SqlRunIn) -> dict:
 # packs
 # ---------------------------------------------------------------------------
 
+def _disabled_plugin_pack_ids() -> set[str]:
+    with appdb.db() as conn:
+        rows = conn.execute("SELECT pack_id FROM plugins WHERE enabled = 0 AND pack_id != ''").fetchall()
+    return {r["pack_id"] for r in rows}
+
+
+def _is_disabled_pack(pack_id: str, disabled: set[str]) -> bool:
+    return pack_id in disabled or any(pack_id.endswith(f"-{pid}") for pid in disabled)
+
+
 @app.get("/api/packs")
 def list_packs() -> list[dict]:
     active_id = pack_mod.active_pack_id()
+    disabled = _disabled_plugin_pack_ids()
     with appdb.db() as conn:
         rows = conn.execute("SELECT * FROM packs WHERE tenant_id = ? ORDER BY created_at", (_tenant(),)).fetchall()
         out = []
         for r in rows:
             d = dict(r)
+            if _is_disabled_pack(d["id"], disabled):
+                continue
             d["is_active"] = d["id"] == active_id
             for key, table in (("metric_count", "pack_metrics"), ("dimension_count", "pack_dimensions"), ("api_count", "pack_apis"), ("example_count", "pack_examples"), ("term_count", "pack_terms")):
                 d[key] = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE pack_id = ?", (d["id"],)).fetchone()[0]
+            prow = conn.execute("SELECT id FROM plugins WHERE pack_id = ?", (d["id"],)).fetchone()
+            d["plugin_id"] = prow["id"] if prow else ""
             out.append(d)
     return out
 
@@ -412,9 +427,14 @@ def engine_capabilities() -> dict:
         "actions": len(routing.get("actions") or []),
     }
     active_id = pack_mod.active_pack_id()
+    plugin_list = plugins.list_plugins()
+    submodule_list = submodules_mod.list_submodules(p)
+    disabled = _disabled_plugin_pack_ids()
     with appdb.db() as conn:
         packs = []
         for r in conn.execute("SELECT id, name, version, description FROM packs WHERE tenant_id = ? ORDER BY created_at", (_tenant(),)).fetchall():
+            if _is_disabled_pack(r["id"], disabled):
+                continue
             counts = {}
             for key, table in (("metrics", "pack_metrics"), ("dimensions", "pack_dimensions"), ("apis", "pack_apis"), ("faqs", "pack_faqs"), ("roles", "pack_roles")):
                 counts[key] = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE pack_id = ?", (r["id"],)).fetchone()[0]
@@ -425,7 +445,7 @@ def engine_capabilities() -> dict:
     return {
         "name": "智问通用引擎",
         "tagline": "一个通用引擎，服务多个业务系统",
-        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色全部来自业务配置包；换包即换业务。已内置交通监管、零售经营、设备维保、政务热线四个业务包，各业务系统通过配置包、REST API、深链、iframe 或 MCP 接入。",
+        "positioning": "引擎不懂业务：指标、维度、术语、实体、知识、接口、角色、子模块全部来自业务配置包与插件清单；换包即换业务。已内置交通监管、零售经营、设备维保、政务热线四个业务包，并支持目录插件（如能源园区）、后台安装插件与 CSV/JSON 数据接入自动建模；各业务系统通过配置包、REST API、深链、iframe、子模块或 MCP 接入。",
         "capabilities": [
             {"group": "理解与对话", "items": [
                 {"name": "语义解析", "desc": "时间、粒度、指标、维度、取值、术语、TopN、占比、明细、追问继承", "status": "ready"},
@@ -461,6 +481,8 @@ def engine_capabilities() -> dict:
                 {"name": "效果评测", "desc": "闭卷基准，执行准确率 + 路由准确率；按配置包独立评测", "status": "ready"},
                 {"name": "搜索评测", "desc": "搜索/边界基准：实体、知识、功能、跨包、角色过滤与交易拒答，覆盖四个业务包", "status": "ready"},
                 {"name": "报告导出", "desc": "单条消息/会话导出 Markdown 报告（结论、数据表、SQL、溯源、追问）", "status": "ready"},
+                {"name": "插件生命周期", "desc": "目录插件自动发现、后台安装/启停/卸载、声明式 seed 与 API handler、插件清单校验", "status": "ready"},
+                {"name": "数据接入自动建模", "desc": "上传 CSV/JSON → 自动建 SQLite 表 → 推断指标/维度/实体/子模块 → 生成可编辑配置包", "status": "ready"},
             ]},
             {"group": "接入与开放", "items": [
                 {"name": "REST API", "desc": "POST /api/ask 问数、POST /api/search 纯检索，可被 IM、门户、Agent 调用，身份与角色随请求透传", "status": "ready"},
@@ -473,6 +495,9 @@ def engine_capabilities() -> dict:
                 {"name": "多租户隔离", "desc": "X-Tenant-Id / 会话 / 嵌入令牌租户上下文；配置包、会话、审计、缺口、评测、Action 全隔离", "status": "ready"},
                 {"name": "写操作 Action 网关", "desc": "申请 → 管理员审批 → 执行 → 回滚，全链路审计；不暴露给问数、搜索或 MCP", "status": "ready"},
                 {"name": "JimuReport 并排集成", "desc": "积木报表并排嵌入与深链跳转，不修改 JimuReport 源码", "status": "ready"},
+                {"name": "插件化业务包", "desc": "plugins/<id>/plugin.json 目录插件自动发现；声明式 pack + CSV/JSON seed + 子模块 + mock API；支持后台安装/启停/卸载", "status": "ready"},
+                {"name": "通用子模块", "desc": "配置化 entity / iframe / external 子模块；通用 /sub/{submodule}/{id} 详情页与 /api/submodules 注册表，不再写死行业页面", "status": "ready"},
+                {"name": "数据接入", "desc": "管理后台上传 CSV/JSON，自动生成数据源、指标、维度、实体、子模块与配置包，可继续在后台编辑", "status": "ready"},
             ]},
         ],
         "systems": [
@@ -482,6 +507,8 @@ def engine_capabilities() -> dict:
             {"name": "车辆 / 企业子模块", "route": "/sub/vehicle/V00002", "mode": "宿主系统", "desc": "问数结果深链跳转的业务子模块"},
             {"name": "开放 API", "route": "/api/ask", "mode": "REST", "desc": "供 IM、门户、第三方系统与 Agent 调用"},
             {"name": "MCP 服务", "route": "/mcp", "mode": "MCP（只读）", "desc": "把搜索、问数、指标与配置包元信息暴露给外部 AI 客户端"},
+            {"name": "子模块中心", "route": "/submodules", "mode": "内置", "desc": "当前业务包的全部子模块与实体入口，支持通用详情页"},
+            {"name": "插件中心", "route": "/admin/plugins", "mode": "内置", "desc": "插件安装、启停、卸载与子模块清单"},
         ],
         "integration_modes": [
             {"name": "业务配置包", "desc": "JSON 导入/导出/校验/快照/回滚，换包即换业务"},
@@ -489,10 +516,137 @@ def engine_capabilities() -> dict:
             {"name": "深链", "desc": "API 工具返回 deep_link，跳转业务子模块"},
             {"name": "iframe / 嵌入", "desc": "工作台嵌入宿主系统，管理后台独立部署"},
             {"name": "MCP（只读）", "desc": "对外暴露搜索、问数、指标与配置包元信息；写操作走独立 Action 网关"},
+            {"name": "插件包", "desc": "plugins/ 目录插件或后台安装声明式插件；pack + seed + submodules + api_handlers 一次接入"},
+            {"name": "数据接入", "desc": "CSV/JSON 上传后自动生成业务配置包与数据源，无需改代码"},
         ],
         "pack": pack_stats,
         "packs": packs,
+        "plugins": plugin_list,
+        "submodules": submodule_list,
     }
+
+
+# ---------------------------------------------------------------------------
+# plugin platform / generic submodules / data ingestion
+# ---------------------------------------------------------------------------
+
+@app.get("/api/plugins")
+def list_plugins() -> list[dict]:
+    return plugins.list_plugins()
+
+
+@app.get("/api/plugins/schema")
+def plugin_schema() -> dict:
+    return plugins.plugin_schema()
+
+
+@app.post("/api/plugins/install")
+def install_plugin(body: dict[str, Any] = Body(...)) -> dict:
+    try:
+        return {"ok": True, "plugin": plugins.install_payload(body)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/plugins/reload")
+def reload_plugins() -> dict:
+    return plugins.reload_plugins()
+
+
+@app.get("/api/plugins/{plugin_id}")
+def get_plugin(plugin_id: str) -> dict:
+    p = plugins.get_plugin(plugin_id)
+    if not p:
+        raise HTTPException(404, "插件不存在")
+    return p
+
+
+@app.post("/api/plugins/{plugin_id}/enable")
+def enable_plugin(plugin_id: str) -> dict:
+    try:
+        return {"ok": True, "plugin": plugins.set_enabled(plugin_id, True)}
+    except KeyError:
+        raise HTTPException(404, "插件不存在")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/plugins/{plugin_id}/disable")
+def disable_plugin(plugin_id: str) -> dict:
+    try:
+        return {"ok": True, "plugin": plugins.set_enabled(plugin_id, False)}
+    except KeyError:
+        raise HTTPException(404, "插件不存在")
+
+
+@app.delete("/api/plugins/{plugin_id}")
+def remove_plugin(plugin_id: str) -> dict:
+    try:
+        return plugins.delete_plugin(plugin_id)
+    except KeyError:
+        raise HTTPException(404, "插件不存在")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/submodules")
+def list_submodules(pack_id: str | None = None) -> list[dict]:
+    p = _pack_or_404(pack_id) if pack_id else _active()
+    return submodules_mod.list_submodules(p)
+
+
+@app.get("/api/submodules/{submodule_id}")
+def get_submodule(submodule_id: str, pack_id: str | None = None) -> dict:
+    p = _pack_or_404(pack_id) if pack_id else _active()
+    s = submodules_mod.get_submodule(p, submodule_id)
+    if not s:
+        raise HTTPException(404, "子模块不存在")
+    return s
+
+
+@app.get("/api/submodules/{submodule_id}/entities")
+def submodule_entities(submodule_id: str, pack_id: str | None = None, limit: int = 20) -> list[dict]:
+    p = _pack_or_404(pack_id) if pack_id else _active()
+    s = submodules_mod.get_submodule(p, submodule_id)
+    if not s:
+        raise HTTPException(404, "子模块不存在")
+    ds = _ds_for(p)
+    return submodules_mod.list_entities(p, ds, s, limit=limit)
+
+
+@app.get("/api/submodules/{submodule_id}/{entity_id}")
+def submodule_detail(submodule_id: str, entity_id: str, pack_id: str | None = None) -> dict:
+    p = _pack_or_404(pack_id) if pack_id else _active()
+    s = submodules_mod.get_submodule(p, submodule_id)
+    if not s:
+        raise HTTPException(404, "子模块不存在")
+    if s.get("type") != "entity":
+        return {"submodule": s, "pack": {"id": p.id, "name": p.name}, "entity": None, "related": []}
+    ds = _ds_for(p)
+    data = submodules_mod.entity_detail(p, ds, s, entity_id)
+    if not data:
+        raise HTTPException(404, "子模块实体不存在")
+    return data
+
+
+class IngestIn(BaseModel):
+    name: str
+    content: str
+    format: str = "auto"
+    table_name: str | None = None
+    activate: bool = False
+    description: str = ""
+
+
+@app.post("/api/datasources/ingest")
+def ingest_dataset(body: IngestIn) -> dict:
+    try:
+        return ingest.ingest_dataset(
+            name=body.name, content=body.content, fmt=body.format, table_name=body.table_name,
+            activate=body.activate, description=body.description,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 @app.get("/api/packs/{pack_id}/export")

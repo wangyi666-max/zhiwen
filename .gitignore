@@ -22,6 +22,8 @@ data/*.db-shm
 data/*.sqlite
 data/*.sqlite3
 data/e2e-screenshots/
+data/uploads/
+data/plugins/
 .env
 .env.*
 !.env.example

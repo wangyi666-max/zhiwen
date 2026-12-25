@@ -194,3 +194,33 @@ export type Faq = {
   aliases: string[];
   sort_no: number;
 };
+
+export type SubmoduleMeta = {
+  id: string;
+  name: string;
+  type: string;
+  entity_type?: string;
+  route?: string;
+  url_template?: string;
+  description?: string;
+  icon?: string;
+  pack_id?: string;
+};
+
+export type PluginMeta = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  kind: string;
+  source: string;
+  path?: string;
+  pack_id: string;
+  enabled: boolean;
+  installed_at?: string;
+  updated_at?: string;
+  pack?: any;
+  pack_exists?: boolean;
+  submodules?: SubmoduleMeta[];
+  manifest?: any;
+};

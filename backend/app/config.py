@@ -28,6 +28,9 @@ DEFAULT_ENGINE_MODE = "auto"
 EMBED_SECRET = os.environ.get("ZHIWEN_EMBED_SECRET", "")
 EMBED_TOKEN_TTL = int(os.environ.get("ZHIWEN_EMBED_TTL", "3600"))
 SEARCH_BENCHMARK_PATH = BACKEND_DIR / "app" / "search_benchmark.json"
+PLUGINS_DIR = Path(os.environ.get("ZHIWEN_PLUGINS_DIR", ROOT_DIR / "plugins"))
+UPLOADS_DIR = DATA_DIR / "uploads"
+PLUGIN_DATA_DIR = DATA_DIR / "plugins"
 
 # ---- enterprise auth / SSO ----
 AUTH_REQUIRED = os.environ.get("ZHIWEN_AUTH_REQUIRED", "0").lower() in ("1", "true", "yes", "on")

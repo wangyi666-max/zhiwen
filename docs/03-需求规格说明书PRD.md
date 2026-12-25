@@ -323,3 +323,17 @@
 | FR-JIMU | JimuReport 并排集成页与配置 API；不修改源码 | E2E JimuReport 模拟报表 |
 | NFR-PERF | 200 请求 / 20 并发压测 0 错误并记录延迟 | `scripts/load_test.py` |
 | NFR-MOBILE | 390×844 移动端无横向溢出、侧栏折叠、结果表可见 | E2E 移动端 |
+
+
+---
+
+## 9. 2.4.0 需求增补（插件化与通用接入）
+
+| 编号 | 需求 | 验收 |
+|---|---|---|
+| FR-PLUGIN | 支持 `plugins/<id>/plugin.json` 目录插件自动发现；插件可携带配置包、CSV/JSON seed、子模块、声明式 mock API、闭卷基准 | `test_plugins.py`、E2E 插件列表/能源插件 |
+| FR-PLUGIN-API | 后台/API 支持声明式插件安装、启停、卸载、重载、清单校验；内置插件不可卸载 | `test_plugins.py`、E2E 安装/启停/卸载 |
+| FR-SUBMODULE | 通用子模块运行时：`entity / iframe / external`；`/api/submodules*` 注册表；`/sub/<子模块>/<实体>` 通用详情页；子模块中心 | `test_plugins.py`、E2E 子模块中心/通用详情页 |
+| FR-INGEST | 上传 CSV/JSON 自动建表、推断类型、生成指标/维度/实体/子模块/示例/FAQ/角色与配置包 | `test_plugins.py`、E2E 数据接入 |
+| FR-ENERGY | 目录插件示例 `plugins/energy`：能源园区 8 指标/4 维度/2 API/3 角色/9 题基准 100% | `test_plugins.py`、E2E 能源插件 |
+| FR-ADMIN-16 | 管理后台新增“插件与子模块”“数据接入”模块，共 16 模块 | E2E 16 模块 |

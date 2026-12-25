@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Compass, FileBarChart, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { BarChart3, Boxes, Compass, FileBarChart, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import { api, setTenant } from './api';
 import type { Role } from './types';
 import ChatPage from './pages/ChatPage';
 import DashboardPage from './pages/DashboardPage';
 import AdminPage from './pages/AdminPage';
 import SubModulePage from './pages/SubModulePage';
+import GenericSubModulePage from './pages/GenericSubModulePage';
+import SubModulesPage from './pages/SubModulesPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
@@ -249,11 +251,12 @@ export default function App() {
     if (route.startsWith('/actions')) return { t: '写操作 Action 网关', c: '申请 · 审批 · 执行 · 回滚 · 审计' };
     if (route.startsWith('/jimu')) return { t: 'JimuReport 并排集成', c: '报表服务并排嵌入 · 不修改源码' };
     if (route.startsWith('/arch')) return { t: '方案架构', c: '总体设计与核心链路' };
+    if (route.startsWith('/submodules')) return { t: '子模块中心', c: '当前业务包的全部子模块与实体入口' };
     if (route.startsWith('/sub/')) return { t: '业务子模块', c: '由问数结果深链跳转进入' };
     return { t: '智能搜索', c: '对话式搜索 · 指标 / 实体 / 接口 / 知识 / 功能' };
   }, [route]);
 
-  const subMatch = route.match(/^\/sub\/(vehicle|enterprise)\/(.+)$/);
+  const subMatch = route.match(/^\/sub\/([^/]+)\/(.+)$/);
 
   if (!embed.enabled && (!authReady || (authRequired && !authUser))) {
     if (!authReady) {
@@ -322,6 +325,9 @@ export default function App() {
         <div className="nav-section">工作区</div>
         <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')}>
           <Search size={17} /> <span>智能搜索</span>
+        </button>
+        <button className={`nav-item ${route.startsWith('/submodules') ? 'active' : ''}`} onClick={() => navigate('/submodules')}>
+          <Layers size={17} /> <span>子模块中心</span>
         </button>
         <button className={`nav-item ${route.startsWith('/dashboard') ? 'active' : ''}`} onClick={() => navigate('/dashboard')}>
           <LayoutDashboard size={17} /> <span>示例宿主 · 监管大屏</span>
@@ -443,10 +449,13 @@ export default function App() {
           {route.startsWith('/actions') && <ActionsPage roleId={roleId} />}
           {route.startsWith('/jimu') && <JimuReportPage />}
           {route.startsWith('/arch') && <ArchitecturePage />}
+          {route.startsWith('/submodules') && <SubModulesPage onNavigate={navigate} />}
           {subMatch && (
-            isTrafficPack
-              ? <SubModulePage key={`${subMatch[1]}:${subMatch[2]}`} kind={subMatch[1] as 'vehicle' | 'enterprise'} id={subMatch[2]} onNavigate={navigate} onBack={() => navigate('/chat')} />
-              : <PackNotice packName={activePackName} onSwitch={() => switchPack(trafficPackId)} />
+            (subMatch[1] === 'vehicle' || subMatch[1] === 'enterprise')
+              ? (isTrafficPack
+                  ? <SubModulePage key={`${subMatch[1]}:${subMatch[2]}`} kind={subMatch[1] as 'vehicle' | 'enterprise'} id={subMatch[2]} onNavigate={navigate} onBack={() => navigate('/chat')} />
+                  : <PackNotice packName={activePackName} onSwitch={() => switchPack(trafficPackId)} />)
+              : <GenericSubModulePage key={`${subMatch[1]}:${subMatch[2]}`} submoduleId={subMatch[1]} entityId={subMatch[2]} onBack={() => navigate('/chat')} />
           )}
         </div>
       </div>

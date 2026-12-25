@@ -242,6 +242,20 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     tenant_id TEXT DEFAULT 'default'
 );
 
+CREATE TABLE IF NOT EXISTS plugins (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    version TEXT DEFAULT '1.0.0',
+    description TEXT DEFAULT '',
+    kind TEXT DEFAULT 'business-pack',
+    source TEXT DEFAULT 'directory',
+    path TEXT DEFAULT '',
+    pack_id TEXT DEFAULT '',
+    manifest_json TEXT DEFAULT '{}',
+    enabled INTEGER DEFAULT 1,
+    installed_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS tenants (
     id TEXT PRIMARY KEY,
     name TEXT DEFAULT '',

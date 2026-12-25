@@ -2,6 +2,26 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.4.0] - 2026-12-25
+
+本轮把“通用性”从“内置四个行业包”升级为“插件化业务平台”：业务能力可以目录插件、后台安装或 CSV/JSON 数据接入的方式放入，子模块不再写死行业页面。
+
+### 新增
+
+- **插件平台**：新增 `backend/app/plugins.py` 与 `plugins` 表；`plugins/<id>/plugin.json` 目录插件自动发现；支持声明式插件安装（`POST /api/plugins/install`）、启停、卸载、重载、清单校验；插件可携带业务配置包、CSV/JSON seed 数据源、子模块、声明式 mock API 与闭卷基准。
+- **目录插件示例**：新增 `plugins/energy/`（能源园区能耗分析）：`plugin.json`、`pack.json`、`data/dim_park.csv`、`data/fact_energy.csv`、`benchmark.json`；8 指标、4 维度、3 术语、6 示例、2 API、3 FAQ、3 角色；9 题基准 100%；不改引擎代码，启动自动发现。
+- **通用子模块运行时**：新增 `backend/app/submodules.py`、`/api/submodules*`、前端 `SubModulesPage` 与 `GenericSubModulePage`；支持 `entity / iframe / external` 子模块；实体子模块自动从 `routing.entities` 派生；通用路由 `/sub/<子模块>/<实体>` 与“子模块中心”页面。
+- **数据接入自动建模**：新增 `backend/app/ingest.py` 与 `POST /api/datasources/ingest`；CSV/JSON 上传后自动建 SQLite 表、推断类型、生成指标/维度/实体/子模块/示例/FAQ/角色与配置包；后台新增“数据接入”页面。
+- **后台插件中心**：管理后台新增“插件与子模块”“数据接入”两个模块（共 16 模块）；支持安装声明式插件、启停、卸载、重载、查看插件清单格式。
+- **文档**：新增 `docs/19-插件化与通用接入.md`；更新 `ARCHITECTURE.md`、`README.md`、`docs/00/04/06/07/12/13/14/17/18`、`docs/README.md`；新增 ADR-022。
+
+### 测试与验收
+
+- 后端测试 **156 passed + 1 skipped**（新增 `test_plugins.py` 9 例）；覆盖率 **88%**（6838 statements / 832 missed）。
+- 五个业务场景基准：交通 35/35、零售 13/13、设备维保 15/15、政务热线 16/16、能源插件 9/9；搜索/边界 16/16。
+- 前端 `pnpm build` 通过；全链路 E2E **258 项全部通过**（全量 `--with-real-llm` **262 项全部通过**），新增插件/子模块/数据接入/能源插件检查。
+- 租户自动克隆目录插件配置包（`t-<tenant>-pack-energy`）。
+
 ## [2.3.0] - 2026-12-25
 
 本轮把「通用性」从交通/零售扩展到四个行业，并补齐架构说明与汇报材料。

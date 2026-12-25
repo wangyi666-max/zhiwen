@@ -1,0 +1,53 @@
+{
+  "id": "plugin-energy",
+  "name": "能源园区业务插件",
+  "version": "1.0.0",
+  "kind": "business-pack",
+  "description": "第五个业务场景，以目录插件方式放入 plugins/energy：4 个园区、276 条月度能耗记录；无需修改引擎代码，启动时自动发现并注册。",
+  "pack_file": "pack.json",
+  "seed": {
+    "datasource": {
+      "id": "ds-energy",
+      "name": "插件数据源 · 能源园区能耗",
+      "file": "plugin-energy.db",
+      "description": "由 plugins/energy/data 下 CSV 自动生成的 SQLite 演示库"
+    },
+    "tables": [
+      {
+        "name": "dim_park",
+        "file": "data/dim_park.csv"
+      },
+      {
+        "name": "fact_energy",
+        "file": "data/fact_energy.csv"
+      }
+    ]
+  },
+  "submodules": [
+    {
+      "id": "park",
+      "name": "园区能源档案",
+      "type": "entity",
+      "entity_type": "园区",
+      "route": "/sub/park/{id}",
+      "description": "园区档案、能源指标与月度能耗记录"
+    }
+  ],
+  "api_handlers": {
+    "plugin_energy_load": {
+      "kind": "sql",
+      "params": [
+        "park"
+      ],
+      "sql": "SELECT p.park_id, p.park_name, p.region, p.park_type, p.manager, (SELECT ROUND(SUM(e.usage_kwh), 1) FROM fact_energy e WHERE e.park_id = p.park_id AND e.stat_date >= '2026-11-01') AS current_load_kwh, (SELECT ROUND(SUM(e.cost_yuan), 2) FROM fact_energy e WHERE e.park_id = p.park_id AND e.stat_date >= '2026-11-01') AS month_cost_yuan FROM dim_park p WHERE p.park_name = {park} OR p.park_id = {park} LIMIT 1"
+    },
+    "plugin_energy_profile": {
+      "kind": "sql",
+      "params": [
+        "park"
+      ],
+      "sql": "SELECT p.park_id, p.park_name, p.region, p.park_type, p.manager, p.area_sqm, (SELECT ROUND(SUM(e.usage_kwh), 1) FROM fact_energy e WHERE e.park_id = p.park_id AND e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01') AS usage_2026_kwh, (SELECT ROUND(SUM(e.cost_yuan), 2) FROM fact_energy e WHERE e.park_id = p.park_id AND e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01') AS cost_2026_yuan FROM dim_park p WHERE p.park_name = {park} OR p.park_id = {park} LIMIT 1"
+    }
+  },
+  "benchmark_file": "benchmark.json"
+}

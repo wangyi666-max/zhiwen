@@ -1,0 +1,65 @@
+[
+  {
+    "question": "2026年各园区的总能耗",
+    "expected_sql": "SELECT p.park_name AS \"园区\", SUM(e.usage_kwh) AS \"总能耗\" FROM fact_energy e LEFT JOIN dim_park p ON p.park_id = e.park_id WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年各能源类型的总能耗",
+    "expected_sql": "SELECT e.energy_type AS \"能源类型\", SUM(e.usage_kwh) AS \"总能耗\" FROM fact_energy e WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年总电费",
+    "expected_sql": "SELECT ROUND(SUM(e.cost_yuan), 2) AS \"总电费\" FROM fact_energy e WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "基础"
+  },
+  {
+    "question": "按月统计2026年总能耗",
+    "expected_sql": "SELECT substr(e.stat_date, 1, 7) AS \"月份\", SUM(e.usage_kwh) AS \"总能耗\" FROM fact_energy e WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 1",
+    "expected_path": "metric",
+    "category": "时间趋势",
+    "difficulty": "基础"
+  },
+  {
+    "question": "2026年高耗能记录数",
+    "expected_sql": "SELECT SUM(CASE WHEN e.usage_kwh >= 5000 THEN 1 ELSE 0 END) AS \"高耗能记录数\" FROM fact_energy e WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "业务术语",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年清洁能源占比",
+    "expected_sql": "SELECT ROUND(SUM(CASE WHEN e.energy_type IN ('光伏','风电') THEN e.usage_kwh ELSE 0 END) * 100.0 / NULLIF(SUM(e.usage_kwh), 0), 2) AS \"清洁能源占比\" FROM fact_energy e WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01'",
+    "expected_path": "metric",
+    "category": "指标计算",
+    "difficulty": "进阶"
+  },
+  {
+    "question": "2026年各区域的总能耗",
+    "expected_sql": "SELECT p.region AS \"区域\", SUM(e.usage_kwh) AS \"总能耗\" FROM fact_energy e LEFT JOIN dim_park p ON p.park_id = e.park_id WHERE e.stat_date >= '2026-01-01' AND e.stat_date < '2027-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_path": "metric",
+    "category": "维度分组",
+    "difficulty": "基础"
+  },
+  {
+    "question": "西安高新能源园现在负荷如何？",
+    "expected_sql": "",
+    "expected_path": "api",
+    "category": "API 工具",
+    "difficulty": "基础"
+  },
+  {
+    "question": "什么是清洁能源占比？",
+    "expected_sql": "",
+    "expected_path": "faq",
+    "category": "知识问答",
+    "difficulty": "基础"
+  }
+]

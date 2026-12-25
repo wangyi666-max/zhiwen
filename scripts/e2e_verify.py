@@ -525,6 +525,8 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.check("capabilities >=6 systems", len(caps.get("systems", [])) >= 6)
     c.check("capabilities >=5 integration modes", len(caps.get("integration_modes", [])) >= 5)
     c.check("capabilities pack metrics >=24", caps.get("pack", {}).get("metrics", 0) >= 24)
+    c.check("capabilities plugins >=5", len(caps.get("plugins", [])) >= 5)
+    c.check("capabilities submodules >=2", len(caps.get("submodules", [])) >= 2)
     status, settings = client.json("GET", "/api/settings")
     c.eq("settings 200", status, 200)
     status, updated = client.json("PUT", "/api/settings", {"mode": "local"})
@@ -674,6 +676,53 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     status, mock404 = client.json("GET", "/mock-api/not_exists")
     c.eq("mock API unknown 404", status, 404)
 
+    c.section("HTTP: plugins / generic submodules / data ingestion")
+    status, plist = client.json("GET", "/api/plugins")
+    pids = {p.get("id") for p in plist or []}
+    c.check("plugins list includes builtin + directory", status == 200 and {"plugin-transport", "plugin-retail", "plugin-maintenance", "plugin-gov", "plugin-energy"} <= pids, str(pids))
+    status, pschema = client.json("GET", "/api/plugins/schema")
+    c.check("plugin schema", status == 200 and "schema" in (pschema or {}) and "endpoints" in (pschema or {}))
+    status, energy_metric = client.json("POST", "/api/ask", {"question": "2026年各园区的总能耗", "role_id": "all", "pack_id": "pack-energy"})
+    c.check("energy plugin metric", status == 200 and energy_metric.get("status") == "ok" and energy_metric.get("row_count") == 4, str(energy_metric)[:160])
+    status, energy_api = client.json("POST", "/api/ask", {"question": "西安高新能源园现在负荷如何？", "role_id": "all", "pack_id": "pack-energy"})
+    c.check("energy plugin API", status == 200 and energy_api.get("path") == "api" and energy_api.get("status") == "ok")
+    status, ev_energy = client.json("POST", "/api/eval/run", {"mode": "local", "pack_id": "pack-energy"}, timeout=180)
+    c.check("eval energy 9/9", status == 200 and ev_energy.get("total") == 9 and ev_energy.get("passed") == 9 and ev_energy.get("accuracy") == 100.0, str(ev_energy)[:160])
+    status, subs = client.json("GET", "/api/submodules?pack_id=pack-energy")
+    c.check("generic submodule registry", status == 200 and any(s.get("id") == "park" and s.get("type") == "entity" for s in subs or []), str(subs)[:160])
+    status, sub_entities = client.json("GET", "/api/submodules/park/entities?pack_id=pack-energy")
+    c.check("generic submodule entities", status == 200 and any(e.get("id") == "P01" for e in sub_entities or []))
+    status, sub_detail = client.json("GET", "/api/submodules/park/P01?pack_id=pack-energy")
+    c.check("generic submodule detail", status == 200 and sub_detail.get("entity", {}).get("label") == "西安高新能源园" and bool(sub_detail.get("related")))
+    csv_text = "region,amount,order_date\n西安,100,2026-01-05\n宝鸡,200,2026-01-06\n西安,150,2026-02-07\n"
+    status, ingested = client.json("POST", "/api/datasources/ingest", {"name": "E2E 上传数据", "content": csv_text, "format": "csv", "activate": False})
+    ingest_pid = ingested.get("pack_id") if isinstance(ingested, dict) else None
+    c.check("data ingestion creates pack", status == 200 and bool(ingest_pid) and ingested.get("row_count") == 3, str(ingested)[:160])
+    if ingest_pid:
+        status, ing_ask = client.json("POST", "/api/ask", {"question": "按region统计记录数", "role_id": "all", "pack_id": ingest_pid})
+        c.check("ingested pack answers", status == 200 and ing_ask.get("status") == "ok" and ing_ask.get("row_count") == 2)
+    e2e_plugin = {
+        "plugin": {"id": "plugin-e2e", "name": "E2E 声明式插件", "version": "1.0.0", "kind": "business-pack", "description": "e2e", "submodules": [{"id": "city", "name": "城市档案", "type": "entity", "entity_type": "城市", "route": "/sub/city/{id}"}]},
+        "pack": {"id": "pack-e2e-plugin", "name": "E2E 插件业务包", "version": "1.0.0", "description": "e2e", "datasource_id": "ds-e2e-plugin",
+                 "metrics": [{"name": "金额合计", "aliases": ["金额合计", "金额"], "expression": "SUM(t.amount)", "base_table": "fact_e2e", "format": "number", "unit": "元"}],
+                 "dimensions": [{"name": "城市", "aliases": ["城市"], "column_ref": "t.city", "kind": "entity", "values": ["西安", "宝鸡"]}],
+                 "routing": {"base_aliases": {"fact_e2e": "t"}, "default_metric": "金额合计", "entities": [{"name": "城市", "table": "fact_e2e", "id_column": "city", "label_column": "city", "param_key": "city", "search_columns": ["city"], "filter_column_ref": "t.city", "detail_route": "/sub/city/{id}", "display_columns": [{"column": "amount", "label": "金额"}]}]},
+                 "roles": [{"id": "all", "name": "全部", "row_rules": [], "col_rules": []}]},
+        "seed": {"datasource": {"id": "ds-e2e-plugin", "name": "E2E 插件数据源", "file": "plugin-e2e.db"}, "tables": [{"name": "fact_e2e", "csv": "city,amount\n西安,100\n宝鸡,200"}]},
+    }
+    status, installed = client.json("POST", "/api/plugins/install", e2e_plugin)
+    c.check("plugin install API", status == 200 and installed.get("plugin", {}).get("id") == "plugin-e2e", str(installed)[:160])
+    status, plug_ask = client.json("POST", "/api/ask", {"question": "金额合计是多少", "role_id": "all", "pack_id": "pack-e2e-plugin"})
+    c.check("installed plugin answers", status == 200 and plug_ask.get("status") == "ok")
+    status, _ = client.json("POST", "/api/plugins/plugin-e2e/disable")
+    c.check("plugin disable", status == 200)
+    status, _ = client.json("POST", "/api/plugins/plugin-e2e/enable")
+    c.check("plugin enable", status == 200)
+    status, _ = client.json("DELETE", "/api/plugins/plugin-e2e")
+    c.check("plugin uninstall", status == 200)
+    status, _ = client.json("GET", "/api/packs/pack-e2e-plugin/export")
+    c.eq("uninstalled plugin pack removed", status, 404)
+
     c.section("HTTP: read-only MCP")
     status, info = client.json("GET", "/mcp")
     c.check("MCP info", status == 200 and info.get("read_only") is True and set(info.get("tools", [])) >= {"zhiwen_search", "zhiwen_ask", "zhiwen_list_metrics", "zhiwen_get_pack"})
@@ -814,7 +863,24 @@ def run_browser_demo_chat(c: Checker, browser: Browser, base: str) -> None:
     ask_in_page(browser, "2026年各区县的工单数", 1)
     c.check("gov pack answers in UI", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('工单数'))"))
     browser.screenshot("19-gov-pack")
+    browser.eval_js("""(() => { const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'pack-energy'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-energy' && document.body.innerText.includes('能源园区')", 30)
+    ask_in_page(browser, "2026年各园区的总能耗", 1)
+    c.check("energy plugin answers in UI", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('总能耗'))"))
+    browser.screenshot("20-energy-plugin")
+    browser.goto(base + "/#/submodules")
+    browser.wait_for("document.body.innerText.includes('子模块中心') && document.body.innerText.includes('园区能源档案')", 30)
+    c.check("submodule center lists plugin submodule", browser.eval_js("document.body.innerText.includes('园区能源档案') && document.body.innerText.includes('西安高新能源园')"))
+    browser.screenshot("21-submodules")
+    browser.goto(base + "/#/sub/park/P01")
+    browser.wait_for("document.body.innerText.includes('西安高新能源园') && document.body.innerText.includes('月度能耗记录')", 30)
+    c.check("generic submodule page renders", browser.eval_js("document.body.innerText.includes('档案信息') && document.body.innerText.includes('月度能耗记录')"))
+    c.check("generic submodule no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.events.clear()
+    browser.screenshot("22-generic-submodule")
     browser.eval_js("""(() => { const el = document.querySelector('.pack-select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(el, 'pack-demo'); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+    browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-demo'", 30)
+    browser.goto(base + "/#/chat")
     browser.wait_for("document.querySelector('.pack-select')?.value === 'pack-demo' && document.body.innerText.includes('企业车辆')", 30)
     c.check("pack switch back to traffic", browser.eval_js("document.querySelector('.pack-select').value === 'pack-demo'"))
     c.check("role/pack switch no console errors", not browser.errors(), str(browser.errors())[:300])
@@ -853,13 +919,15 @@ def run_browser_admin(c: Checker, browser: Browser, base: str) -> None:
     browser.goto(base + "/#/admin")
     browser.wait_for("document.body.innerText.includes('累计问数')", 30)
     nav = browser.eval_js("Array.from(document.querySelectorAll('.subnav-item')).map(x => x.innerText.trim())")
-    c.eq("admin nav count 14", len(nav), 14)
+    c.eq("admin nav count 16", len(nav), 16)
     c.check("admin overview no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.screenshot("07-admin-overview")
     sections = [
         ("效果评测", "效果评测（闭卷基准集）"),
         ("审计与缺口", "审计日志"),
         ("业务配置包", "业务配置包"),
+        ("数据接入", "数据接入"),
+        ("插件与子模块", "插件与子模块"),
         ("数据字典", "数据源与数据字典"),
         ("指标管理", "指标管理（语义层）"),
         ("维度管理", "维度管理"),

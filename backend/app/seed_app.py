@@ -64,6 +64,9 @@ def seed_app(force_demo_data: bool = False) -> None:
         if appdb.get_setting(k) is None:
             appdb.set_setting(k, v)
 
+    from . import plugins
+    plugins.bootstrap()
+
 
 def _upgrade_demo_pack(demo_pack: dict) -> None:
     """Merge newly added routing keys (entities/knowledge/modules/home_*) into an

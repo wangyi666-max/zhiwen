@@ -767,3 +767,40 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 
 - `POST /api/datasources` 的 `kind` 支持 `sqlite` / `url` / `postgresql` / `mysql` / `dm`；非 SQLite 使用 SQLAlchemy URL（如 `postgresql+psycopg2://...`、`mysql+pymysql://...`、`dm+dmPython://...`）；SQL 护栏按方言编译。
 - `GET /api/integrations/jimu` 返回 JimuReport 并排集成配置；环境变量 `ZHIWEN_JIMUREPORT_URL`、`ZHIWEN_JIMUREPORT_PUBLIC_URL`、`ZHIWEN_JIMUREPORT_REPORT_ID`。
+
+
+---
+
+## 9. 2.4.0 增补：插件、子模块与数据接入 API
+
+### 9.1 数据表
+
+- `plugins`：`id`、`name`、`version`、`description`、`kind`、`source`（builtin/directory/api）、`path`、`pack_id`、`manifest_json`、`enabled`、`installed_at`、`updated_at`。
+
+### 9.2 插件 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/plugins` | 插件列表（含业务包统计与子模块） |
+| GET | `/api/plugins/schema` | 插件清单示例、字段说明、接口清单 |
+| POST | `/api/plugins/install` | 安装声明式插件（`{plugin, pack, seed}` 或含 `pack`/`seed` 的清单） |
+| GET | `/api/plugins/{id}` | 插件详情 |
+| POST | `/api/plugins/{id}/enable` | 启用（配置包缺失时按清单重装） |
+| POST | `/api/plugins/{id}/disable` | 停用（当前业务包指向它时切回默认包） |
+| DELETE | `/api/plugins/{id}` | 卸载外部插件（内置不可卸载） |
+| POST | `/api/plugins/reload` | 重载 `plugins/` 目录 |
+
+### 9.3 子模块 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/submodules` | 当前业务包（或 `?pack_id=`）子模块注册表 |
+| GET | `/api/submodules/{id}` | 单个子模块定义 |
+| GET | `/api/submodules/{id}/entities?limit=20` | 实体子模块样例实体 |
+| GET | `/api/submodules/{id}/{entity_id}` | 通用实体详情（字段、lookup、关联表） |
+
+### 9.4 数据接入 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/datasources/ingest` | 上传 CSV/JSON（`name`、`content`、`format`、`table_name`、`activate`、`description`），自动建表并生成配置包 |

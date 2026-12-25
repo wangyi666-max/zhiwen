@@ -2,7 +2,7 @@
 
 > 一句话：**智问是一个业务无关的「搜索 + 问数 + 分析」引擎，外面套一个独立管理后台；行业差异全部放在业务配置包里，换包即换业务。**
 >
-> 当前内置四个业务包：**交通监管、零售经营、设备维保（制造业）、政务服务热线（12345）**。四个包共用同一套引擎、同一套后台、同一套评测与权限体系，基准全部 100%。
+> 当前内置四个业务包：**交通监管、零售经营、设备维保（制造业）、政务服务热线（12345）**；另有 `plugins/energy` 目录插件（能源园区）演示“放入插件即新增业务”。五个业务场景共用同一套引擎、同一套后台、同一套评测与权限体系，基准全部 100%。
 
 ---
 
@@ -24,7 +24,7 @@
 flowchart TB
   subgraph Access["① 接入与交互层"]
     A1["智能搜索工作台 /chat"]
-    A2["管理后台 /admin（14 模块）"]
+    A2["管理后台 /admin（16 模块）"]
     A3["示例宿主：监管大屏 / 子模块"]
     A4["企业嵌入 SDK + iframe + postMessage"]
     A5["开放 REST API /api/ask /api/search"]
@@ -111,7 +111,7 @@ sequenceDiagram
 
 ---
 
-## 5. 四个内置业务包（同一引擎，不同行业）
+## 5. 五个业务场景（四个内置 + 目录插件，同一引擎）
 
 | 业务包 | 行业 | 数据源 | 指标 | 维度 | 业务 API | 角色 | 基准 |
 |---|---|---|---:|---:|---:|---:|---|
@@ -119,8 +119,9 @@ sequenceDiagram
 | `pack-retail` 零售经营分析 | 零售 | `demo_retail.db`：3 表、12 门店、30 商品、约 3 万条销售明细 | 10 | 7 | 2 | 3 | 13/13 |
 | `pack-maintenance` 设备维保分析 | 制造业 | `demo_maintenance.db`：3 表、4 车间、24 台设备、约 1,400 条维修工单 | 12 | 8 | 2 | 3 | 15/15 |
 | `pack-gov` 政务服务热线分析 | 政务 | `demo_gov.db`：3 表、10 区县、10 部门、约 3,000 条热线工单 | 12 | 8 | 2 | 3 | 16/16 |
+| `pack-energy` 能源园区能耗分析（目录插件） | 能源 | `plugins/energy/data`：2 表、4 园区、276 条月度能耗记录 | 8 | 4 | 2 | 3 | 9/9 |
 
-另有 **搜索/边界基准 16 题**（实体、知识、功能、跨包、角色过滤、交易拒答、API、新业务包），四个包合计 **79 题闭卷基准全部 100%**。
+另有 **搜索/边界基准 16 题**（实体、知识、功能、跨包、角色过滤、交易拒答、API、新业务包），五个业务场景合计 **88 题闭卷基准全部 100%**（四个内置 79 题 + 能源插件 9 题）。
 
 **每个包都验证了同一组能力**：指标问答、维度分组、TopN、时间趋势、业务术语、业务 API、FAQ、实体检索、行级权限、归因分析、指代追问、复合问题、跨业务频道建议。新增行业不需要改引擎代码，只需要新增一个配置包和数据源。
 
@@ -148,7 +149,32 @@ sequenceDiagram
 4. 在「效果评测」里导入 10–50 道闭卷题，跑执行准确率与路由准确率。
 5. 在顶部业务频道切换即可使用；需要嵌入宿主时用 `zhiwen-embed.js` 或 REST API / MCP 接入。
 
-> 现有四个包就是按这个流程接入的；其中设备维保、政务热线是 2.3.0 新增的第三、第四个内置包，用来证明引擎不局限于交通和零售。
+> 现有四个内置包就是按这个流程接入的；设备维保、政务热线是 2.3.0 新增的第三、第四个内置包；2.4.0 进一步把接入方式插件化：`plugins/energy` 目录插件、后台声明式插件安装、CSV/JSON 数据接入自动建模，都不需要改引擎代码。
+
+---
+
+## 6A. 插件化与通用子模块（2.4.0）
+
+```mermaid
+flowchart LR
+  A["plugins/&lt;id&gt;/plugin.json"] --> B["plugins.bootstrap 自动发现"]
+  C["POST /api/plugins/install"] --> D["声明式插件安装"]
+  E["POST /api/datasources/ingest"] --> F["CSV/JSON 自动建表 + 自动配置包"]
+  B --> G["插件注册表 + 配置包 + 数据源"]
+  D --> G
+  F --> G
+  G --> H["通用子模块注册表 entity / iframe / external"]
+  G --> I["问数 / 搜索 / 对话引擎"]
+  H --> J["/submodules 子模块中心 + /sub/{submodule}/{id} 通用详情页"]
+```
+
+- **目录插件**：`plugins/energy/` 是完整示例（`plugin.json` + `pack.json` + `data/*.csv` + `benchmark.json`），启动自动发现并注册为第五个业务场景，不改引擎代码。
+- **后台安装**：管理后台 → 插件与子模块 → 安装声明式插件；支持启停、卸载、重载；内置插件不可卸载。
+- **通用子模块**：配置包 `routing.submodules` 或 `routing.entities` 自动派生；`entity` 渲染档案字段 + 关联表，`iframe`/`external` 渲染嵌入页或外链。
+- **数据接入**：管理后台 → 数据接入，上传 CSV/JSON 自动生成指标、维度、实体、子模块与配置包，可继续编辑。
+- **安全边界**：声明式安装不执行代码；`entry` Python 入口仅支持本地 `plugins/` 目录；声明式 API SQL 走 SQL 护栏；路径不得越出插件目录。
+
+详见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)。
 
 ---
 
@@ -166,6 +192,9 @@ zhiwen/
 │  │  ├─ sql_guard.py        AST 护栏与只读执行
 │  │  ├─ llm.py              OpenAI 兼容模型与受控 Text2SQL
 │  │  ├─ pack.py             配置包读写、校验、快照、回滚、租户克隆
+│  │  ├─ plugins.py          插件注册表、目录发现、声明式安装/启停/卸载、seed/API handler
+│  │  ├─ submodules.py       通用子模块注册表与实体详情运行时
+│  │  ├─ ingest.py           CSV/JSON 数据接入、自动建表与配置包生成
 │  │  ├─ demo_pack.py        交通业务包
 │  │  ├─ retail_pack.py      零售业务包
 │  │  ├─ maintenance_pack.py 设备维保业务包
@@ -180,13 +209,14 @@ zhiwen/
 │  │  ├─ embed.py            嵌入令牌
 │  │  ├─ evaluation.py       基准评测与搜索评测
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 148 个 pytest 用例（含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 157 个 pytest 用例（156 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
 │  └─ public/                zhiwen-embed.js、embed-demo.html
+├─ plugins/                  目录插件（energy：plugin.json + pack.json + CSV + benchmark）
 ├─ scripts/                  启动/重置、E2E、压测、mock OIDC/SAML/JimuReport、MCP stdio
-├─ docs/                     00–18 文档 + 30 张历史截图 + 19 张 E2E 截图
+├─ docs/                     00–19 文档 + 30 张历史截图 + 22 张 E2E 截图
 ├─ data/                     运行时数据库（*.db 不入库）
 └─ .github/                  CI、Issue/PR 模板
 ```
@@ -222,7 +252,7 @@ zhiwen/
 
 ## 10. 当前完成度与边界
 
-**已完成并验证**：四个内置业务包、综合搜索/对话层、五条回答路径、管理后台 14 模块、配置包生命周期、评测体系、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E。
+**已完成并验证**：四个内置业务包 + 目录插件（能源园区）、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E。
 
 **仍需外部环境或试点数据**：真实达梦数据库实例与 `dmPython` 驱动；真实 JimuReport Java/MySQL 部署；真实企业 IdP（Keycloak/ADFS/Azure AD）；Firefox/Safari 回归；生产 HTTPS/限流/日志平台；真实客户数据与 50–100 题闭卷评测；真实 LLM 全量基准（当前真实 LLM 已通过连接、受控 Text2SQL、交易拒答 E2E）。
 
@@ -230,9 +260,9 @@ zhiwen/
 
 ## 11. 汇报时三句话怎么讲
 
-1. **能跑**：四个行业业务包、79 题闭卷基准全部 100%，全链路 E2E 232 项通过（真实 LLM 236 项）。
-2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；配置包可导入导出、快照回滚。
-3. **能复制**：引擎不懂业务，换配置包就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
+1. **能跑**：五个业务场景（四个内置 + 能源目录插件）、88 题闭卷基准全部 100%，全链路 E2E 通过（真实 LLM 另测）。
+2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；插件可安装/启停/卸载，配置包可导入导出、快照回滚。
+3. **能复制**：引擎不懂业务，换配置包、放插件或上传 CSV/JSON 就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
 
 ---
 
