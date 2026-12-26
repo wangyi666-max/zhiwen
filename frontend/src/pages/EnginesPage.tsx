@@ -33,7 +33,7 @@ const ENGINE_SAMPLES: Record<string, string> = {
 const FLOW_STEPS = [
   { title: '搜索框', desc: '一个输入框，关键词或自然语言都可以', icon: Search },
   { title: '查询理解', desc: '归一化、分词、角色与场景识别', icon: Cpu },
-  { title: '多引擎召回', desc: '8 个可插拔引擎并行检索各自索引', icon: Layers },
+  { title: '多引擎召回', desc: '9 个可插拔引擎并行检索各自索引', icon: Layers },
   { title: '融合排序', desc: '引擎权重 × 匹配分 + 多引擎命中加成', icon: GitMerge },
   { title: '直达链接', desc: '医院档案 / 问数 / 接口 / 外部来源', icon: Link2 },
 ];

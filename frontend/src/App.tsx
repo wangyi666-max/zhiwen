@@ -319,7 +319,7 @@ export default function App() {
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
-    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 8 个可插拔检索引擎 · 4,337 条收录直达' };
+    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 9 个可插拔检索引擎 · 4,337 条收录直达' };
     if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 9 引擎并行召回 · 融合排序 · 直达链接' };
     if (route.startsWith('/apis')) return { t: 'API 接入', c: '在线搜索 · 大模型 API · 业务系统 API · 外部窗口' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
