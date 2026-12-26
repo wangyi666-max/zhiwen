@@ -14,7 +14,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import catalog
+from . import catalog, connections, online_search
 
 ALL_KINDS = list(catalog.KIND_ORDER)
 
@@ -50,6 +50,10 @@ ENGINE_DEFS: list[dict[str, Any]] = [
     {
         "id": "external", "name": "外部收录", "weight": 0.7, "kinds": ["external"],
         "description": "权威数据/政策来源与同行/开源参考链接。",
+    },
+    {
+        "id": "web", "name": "互联网搜索", "weight": 1.2, "kinds": ["web"],
+        "description": "实时联网检索：Wikipedia、GitHub、DuckDuckGo、SearXNG、Tavily、Brave、Serper；可选 LLM 改写与摘要。",
     },
 ]
 
@@ -158,14 +162,25 @@ def list_engines(role_id: str | None = None) -> list[dict[str, Any]]:
     counts = Counter(str(e.get("kind") or "") for e in entries)
     out: list[dict[str, Any]] = []
     for defn in ENGINE_DEFS:
+        eid = defn["id"]
+        entries = sum(counts.get(k, 0) for k in defn["kinds"])
+        status = "ready"
+        extra: dict[str, Any] = {}
+        if eid == "api":
+            entries += len(connections.business_entries())
+        if eid == "web":
+            entries = 0
+            status = "online" if online_search.enabled() else "offline"
+            extra["providers"] = online_search.enabled_provider_ids()
         out.append({
-            "id": defn["id"],
+            "id": eid,
             "name": defn["name"],
             "description": defn["description"],
             "weight": defn["weight"],
             "kinds": list(defn["kinds"]),
-            "entries": sum(counts.get(k, 0) for k in defn["kinds"]),
-            "status": "ready",
+            "entries": entries,
+            "status": status,
+            **extra,
         })
     return out
 
@@ -177,7 +192,14 @@ def _run_engine(
     tokens: list[str],
     kind: str | None,
     pack_id: str | None,
-) -> tuple[str, list[tuple[dict[str, Any], float]]]:
+) -> tuple[str, list[tuple[dict[str, Any], float]], dict[str, Any]]:
+    if eid == "web":
+        if kind and kind != "web":
+            return eid, [], {"providers": {}, "enabled": online_search.enabled()}
+        hits, meta = online_search.search_web_hits(query, limit=8, timeout=6.0)
+        return eid, hits, meta
+    if eid == "api":
+        entries = list(entries) + connections.business_entries()
     defn = ENGINE_BY_ID[eid]
     allowed_kinds = set(defn["kinds"])
     hits: list[tuple[dict[str, Any], float]] = []
@@ -192,7 +214,7 @@ def _run_engine(
         if score <= 0:
             continue
         hits.append((entry, score))
-    return eid, hits
+    return eid, hits, {}
 
 
 def multi_search(
@@ -220,7 +242,7 @@ def multi_search(
     with ThreadPoolExecutor(max_workers=min(8, len(selected))) as pool:
         futures = [pool.submit(_run_engine, eid, entries, query, tokens, kind, pack_id) for eid in selected]
         outcomes = [f.result() for f in futures]
-    for eid, hits in outcomes:
+    for eid, hits, meta in outcomes:
         defn = ENGINE_BY_ID[eid]
         for entry, score in hits:
             key = str(entry.get("id") or "")
@@ -235,7 +257,7 @@ def multi_search(
             if eid not in item["matched_engines"]:
                 item["matched_engines"].append(eid)
             item["score"] += score * float(defn["weight"])
-        engine_stats[eid] = {"matched": len(hits), "weight": defn["weight"]}
+        engine_stats[eid] = {"matched": len(hits), "weight": defn["weight"], **meta}
     results = sorted(
         fused.values(),
         key=lambda x: (

@@ -8,6 +8,7 @@ sys.path.insert(0, str(ROOT))
 
 _TMP = tempfile.mkdtemp(prefix="zhiwen_test_")
 os.environ["ZHIWEN_DATA_DIR"] = _TMP
+os.environ["ZHIWEN_ONLINE_SEARCH"] = "0"
 
 import pytest  # noqa: E402
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Compass, FileBarChart, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { BarChart3, Boxes, Compass, FileBarChart, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import { api, setTenant } from './api';
 import type { CatalogResult, Role } from './types';
 import ChatPage from './pages/ChatPage';
@@ -11,6 +11,7 @@ import SubModulesPage from './pages/SubModulesPage';
 import ScenarioGalleryPage from './pages/ScenarioGalleryPage';
 import SearchPage from './pages/SearchPage';
 import EnginesPage from './pages/EnginesPage';
+import ApiHubPage from './pages/ApiHubPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
@@ -319,7 +320,8 @@ export default function App() {
 
   const title = useMemo(() => {
     if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 8 个可插拔检索引擎 · 4,337 条收录直达' };
-    if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 8 引擎并行召回 · 融合排序 · 直达链接' };
+    if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 9 引擎并行召回 · 融合排序 · 直达链接' };
+    if (route.startsWith('/apis')) return { t: 'API 接入', c: '在线搜索 · 大模型 API · 业务系统 API · 外部窗口' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
     if (route.startsWith('/admin')) return { t: '问数管理后台', c: '业务配置 · 路由策略 · 评测 · 审计' };
     if (route.startsWith('/actions')) return { t: '写操作 Action 网关', c: '申请 · 审批 · 执行 · 回滚 · 审计' };
@@ -387,10 +389,18 @@ export default function App() {
     );
   }
 
-  if ((route.startsWith('/search') || route.startsWith('/engines')) && !embed.enabled) {
+  if ((route.startsWith('/search') || route.startsWith('/engines') || route.startsWith('/apis')) && !embed.enabled) {
     return (
       <div className="search-shell">
-        {route.startsWith('/engines') ? (
+        {route.startsWith('/apis') ? (
+          <ApiHubPage
+            roleId={roleId}
+            roles={roles}
+            onChangeRole={changeRole}
+            onNavigate={navigate}
+            llmReady={llmReady}
+          />
+        ) : route.startsWith('/engines') ? (
           <EnginesPage
             roleId={roleId}
             roles={roles}
@@ -448,6 +458,9 @@ export default function App() {
           <Boxes size={17} /> <span>管理后台</span>
         </button>
         <div className="nav-section">企业集成</div>
+        <button className={`nav-item ${route.startsWith('/apis') ? 'active' : ''}`} onClick={() => navigate('/apis')}>
+          <Plug size={17} /> <span>API 接入</span>
+        </button>
         <button className={`nav-item ${route.startsWith('/actions') ? 'active' : ''}`} onClick={() => navigate('/actions')}>
           <ShieldAlert size={17} /> <span>写操作网关</span>
         </button>
@@ -560,6 +573,7 @@ export default function App() {
           {route.startsWith('/admin') && <AdminPage initialSection={route.split('/')[2]} />}
           {route.startsWith('/actions') && <ActionsPage roleId={roleId} />}
           {route.startsWith('/jimu') && <JimuReportPage />}
+          {route.startsWith('/apis') && <ApiHubPage roleId={roleId} roles={roles} onChangeRole={changeRole} onNavigate={navigate} llmReady={llmReady} embedded />}
           {route.startsWith('/arch') && <ArchitecturePage />}
           {route.startsWith('/scenarios') && <ScenarioGalleryPage activePackId={activePackId} onOpen={openScenario} />}
           {route.startsWith('/submodules') && <SubModulesPage onNavigate={navigate} />}

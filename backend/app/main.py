@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, catalog, config, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, plugins, report, retrieval_engines, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -312,6 +312,124 @@ def universal_search(
 def universal_suggest(request: Request, q: str = "", role_id: str | None = None, limit: int = 8) -> dict:
     rid = _role_from_request(request, role_id)
     return catalog.suggest(q, role_id=rid, limit=limit)
+
+
+@app.get("/api/search/online")
+def online_search_api(
+    q: str = "",
+    providers: str | None = None,
+    limit: int = 8,
+    timeout: float = 6.0,
+    rewrite: bool = False,
+    summarize: bool = False,
+) -> dict:
+    """Live internet search across configured online providers (with optional LLM rewrite/summary)."""
+    try:
+        return online_search.search_online(q, providers=providers, limit=limit, timeout=timeout, rewrite=rewrite, summarize=summarize)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+class OnlineProviderIn(BaseModel):
+    base_url: str | None = None
+    api_key: str | None = None
+    enabled: bool | None = None
+
+
+class OnlineGlobalIn(BaseModel):
+    enabled: bool
+
+
+@app.get("/api/connections/overview")
+def connections_overview() -> dict:
+    return {
+        "online": online_search.public_settings(),
+        "business": connections.overview(),
+        "llm": llm.public_settings(),
+        "endpoints": {
+            "online_search": "/api/search/online",
+            "multi_search": "/api/search/multi",
+            "engines": "/api/search/engines",
+            "mcp": "/mcp",
+            "embed_sdk": "/zhiwen-embed.js",
+            "api_window": "/#/apis",
+        },
+    }
+
+
+@app.put("/api/connections/online")
+def update_online_global(body: OnlineGlobalIn) -> dict:
+    online_search.set_enabled(body.enabled)
+    return online_search.public_settings()
+
+
+@app.put("/api/connections/online/{provider_id}")
+def update_online_provider(provider_id: str, body: OnlineProviderIn) -> dict:
+    try:
+        return online_search.save_provider(provider_id, base_url=body.base_url, api_key=body.api_key, enabled=body.enabled)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/connections/online/{provider_id}/test")
+def test_online_provider(provider_id: str) -> dict:
+    try:
+        return online_search.test_provider(provider_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/connections/online/test-all")
+def test_all_online_providers() -> dict:
+    out = []
+    for p in online_search.public_providers():
+        if p["status"] in ("ready", "needs_key", "needs_base_url"):
+            try:
+                out.append(online_search.test_provider(p["id"]))
+            except Exception as exc:
+                out.append({"ok": False, "provider": p["id"], "error": str(exc)[:200]})
+    return {"results": out}
+
+
+class BusinessConnectionIn(BaseModel):
+    id: str | None = None
+    name: str | None = None
+    base_url: str | None = None
+    path: str | None = None
+    auth_type: str | None = None
+    auth_header: str | None = None
+    api_key: str | None = None
+    description: str | None = None
+    tags: list[str] | str | None = None
+    enabled: bool | None = None
+
+
+@app.get("/api/connections/business")
+def list_business_connections() -> dict:
+    return connections.overview()
+
+
+@app.post("/api/connections/business")
+def save_business_connection(body: BusinessConnectionIn) -> dict:
+    try:
+        return connections.save_connection(body.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.delete("/api/connections/business/{cid}")
+def delete_business_connection(cid: str) -> dict:
+    if not connections.delete_connection(cid):
+        raise HTTPException(404, "业务 API 连接不存在")
+    return {"ok": True}
+
+
+@app.post("/api/connections/business/{cid}/test")
+def test_business_connection(cid: str) -> dict:
+    try:
+        return connections.test_connection(cid)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
 
 
 @app.get("/api/search/engines")
@@ -610,6 +728,11 @@ def engine_capabilities() -> dict:
             {"id": e["id"], "name": e["name"], "entries": e["entries"], "status": e["status"]}
             for e in retrieval_engines.list_engines(role_id="province")
         ],
+        "online_search": {
+            "enabled": online_search.enabled(),
+            "providers": [p["id"] for p in online_search.public_providers() if p["enabled"] and p["status"] == "ready"],
+        },
+        "business_connections": connections.overview()["total"],
         "scenarios": [
             {"id": s["id"], "name": s["name"], "category": s["category"], "source": s["source"], "metrics": s["metrics"], "dimensions": s["dimensions"], "benchmark_total": s["benchmark_total"]}
             for s in scenario_list

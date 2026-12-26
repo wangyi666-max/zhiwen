@@ -1,6 +1,6 @@
-# E2E 截图索引（2.5.0）
+# E2E 截图索引（2.8.0）
 
-> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 37 张。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
+> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 43 张。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
 > 运行产物输出到 `data/e2e-screenshots/`（不入库），本目录为归档副本。
 
 ## 01-chat-home
@@ -204,7 +204,7 @@ SAML 2.0 浏览器登录
 
 ## 34-search-home
 
-通用搜索首页：简洁搜索框、8 个检索引擎 chips、6 列统计条、8 张引擎卡、13 个场景入口、36 个外部来源与接入方式。
+通用搜索首页：简洁搜索框、9 个检索引擎 chips、6 列统计条、9 张引擎卡、13 个场景入口、36 个外部来源与接入方式。
 
 ![34-search-home](34-search-home.png)
 
@@ -235,7 +235,7 @@ SAML 2.0 浏览器登录
 
 ## 39-engines-architecture
 
-检索引擎架构页 `/#/engines`：搜索框 → 查询理解 → 多引擎召回 → 融合排序 → 直达链接 5 步链路，8 张引擎卡与实时试搜。
+检索引擎架构页 `/#/engines`：搜索框 → 查询理解 → 多引擎召回 → 融合排序 → 直达链接 5 步链路，9 张引擎卡（含互联网搜索）与实时试搜。
 
 ![39-engines-architecture](39-engines-architecture.png)
 
@@ -244,3 +244,22 @@ SAML 2.0 浏览器登录
 在架构页点击「指标/维度/问法」引擎卡的「试搜」：左侧各引擎命中条形图，右侧融合排序结果（「2026年各年级的平均分」→ 平均分指标）。
 
 ![40-engines-metric](40-engines-metric.png)
+
+
+## 41-online-search
+
+在线搜索结果页：顶栏「在线搜索已启用」状态、9 个检索引擎 chips、互联网类型筛选与在线结果。
+
+![41-online-search](41-online-search.png)
+
+## 42-api-hub
+
+API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大模型 API、业务系统 API 连接器与外部窗口/iframe/OpenAPI/MCP/嵌入 SDK 接入方式；Wikipedia 测试通过（3 条，1220.5 ms）。
+
+![42-api-hub](42-api-hub.png)
+
+## 43-online-web-results
+
+在线搜索「互联网」tab：Wikipedia / GitHub 实时结果，展示来源提供方、摘要与「打开网页」链接。
+
+![43-online-web-results](43-online-web-results.png)

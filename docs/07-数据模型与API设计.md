@@ -856,7 +856,17 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/search/engines` | 8 个可插拔检索引擎：`id`、`name`、`description`、`weight`、`kinds`、`entries`、`status` |
+| GET | `/api/search/engines` | 9 个可插拔检索引擎：`id`、`name`、`description`、`weight`、`kinds`、`entries`、`status`；`web` 带 `providers` |
 | GET | `/api/search/multi` | 多引擎检索：`q`、`engines`（逗号分隔，可省略）、`kind`、`pack_id`、`role_id`、`limit` |
+| GET | `/api/search/online` | 在线搜索：`q`、`providers`、`limit`、`timeout`、`rewrite`、`summarize` |
+| GET | `/api/connections/overview` | API 接入总览：在线搜索、业务连接、大模型设置、接入端点 |
+| PUT | `/api/connections/online` | 全局启用/关闭在线搜索：`{enabled}` |
+| PUT | `/api/connections/online/{provider_id}` | 保存提供方：`{base_url, api_key, enabled}`；`api_key="__clear__"` 清空 |
+| POST | `/api/connections/online/{provider_id}/test` | 测试单个在线搜索提供方 |
+| POST | `/api/connections/online/test-all` | 测试所有已配置/可配置提供方 |
+| GET | `/api/connections/business` | 业务 API 连接列表与统计（Key 脱敏） |
+| POST | `/api/connections/business` | 新增/更新业务 API 连接 |
+| DELETE | `/api/connections/business/{cid}` | 删除业务 API 连接 |
+| POST | `/api/connections/business/{cid}/test` | 只读 GET 测试业务 API 连接 |
 
-`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`。`/api/engine/capabilities` 增加 `search_engines` 摘要。`/api/catalog` 外部来源扩到 36 个，收录总数 4,337 条。
+`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`。`/api/engine/capabilities` 增加 `search_engines` 摘要、`online_search` 与 `business_connections`。`/api/catalog` 外部来源扩到 36 个，收录总数 4,337 条；在线搜索结果不进入本地收录索引，按 `kind=web` 实时返回。

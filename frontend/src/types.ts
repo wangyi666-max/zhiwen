@@ -308,4 +308,60 @@ export type SearchEngine = {
   kinds: string[];
   entries: number;
   status: string;
+  providers?: string[];
+};
+
+
+export type OnlineProvider = {
+  id: string;
+  name: string;
+  kind: string;
+  description: string;
+  docs_url: string;
+  requires_key: boolean;
+  configurable_base: boolean;
+  base_url: string;
+  api_key_set: boolean;
+  api_key_masked: string;
+  enabled: boolean;
+  configured: boolean;
+  status: string;
+  env_key: boolean;
+};
+
+export type BusinessConnection = {
+  id: string;
+  name: string;
+  base_url: string;
+  path: string;
+  method: string;
+  auth_type: string;
+  auth_header: string;
+  api_key_set: boolean;
+  api_key_masked: string;
+  description: string;
+  tags: string[];
+  enabled: boolean;
+  link: string;
+};
+
+export type ConnectionsOverview = {
+  online: {
+    enabled: boolean;
+    providers: OnlineProvider[];
+    llm_available: boolean;
+    llm_model: string;
+    llm_base_url: string;
+  };
+  business: { total: number; enabled: number; connections: BusinessConnection[] };
+  llm: {
+    base_url: string;
+    model: string;
+    mode: string;
+    available: boolean;
+    api_key_masked: string;
+    api_key_set: boolean;
+    env_api_key: boolean;
+  };
+  endpoints: Record<string, string>;
 };

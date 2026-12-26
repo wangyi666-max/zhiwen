@@ -11,8 +11,9 @@ def test_list_engines():
         r = c.get("/api/search/engines")
         assert r.status_code == 200
         engines = {e["id"]: e for e in r.json()}
-    assert set(engines) == {"keyword", "semantic", "metric", "entity", "knowledge", "api", "module", "external"}
-    assert all(e["status"] == "ready" for e in engines.values())
+    assert set(engines) == {"keyword", "semantic", "metric", "entity", "knowledge", "api", "module", "external", "web"}
+    assert all(e["status"] == "ready" for k, e in engines.items() if k != "web")
+    assert engines["web"]["status"] == "offline" and engines["web"]["entries"] == 0
     assert engines["keyword"]["entries"] > 4000
     assert engines["semantic"]["entries"] == engines["keyword"]["entries"]
     assert engines["entity"]["entries"] >= 3800
@@ -77,5 +78,5 @@ def test_capabilities_lists_search_engines():
         r = c.get("/api/engine/capabilities")
         assert r.status_code == 200
         engines = r.json().get("search_engines") or []
-        assert len(engines) == 8
+        assert len(engines) == 9
         assert any(e["id"] == "semantic" for e in engines)

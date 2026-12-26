@@ -2,6 +2,31 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.8.0] - 2026-12-27
+
+本轮回应“为什么是离线版、把 API/key 插进去、开一个专门放 API 的窗口、找免费/长期可用的搜索引擎 API、考虑向南科技外部窗口与业务 API 接入”的要求：新增第 9 个 `web` 互联网搜索引擎与 7 个在线搜索提供方，新增 `/#/apis` API 接入窗口与业务系统 API 连接器，并完成真实联网验证。
+
+### 新增
+
+- **第 9 个 `web` 引擎**：`backend/app/retrieval_engines.py` 注册“互联网搜索”（权重 1.2，负责 `web` 类型）；`/api/search/engines` 返回 9 个引擎，`web` 带 `providers`；`/api/search/multi` 将在线结果纳入融合，`matched_engines` 包含 `web`，`engine_stats.web` 带提供方统计。
+- **7 个在线搜索提供方**：新增 `backend/app/online_search.py`，支持 Wikipedia、GitHub、DuckDuckGo（免 Key 默认启用）、SearXNG（自建，需填地址）、Tavily、Brave、Serper（API Key）；并发召回、结果交错、链接去重、bigram 相关性过滤、GitHub 非 ASCII/非技术查询跳过；`score = max(5, 20 - rank × 1.5)`。
+- **在线搜索 API**：新增 `GET /api/search/online`（`q`、`providers`、`limit`、`timeout`、`rewrite`、`summarize`）；可选 LLM 查询改写与结果摘要，失败自动回退；`ZHIWEN_ONLINE_SEARCH=0` 可关闭在线搜索。
+- **API 接入窗口**：新增 `frontend/src/pages/ApiHubPage.tsx` 与 `/#/apis` 路由；集中管理 7 个在线搜索提供方（配置/测试/保存/启用/测试全部）、大模型 API（测试连接、Key 脱敏）、业务系统 API 连接器、外部窗口/iframe/OpenAPI/MCP/嵌入 SDK 五种接入方式。
+- **业务系统 API 连接器**：新增 `backend/app/connections.py`，支持增删改查、Key 脱敏、只读 GET 测试；启用的连接自动生成 `kind=api`、`link_type=external` 收录条目并进入 `api` 引擎；写操作仍走 Action 网关。
+- **连接管理 API**：新增 `/api/connections/overview`、`PUT /api/connections/online`、`PUT /api/connections/online/{provider_id}`、`POST /api/connections/online/{provider_id}/test`、`POST /api/connections/online/test-all`、`GET/POST /api/connections/business`、`DELETE /api/connections/business/{cid}`、`POST /api/connections/business/{cid}/test`；`/api/engine/capabilities` 增加 `online_search`、`business_connections`。
+- **搜索页/架构页升级**：`SearchPage.tsx` 增加 9 张引擎卡、10 个 chips、在线搜索状态 pill、互联网类型 tab、web 结果卡（来源提供方、“打开网页”）；`EnginesPage.tsx` 增加 `web` 引擎卡、实时联网状态、提供方与试搜；`App.tsx` 增加 `/apis` 路由与侧栏“API 接入”。
+- **文档**：新增 `docs/23-在线搜索与API接入.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/14/17/18/21/22、docs/README、docs/screenshots/e2e/README。
+
+### 测试与验收
+
+- 后端测试 **183 passed + 1 skipped**（新增 `tests/test_online_search.py` 9 例；`tests/test_retrieval_engines.py` 更新为 9 引擎）；覆盖率 **88%**（7940 statements / 965 missed）。
+- 13 个业务场景基准 **160/160 = 100%**；搜索/边界 16/16。
+- 全链路 E2E **372 项全部通过**（`ZHIWEN_ONLINE_SEARCH=1`；新增在线搜索 API、连接总览、业务 API 创建/搜索/删除、浏览器在线搜索结果、互联网 tab 与 API 接入窗口检查）；截图 43 张（新增 `41-online-search.png`、`42-api-hub.png`、`43-online-web-results.png`）。
+- 真实联网验证：Wikipedia/GitHub/DuckDuckGo 可用；`/api/search/online?q=西安 人工智能&limit=4` 返回 4 条、约 1.8 秒；`/api/search/multi?q=西安市第一医院` 返回 21 条且实体第一；`/api/search/multi?q=2026年各年级的平均分` 返回 35 条且指标第一、示例在 web 前。
+- 大模型 API：本地 OpenAI 兼容配置 `test_connection` 成功（延迟约 20 秒）；本轮未做真实 LLM 改写/摘要与全量基准，`rewrite` / `summarize` 为可选能力，失败自动回退。
+- 前端 `pnpm build` 通过；GitHub Actions CI 绿色。
+- 未验证项：真实 LLM 全量 160 题基准、真实达梦/JimuReport Java/企业 IdP、Firefox/Safari、真实客户数据 50–100 题闭卷、真实业务系统插件化接入、插件签名/审批流、业务连接器按租户隔离/审批流/SSRF 防护。
+
 ## [2.7.0] - 2026-12-26
 
 本轮回应“很多很多检索引擎、广泛拿到数据/东西、整体架构合理开发、UI 太刻板太 AI”的要求：把通用搜索升级为 8 个可插拔检索引擎 + 融合排序，外部来源扩到 36 个，新增检索引擎架构页，并对全局 UI 做去模板化收敛。

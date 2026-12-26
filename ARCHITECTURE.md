@@ -219,15 +219,17 @@ zhiwen/
 │  │  ├─ mcp.py / mcp_oauth.py  只读 MCP 与 OAuth
 │  │  ├─ embed.py            嵌入令牌
 │  │  ├─ evaluation.py       基准评测与搜索评测
+│  │  ├─ online_search.py    在线搜索提供方（Wikipedia/GitHub/DuckDuckGo/SearXNG/Tavily/Brave/Serper）
+│  │  ├─ connections.py      业务系统 API 连接器（只读 GET）
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 175 个 pytest 用例（174 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 184 个 pytest 用例（183 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
 │  └─ public/                zhiwen-embed.js、embed-demo.html
 ├─ plugins/                  目录插件（9 个：energy / healthcare / education / tourism / agriculture / logistics / community / restaurant / ecommerce）
 ├─ scripts/                  启动/重置、E2E、压测、mock OIDC/SAML/JimuReport、MCP stdio
-├─ docs/                     00–22 文档 + 30 张历史截图 + 40 张 E2E 截图
+├─ docs/                     00–23 文档 + 30 张历史截图 + 43 张 E2E 截图
 ├─ data/                     运行时数据库（*.db 不入库）
 └─ .github/                  CI、Issue/PR 模板
 ```
@@ -263,7 +265,7 @@ zhiwen/
 
 ## 10. 当前完成度与边界
 
-**已完成并验证**：多引擎通用搜索（8 个可插拔检索引擎 + 4,337 条收录 + 36 个外部来源，结果直达档案/问数/外链）、`/#/engines` 检索引擎架构页、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（359 项）。
+**已完成并验证**：多引擎通用搜索（9 个可插拔检索引擎 + 4,337 条收录 + 36 个外部来源 + 7 个在线搜索提供方，结果直达档案/问数/外链）、`/#/engines` 检索引擎架构页、`/#/apis` API 接入窗口、业务系统 API 连接器、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（372 项全部通过）。
 
 **仍需外部环境或试点数据**：真实达梦数据库实例与 `dmPython` 驱动；真实 JimuReport Java/MySQL 部署；真实企业 IdP（Keycloak/ADFS/Azure AD）；Firefox/Safari 回归；生产 HTTPS/限流/日志平台；真实客户数据与 50–100 题闭卷评测；真实 LLM 全量基准（当前真实 LLM 已通过连接、受控 Text2SQL、交易拒答 E2E）。
 
@@ -271,7 +273,7 @@ zhiwen/
 
 ## 11. 汇报时三句话怎么讲
 
-1. **能跑**：多引擎通用搜索 + 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 359 项通过（真实 LLM 另测）。
+1. **能跑**：多引擎通用搜索（含互联网搜索）+ 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 372 项全部通过（真实 LLM 另测）。
 2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；插件可安装/启停/卸载，配置包可导入导出、快照回滚。
 3. **能复制**：引擎不懂业务，换配置包、放插件或上传 CSV/JSON 就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
 
@@ -288,7 +290,8 @@ zhiwen/
 - [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)：插件清单、目录插件、通用子模块与数据接入
 - [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)：同行竞品研究、能力对标与后续路线
 - [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)：通用搜索首页、4,337 条收录索引与结果直达链接
-- [docs/22-多引擎检索架构.md](docs/22-多引擎检索架构.md)：8 个可插拔检索引擎、融合排序、`/#/engines` 架构页与 36 个外部来源
+- [docs/22-多引擎检索架构.md](docs/22-多引擎检索架构.md)：9 个可插拔检索引擎、融合排序、`/#/engines` 架构页与 36 个外部来源
+- [docs/23-在线搜索与API接入.md](docs/23-在线搜索与API接入.md)：7 个在线搜索提供方、`/#/apis` API 接入窗口、业务系统 API 连接器与外部窗口/iframe/OpenAPI/MCP/嵌入 SDK
 
 
 ---
@@ -314,3 +317,13 @@ zhiwen/
 - **数据**：外部来源扩到 36 个，收录总数 4,337 条；外部来源仍为人工整理目录，不抓取第三方页面。
 - **UI**：主色改为 `#1a73e8`，白底、蓝色链接、细分隔线、少阴影；去掉紫色渐变与渐变文字。
 - **验收**：后端 174 passed + 1 skipped、覆盖率 88%（7367/872）；E2E 359 项全部通过；截图 40 张。
+
+---
+
+## 15. 2.8.0 架构增补：在线搜索与 API 接入
+
+- **在线搜索层**：`backend/app/online_search.py` 提供 7 个在线搜索提供方：Wikipedia、GitHub、DuckDuckGo（免 Key 默认启用）、SearXNG（自建）、Tavily、Brave、Serper（API Key）；并发召回、结果交错、链接去重、bigram 相关性过滤；`ZHIWEN_ONLINE_SEARCH=0` 可关闭。
+- **第 9 个引擎**：`retrieval_engines.py` 注册 `web` 引擎（权重 1.2，负责 `web` 类型）；`/api/search/multi` 融合在线结果，`/api/search/engines` 返回 9 个引擎与 `providers`。
+- **API 接入窗口**：`frontend/src/pages/ApiHubPage.tsx` 与 `/#/apis`；管理 7 个在线搜索提供方、大模型 API、业务系统 API 连接器、外部窗口/iframe/OpenAPI/MCP/嵌入 SDK；Key 只保存在服务端并脱敏返回。
+- **业务 API 连接器**：`backend/app/connections.py` 支持增删改查、只读 GET 测试；启用的连接自动进入 `api` 引擎与收录索引；写操作仍走 Action 网关。
+- **验收**：后端 183 passed + 1 skipped、覆盖率 88%（7940 statements / 965 missed）；E2E 372 项全部通过；截图 43 张（新增 `41-online-search.png`、`42-api-hub.png`、`43-online-web-results.png`）。

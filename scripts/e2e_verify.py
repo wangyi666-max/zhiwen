@@ -215,7 +215,7 @@ class Browser:
         self.user_dir = tempfile.mkdtemp(prefix="zhiwen_chrome_")
         self.proc = subprocess.Popen(
             [self.chrome_path, "--headless=new", f"--remote-debugging-port={self.port}", f"--user-data-dir={self.user_dir}",
-             "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--window-size=1440,1000", "about:blank"],
+             "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--disable-extensions", "--disable-component-extensions-with-background-pages", "--window-size=1440,1000", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         self.ws = None
@@ -891,17 +891,28 @@ def ask_in_page(browser: Browser, question: str, expect_count: int = 1, timeout:
 
 def run_browser_universal_search(c: Checker, browser: Browser, base: str) -> None:
     c.section("Browser: universal search / catalog / link jump")
+    st, online = _req_json(base, "GET", "/api/search/online?q=" + urllib.parse.quote("西安 人工智能") + "&providers=wikipedia&limit=3")
+    c.check("online search api", st == 200 and online.get("enabled") is True and online.get("total", 0) >= 1 and online.get("results", [{}])[0].get("kind") == "web", str(online)[:240])
+    st, overview = _req_json(base, "GET", "/api/connections/overview")
+    c.check("connections overview api", st == 200 and len(overview.get("online", {}).get("providers", [])) == 7 and "llm" in overview, str(overview)[:200])
+    st, biz = _req_json(base, "POST", "/api/connections/business", {"name": "E2E 业务 API", "base_url": "https://example.com", "path": "/api/health", "auth_type": "none", "description": "E2E 业务接口", "tags": ["E2E", "业务API"], "enabled": True})
+    biz_id = biz.get("id") if isinstance(biz, dict) else None
+    c.check("business connection create", st == 200 and bool(biz_id), str(biz)[:200])
+    st, multi_biz = _req_json(base, "GET", "/api/search/multi?q=" + urllib.parse.quote("E2E 业务 API") + "&engines=api&limit=5")
+    c.check("business connection searchable", st == 200 and any(x.get("title") == "E2E 业务 API" for x in multi_biz.get("results", [])), str(multi_biz)[:200])
+    if biz_id:
+        _req_json(base, "DELETE", f"/api/connections/business/{biz_id}")
     st, engines = _req_json(base, "GET", "/api/search/engines")
-    c.check("search engines api", st == 200 and isinstance(engines, list) and len(engines) == 8, f"{st} {type(engines)}")
+    c.check("search engines api", st == 200 and isinstance(engines, list) and len(engines) == 9, f"{st} {type(engines)}")
     st, multi = _req_json(base, "GET", "/api/search/multi?q=" + urllib.parse.quote("西安市第一医院") + "&engines=keyword,semantic&limit=5")
     c.check("multi search api", st == 200 and multi.get("total", 0) >= 1 and any("keyword" in (x.get("matched_engines") or []) for x in multi.get("results", [])), str(multi)[:200])
     browser.goto(base + "/")
     browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
     browser.wait_for("document.querySelectorAll('.search-scenario-card').length >= 13", 30)
-    browser.wait_for("document.querySelectorAll('.search-engine-card').length === 8", 30)
+    browser.wait_for("document.querySelectorAll('.search-engine-card').length === 9", 30)
     c.check("search home renders", browser.eval_js("document.body.innerText.includes('通用搜索') && document.querySelectorAll('.search-scenario-card').length >= 13"))
-    c.check("search engine chips render", browser.eval_js("document.querySelectorAll('.search-engine-chip').length >= 9"))
-    c.check("search engine cards render", browser.eval_js("document.querySelectorAll('.search-engine-card').length === 8"))
+    c.check("search engine chips render", browser.eval_js("document.querySelectorAll('.search-engine-chip').length >= 10"))
+    c.check("search engine cards render", browser.eval_js("document.querySelectorAll('.search-engine-card').length === 9"))
     c.check("search stats render", browser.eval_js("document.body.innerText.includes('业务场景') && document.body.innerText.includes('收录条目') && document.body.innerText.includes('检索引擎')"))
     c.check("search home no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.screenshot("34-search-home")
@@ -938,10 +949,10 @@ def run_browser_universal_search(c: Checker, browser: Browser, base: str) -> Non
     browser.screenshot("37-search-link-education")
     _req_json(base, "POST", "/api/packs/pack-demo/activate", {})
     browser.goto(base + "/?reset=1#/engines")
-    browser.wait_for("document.querySelectorAll('.eng-card').length === 8", 30)
+    browser.wait_for("document.querySelectorAll('.eng-card').length === 9", 30)
     browser.wait_for("document.querySelectorAll('.eng-result').length >= 1", 30)
-    c.check("engines page renders", browser.eval_js("document.querySelectorAll('.eng-step').length === 5 && document.querySelectorAll('.eng-card').length === 8 && document.body.innerText.includes('可插拔检索架构')"))
-    c.check("engines live try renders", browser.eval_js("document.querySelectorAll('.eng-result').length >= 1 && document.querySelectorAll('.eng-stat-row').length >= 8"))
+    c.check("engines page renders", browser.eval_js("document.querySelectorAll('.eng-step').length === 5 && document.querySelectorAll('.eng-card').length === 9 && document.body.innerText.includes('可插拔检索架构')"))
+    c.check("engines live try renders", browser.eval_js("document.querySelectorAll('.eng-result').length >= 1 && document.querySelectorAll('.eng-stat-row').length >= 9"))
     c.check("engines page no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.screenshot("39-engines-architecture")
     browser.eval_js("document.querySelector('.eng-card[data-engine-id=\"metric\"] .search-link-btn')?.click()")
@@ -956,6 +967,38 @@ def run_browser_universal_search(c: Checker, browser: Browser, base: str) -> Non
     c.check("search external sources render", browser.eval_js("document.querySelectorAll('.search-external-card').length >= 30"))
     c.check("search integration cards render", browser.eval_js("document.querySelectorAll('.search-integration-card').length >= 4"))
     c.check("search home external no console errors", not browser.errors(), str(browser.errors())[:300])
+
+
+def run_browser_online_and_api_hub(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: online search / API hub")
+    st, biz = _req_json(base, "POST", "/api/connections/business", {"name": "E2E 业务 API", "base_url": "https://example.com", "path": "/api/health", "auth_type": "none", "description": "E2E 业务接口", "tags": ["E2E", "业务API"], "enabled": True})
+    biz_id = biz.get("id") if isinstance(biz, dict) else None
+    browser.goto(base + "/#/search")
+    browser.wait_for("document.querySelectorAll('.search-engine-card').length === 9", 30)
+    browser.eval_js(js_set_input(".search-box input", "西安 人工智能"))
+    browser.eval_js("document.querySelector('.search-submit').click()")
+    browser.wait_for("document.querySelectorAll('.search-result-card').length >= 1 && !document.body.innerText.includes('正在搜索收录索引')", 30)
+    browser.wait_for("document.querySelectorAll('.search-kind-badge.kind-web').length >= 1", 30)
+    c.check("online web results render", browser.eval_js("document.querySelectorAll('.search-kind-badge.kind-web').length >= 1 && document.body.innerText.includes('互联网')"))
+    c.check("online search pill enabled", browser.eval_js("Array.from(document.querySelectorAll('.search-top-right .pill')).some(x => x.innerText.includes('在线搜索已启用'))"))
+    browser.screenshot("41-online-search")
+    browser.eval_js("Array.from(document.querySelectorAll('.search-kind-tabs button')).find(x => x.innerText.includes('互联网'))?.click()")
+    browser.wait_for("document.querySelectorAll('.search-kind-badge.kind-web').length >= 1 && document.querySelectorAll('.search-result-card').length >= 1", 30)
+    c.check("online web tab filter", browser.eval_js("document.querySelectorAll('.search-kind-badge.kind-web').length >= 1 && document.querySelectorAll('.search-result-card').length >= 1"))
+    time.sleep(0.8)
+    browser.screenshot("43-online-web-results")
+    browser.goto(base + "/#/apis")
+    browser.wait_for("document.querySelectorAll('.api-provider-card').length === 7", 30)
+    c.check("api hub renders", browser.eval_js("document.querySelectorAll('.api-provider-card').length === 7 && document.querySelectorAll('.api-endpoint-card').length === 4 && document.body.innerText.includes('API 接入窗口')"))
+    c.check("api hub status strip", browser.eval_js("Array.from(document.querySelectorAll('.api-hub-status')).some(x => x.innerText.includes('在线搜索')) && Array.from(document.querySelectorAll('.api-hub-status')).some(x => x.innerText.includes('大模型 API'))"))
+    c.check("api hub llm card", browser.eval_js("!!document.querySelector('.api-llm-card') && document.querySelector('.api-llm-card').innerText.includes('大模型 API')"))
+    c.check("api hub business card", browser.eval_js("Array.from(document.querySelectorAll('.api-biz-card')).some(x => x.innerText.includes('E2E 业务 API'))"))
+    browser.eval_js("document.querySelector('.api-provider-card[data-provider-id=wikipedia] .btn')?.click()")
+    browser.wait_for("!!document.querySelector('.api-provider-card[data-provider-id=wikipedia] .api-test-result.ok')", 30)
+    c.check("api hub provider test works", browser.eval_js("document.querySelector('.api-provider-card[data-provider-id=wikipedia] .api-test-result.ok').innerText.includes('通过')"))
+    c.check("api hub no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("42-api-hub")
+    _req_json(base, "DELETE", f"/api/connections/business/{biz_id}")
 
 
 def run_browser_demo_chat(c: Checker, browser: Browser, base: str) -> None:
@@ -1405,7 +1448,7 @@ def main() -> int:
             "/": "<!doctype html><html><head><meta charset='utf-8'><title>JimuReport Mock</title></head><body><h1>JimuReport Mock</h1><p>积木报表并排集成模拟服务</p></body></html>",
             "/jmreport/view/rpt-e2e": "<!doctype html><html><head><meta charset='utf-8'><title>JimuReport Mock</title></head><body><h1>JimuReport Mock</h1><p>报表 rpt-e2e 并排渲染成功</p></body></html>",
         })
-        server1 = Server(data_dir, env_extra={"ZHIWEN_JIMUREPORT_URL": jimu_server.base, "ZHIWEN_JIMUREPORT_REPORT_ID": "rpt-e2e"}).start()
+        server1 = Server(data_dir, env_extra={"ZHIWEN_JIMUREPORT_URL": jimu_server.base, "ZHIWEN_JIMUREPORT_REPORT_ID": "rpt-e2e", "ZHIWEN_ONLINE_SEARCH": "1"}).start()
         run_http_checks(c, HttpClient(server1.base), secret_mode=False)
         run_enterprise_http_checks(c, HttpClient(server1.base))
         if args.with_real_llm:
@@ -1417,6 +1460,7 @@ def main() -> int:
                 c.skip("browser checks", str(exc))
         if browser:
             run_browser_universal_search(c, browser, server1.base)
+            run_browser_online_and_api_hub(c, browser, server1.base)
             run_browser_demo_chat(c, browser, server1.base)
             run_browser_scenarios(c, browser, server1.base)
             run_browser_host_pages(c, browser, server1.base)

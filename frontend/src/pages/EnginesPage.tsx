@@ -15,6 +15,7 @@ const ENGINE_ICONS: Record<string, any> = {
   api: Code2,
   module: Layers,
   external: Globe,
+  web: Globe,
 };
 
 const ENGINE_SAMPLES: Record<string, string> = {
@@ -26,6 +27,7 @@ const ENGINE_SAMPLES: Record<string, string> = {
   api: '医院列表',
   module: '医院档案',
   external: '气象',
+  web: '西安 人工智能 产业',
 };
 
 const FLOW_STEPS = [
@@ -39,7 +41,7 @@ const FLOW_STEPS = [
 function kindLabel(kind: string) {
   const map: Record<string, string> = {
     scenario: '业务场景', metric: '指标', dimension: '维度', entity: '实体档案', knowledge: '知识',
-    faq: 'FAQ', api: '接口', module: '功能模块', submodule: '子模块', example: '示例', external: '外部来源',
+    faq: 'FAQ', api: '接口', module: '功能模块', submodule: '子模块', example: '示例', external: '外部来源', web: '互联网',
   };
   return map[kind] || kind;
 }
@@ -118,6 +120,7 @@ export default function EnginesPage({
         <nav className="search-nav">
           <button onClick={() => onNavigate('/search')}>通用搜索</button>
           <button className="active" onClick={() => onNavigate('/engines')}>检索引擎</button>
+          <button onClick={() => onNavigate('/apis')}>API 接入</button>
           <button onClick={() => onNavigate('/scenarios')}>场景中心</button>
           <button onClick={() => onNavigate('/chat')}>智能搜索工作台</button>
           <button onClick={() => onNavigate('/admin')}>管理后台</button>
@@ -134,8 +137,8 @@ export default function EnginesPage({
       <main className="search-main engines-main">
         <section className="eng-hero">
           <div className="eng-hero-kicker"><Cpu size={14} /> 可插拔检索架构</div>
-          <h1>一个搜索框，背后是 {engines.length || 8} 个检索引擎</h1>
-          <p>前端只保留一个自然搜索框；后端把关键词、语义、指标、实体、知识、接口、功能模块和外部来源拆成独立引擎，并行召回后按权重融合排序，结果直接跳到档案、问数或外链。</p>
+          <h1>一个搜索框，背后是 {engines.length || 9} 个检索引擎</h1>
+          <p>前端只保留一个自然搜索框；后端把关键词、语义、指标、实体、知识、接口、功能模块、外部来源和互联网搜索拆成独立引擎，并行召回后按权重融合排序，结果直接跳到档案、问数、外链或网页。</p>
           <div className="eng-hero-actions">
             <button className="btn primary" onClick={() => onNavigate('/search')}>去搜索 <ArrowRight size={14} /></button>
             <button className="btn" onClick={() => document.getElementById('eng-try')?.scrollIntoView({ behavior: 'smooth' })}>实时试搜</button>
@@ -175,13 +178,13 @@ export default function EnginesPage({
                       <strong>{e.name}</strong>
                       <span className="mono">{e.id}</span>
                     </div>
-                    <span className="eng-card-status"><CheckCircle2 size={12} /> {e.status === 'ready' ? '就绪' : e.status}</span>
+                    <span className={`eng-card-status ${e.status === 'offline' ? 'offline' : ''}`}><CheckCircle2 size={12} /> {e.status === 'ready' ? '就绪' : e.status === 'online' ? '在线' : e.status === 'offline' ? '未启用' : e.status}</span>
                   </div>
                   <p className="eng-card-desc">{e.description}</p>
                   <div className="eng-card-meta">
-                    <span>{e.entries.toLocaleString('zh-CN')} 条索引</span>
+                    <span>{e.id === 'web' ? '实时联网' : `${e.entries.toLocaleString('zh-CN')} 条索引`}</span>
                     <span>权重 {e.weight}</span>
-                    <span>{e.kinds.map(kindLabel).join(' / ')}</span>
+                    <span>{e.id === 'web' ? (e.providers?.slice(0, 3).join(' / ') || 'Wikipedia / GitHub / DuckDuckGo') : e.kinds.map(kindLabel).join(' / ')}</span>
                   </div>
                   <div className="eng-card-foot">
                     <span className="muted small">独立召回 · 参与融合排序</span>
@@ -220,7 +223,7 @@ export default function EnginesPage({
             <button className={`search-engine-chip ${engine === '' ? 'active' : ''}`} onClick={() => setEngine('')}>融合全部</button>
             {engines.map((e) => (
               <button key={e.id} data-engine-id={e.id} className={`search-engine-chip ${engine === e.id ? 'active' : ''}`} onClick={() => setEngine(e.id)} title={e.description}>
-                {e.name}<span>{e.entries.toLocaleString('zh-CN')}</span>
+                {e.name}<span>{e.id === 'web' ? '实时' : e.entries.toLocaleString('zh-CN')}</span>
               </button>
             ))}
           </div>
@@ -304,6 +307,7 @@ export default function EnginesPage({
                 <li><span>只读 MCP</span><b>/mcp</b></li>
                 <li><span>插件目录</span><b>plugins/&lt;id&gt;/plugin.json</b></li>
                 <li><span>数据上传</span><b>CSV / JSON</b></li>
+                <li><span>在线搜索</span><b>{engines.find((e) => e.id === 'web')?.providers?.length || 0} 个提供方</b></li>
               </ul>
               <p className="muted small">外部来源与内部收录共用同一套检索、权限与跳转协议。</p>
             </div>
@@ -329,6 +333,7 @@ export default function EnginesPage({
   {"id": "api",      "name": "业务接口",       "weight": 1.0, "kinds": ["api"]},
   {"id": "module",   "name": "功能与场景",     "weight": 0.9, "kinds": ["module", "submodule", "scenario"]},
   {"id": "external", "name": "外部收录",       "weight": 0.7, "kinds": ["external"]},
+  {"id": "web",      "name": "互联网搜索",     "weight": 1.2, "kinds": ["web"]},
 ]`}</div>
         </section>
       </main>

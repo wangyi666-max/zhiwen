@@ -32,6 +32,7 @@ function kindIcon(kind: string) {
     case 'submodule': return <Layers size={16} />;
     case 'example': return <Search size={16} />;
     case 'external': return <Globe size={16} />;
+    case 'web': return <Globe size={16} />;
     default: return <Search size={16} />;
   }
 }
@@ -54,6 +55,7 @@ function scenarioIcon(category: string) {
 }
 
 function actionLabel(item: CatalogResult): string {
+  if (item.kind === 'web') return '打开网页';
   if (item.link_type === 'external') return '打开外链';
   if (item.action === 'ask') return '去问数';
   if (item.action === 'open') return '打开档案';
@@ -64,7 +66,7 @@ function actionLabel(item: CatalogResult): string {
 function kindLabel(kind: string) {
   const map: Record<string, string> = {
     scenario: '场景', metric: '指标', dimension: '维度', entity: '实体', knowledge: '知识',
-    faq: 'FAQ', api: '接口', module: '功能', submodule: '子模块', example: '问法', external: '外部',
+    faq: 'FAQ', api: '接口', module: '功能', submodule: '子模块', example: '问法', external: '外部', web: '互联网',
   };
   return map[kind] || kind;
 }
@@ -256,7 +258,7 @@ export default function SearchPage({
           onClick={() => setEngine(e.id)}
           title={e.description}
         >
-          {e.name}<span>{e.entries.toLocaleString('zh-CN')}</span>
+          {e.name}<span>{e.id === 'web' ? '实时' : e.entries.toLocaleString('zh-CN')}</span>
         </button>
       ))}
     </div>
@@ -275,6 +277,7 @@ export default function SearchPage({
         <nav className="search-nav">
           <button className="active" onClick={() => onNavigate('/search')}>通用搜索</button>
           <button onClick={() => onNavigate('/engines')}>检索引擎</button>
+          <button onClick={() => onNavigate('/apis')}>API 接入</button>
           <button onClick={() => onNavigate('/scenarios')}>场景中心</button>
           <button onClick={() => onNavigate('/chat')}>智能搜索工作台</button>
           <button onClick={() => onNavigate('/admin')}>管理后台</button>
@@ -284,6 +287,7 @@ export default function SearchPage({
           <select className="search-role-select" value={roleId} onChange={(e) => onChangeRole(e.target.value)} title="当前数据权限角色">
             {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
+          {engines.some((e) => e.id === 'web') && <span className={`pill ${engines.find((e) => e.id === 'web')?.status === 'online' ? 'ok' : 'warn'}`}>{engines.find((e) => e.id === 'web')?.status === 'online' ? '在线搜索已启用' : '在线搜索未启用'}</span>}
           <span className={`pill ${llmReady ? 'ok' : 'warn'}`}>{llmReady ? 'LLM 已配置' : '离线模式'}</span>
         </div>
       </header>
@@ -293,7 +297,7 @@ export default function SearchPage({
           <>
             <section className="search-hero">
               <h1>智问搜索</h1>
-              <p>一个搜索框，背后是 {engines.length || 8} 个可插拔检索引擎与 {stats ? stats.total_entries.toLocaleString('zh-CN') : '4,337'} 条收录。指标、档案、知识、接口和外部来源，搜到即直达。</p>
+              <p>一个搜索框，背后是 {engines.length || 9} 个可插拔检索引擎与 {stats ? stats.total_entries.toLocaleString('zh-CN') : '4,337'} 条收录，并实时连接互联网搜索。指标、档案、知识、接口、外部来源和网页结果，搜到即直达。</p>
               {searchBox}
               {engineChips}
               <div className="search-hot">
@@ -317,7 +321,7 @@ export default function SearchPage({
             <section className="search-section">
               <div className="search-section-head">
                 <h2>检索引擎</h2>
-                <span>{engines.length || 8} 个引擎并行召回、按权重融合排序；点选引擎可限定检索范围</span>
+                <span>{engines.length || 9} 个引擎并行召回、按权重融合排序；点选引擎可限定检索范围</span>
                 <button className="search-link-btn" onClick={() => onNavigate('/engines')}>查看检索架构 <ArrowRight size={13} /></button>
               </div>
               <div className="search-engine-grid">
@@ -330,7 +334,7 @@ export default function SearchPage({
                   >
                     <div className="search-engine-card-top">
                       <span className="search-engine-card-name">{e.name}</span>
-                      <span className="search-engine-card-count">{e.entries.toLocaleString('zh-CN')} 条</span>
+                      <span className="search-engine-card-count">{e.id === 'web' ? '实时联网' : `${e.entries.toLocaleString('zh-CN')} 条`}</span>
                     </div>
                     <div className="search-engine-card-desc">{e.description}</div>
                     <div className="search-engine-card-meta">权重 {e.weight} · {e.kinds.length >= 10 ? '全部类型' : e.kinds.map(kindLabel).join(' / ')}</div>
@@ -431,11 +435,21 @@ export default function SearchPage({
                   {k.label} <span>{groups[k.id] ?? 0}</span>
                 </button>
               ))}
+              {((groups.web ?? 0) > 0 || engine === 'web') && (
+                <button className={kind === 'web' ? 'active' : ''} onClick={() => setKind('web')}>互联网 <span>{groups.web ?? 0}</span></button>
+              )}
             </div>
             {activeEngine && (
               <div className="search-engine-note">
                 当前仅使用「{activeEngine.name}」引擎（权重 {activeEngine.weight}）
                 {engineStats[activeEngine.id]?.matched != null && <span> · 命中 {engineStats[activeEngine.id].matched} 条</span>}
+                {activeEngine.id === 'web' && engineStats.web?.providers && (
+                  <span className="search-provider-stats">
+                    {Object.entries(engineStats.web.providers).map(([pid, st]: any) => (
+                      <span key={pid} className={`search-provider-chip ${st.ok ? 'ok' : 'err'}`}>{pid} {st.count}{st.error ? ' · 失败' : ''}</span>
+                    ))}
+                  </span>
+                )}
                 <button className="search-link-btn" onClick={() => setEngine('')}>切回融合全部</button>
               </div>
             )}
