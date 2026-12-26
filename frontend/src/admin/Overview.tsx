@@ -18,7 +18,7 @@ export default function Overview({ onJump }: { onJump: (key: string) => void }) 
         <div className="stat-card"><div className="label"><CheckCircle2 size={13} /> 自动解决率</div><div className="value">{data.auto_resolved_rate}<small>%</small></div><div className="hint">成功返回结果的占比</div></div>
         <div className="stat-card"><div className="label"><Clock size={13} /> 平均耗时</div><div className="value">{data.avg_elapsed_ms}<small>ms</small></div><div className="hint">端到端（含路由与执行）</div></div>
         <div className="stat-card"><div className="label"><ThumbsUp size={13} /> 用户好评率</div><div className="value">{data.positive_rate === null ? '—' : data.positive_rate + '%'}</div><div className="hint">共 {data.feedback_total} 条反馈</div></div>
-        <div className="stat-card"><div className="label"><AlertTriangle size={13} /> 待处理能力缺口</div><div className="value">{data.open_gaps}</div><div className="hint" style={{ cursor: 'pointer', color: '#4f46e5' }} onClick={() => onJump('logs')}>去处理 →</div></div>
+        <div className="stat-card"><div className="label"><AlertTriangle size={13} /> 待处理能力缺口</div><div className="value">{data.open_gaps}</div><div className="hint" style={{ cursor: 'pointer', color: '#1a73e8' }} onClick={() => onJump('logs')}>去处理 →</div></div>
         <div className="stat-card"><div className="label"><Activity size={13} /> 最近评测准确率</div><div className="value">{data.last_eval ? data.last_eval.accuracy + '%' : '未评测'}</div><div className="hint">{data.last_eval ? `${data.last_eval.passed}/${data.last_eval.total} · 路由 ${data.last_eval.routing_accuracy}%` : '前往「效果评测」运行'}</div></div>
       </div>
 

@@ -4,7 +4,7 @@ import { api } from '../api';
 import EChart from '../components/EChart';
 
 const AXIS = { axisLabel: { color: '#93a4c4' }, axisLine: { lineStyle: { color: 'rgba(148,163,184,0.3)' } }, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.12)' } } };
-const COLORS = ['#818cf8', '#22d3ee', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#2dd4bf', '#facc15', '#60a5fa'];
+const COLORS = ['#60a5fa', '#22d3ee', '#fbbf24', '#34d399', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf', '#facc15', '#93c5fd'];
 
 export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void }) {
   const [data, setData] = useState<any>(null);
@@ -18,7 +18,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
     if (!data) return null;
     const months = data.monthly_trend.map((r: any) => r.month);
     return {
-      color: ['#818cf8', '#22d3ee'],
+      color: ['#60a5fa', '#22d3ee'],
       tooltip: { trigger: 'axis' },
       legend: { top: 0, textStyle: { color: '#93a4c4' } },
       grid: { left: 10, right: 10, top: 34, bottom: 6, containLabel: true },
@@ -28,7 +28,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
         { type: 'value', name: '处理率%', min: 60, max: 100, nameTextStyle: { color: '#93a4c4' }, ...AXIS, splitLine: { show: false } },
       ],
       series: [
-        { name: '报警数', type: 'bar', barMaxWidth: 22, itemStyle: { borderRadius: [5, 5, 0, 0], color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: '#818cf8' }, { offset: 1, color: 'rgba(99,102,241,0.25)' }] } }, data: data.monthly_trend.map((r: any) => r.alarms) },
+        { name: '报警数', type: 'bar', barMaxWidth: 22, itemStyle: { borderRadius: [5, 5, 0, 0], color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: '#60a5fa' }, { offset: 1, color: 'rgba(26,115,232,0.25)' }] } }, data: data.monthly_trend.map((r: any) => r.alarms) },
         { name: '处理率', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 6, lineStyle: { width: 2.5, color: '#22d3ee' }, itemStyle: { color: '#22d3ee' }, data: data.monthly_trend.map((r: any) => r.handle_rate) },
       ],
     };
@@ -42,7 +42,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
       grid: { left: 10, right: 24, top: 8, bottom: 6, containLabel: true },
       xAxis: { type: 'value', ...AXIS },
       yAxis: { type: 'category', data: rows.map((r: any) => r.name), ...AXIS },
-      series: [{ type: 'bar', barMaxWidth: 16, itemStyle: { borderRadius: [0, 5, 5, 0], color: { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: '#4f46e5' }, { offset: 1, color: '#22d3ee' }] } }, data: rows.map((r: any) => r.value) }],
+      series: [{ type: 'bar', barMaxWidth: 16, itemStyle: { borderRadius: [0, 5, 5, 0], color: { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: '#1a73e8' }, { offset: 1, color: '#22d3ee' }] } }, data: rows.map((r: any) => r.value) }],
     };
   }, [data]);
 

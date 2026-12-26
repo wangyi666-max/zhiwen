@@ -7,7 +7,7 @@ import type { Block, Message } from '../types';
 import { formatNumber } from '../api';
 import EChart from './EChart';
 
-const PALETTE = ['#6366f1', '#22d3ee', '#f59e0b', '#10b981', '#f472b6', '#8b5cf6', '#ef4444', '#14b8a6', '#eab308', '#3b82f6'];
+const PALETTE = ['#1a73e8', '#0f9d58', '#f4b400', '#db4437', '#00acc1', '#7cb342', '#ff7043', '#5c6bc0', '#26a69a', '#8d6e63'];
 
 type DataLike = { columns: string[]; rows: any[][]; chart?: { type?: string; x?: string; y?: string[]; horizontal?: boolean }; row_count?: number };
 
