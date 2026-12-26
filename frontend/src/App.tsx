@@ -10,6 +10,7 @@ import GenericSubModulePage from './pages/GenericSubModulePage';
 import SubModulesPage from './pages/SubModulesPage';
 import ScenarioGalleryPage from './pages/ScenarioGalleryPage';
 import SearchPage from './pages/SearchPage';
+import EnginesPage from './pages/EnginesPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
@@ -317,7 +318,8 @@ export default function App() {
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
-    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个入口，搜遍 13 个业务场景 · 收录后直达链接' };
+    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 8 个可插拔检索引擎 · 4,337 条收录直达' };
+    if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 8 引擎并行召回 · 融合排序 · 直达链接' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
     if (route.startsWith('/admin')) return { t: '问数管理后台', c: '业务配置 · 路由策略 · 评测 · 审计' };
     if (route.startsWith('/actions')) return { t: '写操作 Action 网关', c: '申请 · 审批 · 执行 · 回滚 · 审计' };
@@ -385,18 +387,29 @@ export default function App() {
     );
   }
 
-  if (route.startsWith('/search') && !embed.enabled) {
+  if ((route.startsWith('/search') || route.startsWith('/engines')) && !embed.enabled) {
     return (
       <div className="search-shell">
-        <SearchPage
-          roleId={roleId}
-          roles={roles}
-          onChangeRole={changeRole}
-          onOpenResult={openSearchResult}
-          onOpenScenario={openScenario}
-          onNavigate={navigate}
-          llmReady={llmReady}
-        />
+        {route.startsWith('/engines') ? (
+          <EnginesPage
+            roleId={roleId}
+            roles={roles}
+            onChangeRole={changeRole}
+            onOpenResult={openSearchResult}
+            onNavigate={navigate}
+            llmReady={llmReady}
+          />
+        ) : (
+          <SearchPage
+            roleId={roleId}
+            roles={roles}
+            onChangeRole={changeRole}
+            onOpenResult={openSearchResult}
+            onOpenScenario={openScenario}
+            onNavigate={navigate}
+            llmReady={llmReady}
+          />
+        )}
         <ToastHost />
       </div>
     );
@@ -415,6 +428,9 @@ export default function App() {
         <div className="nav-section">工作区</div>
         <button className={`nav-item ${route.startsWith('/search') ? 'active' : ''}`} onClick={() => navigate('/search')}>
           <Search size={17} /> <span>通用搜索</span>
+        </button>
+        <button className={`nav-item ${route.startsWith('/engines') ? 'active' : ''}`} onClick={() => navigate('/engines')}>
+          <Layers size={17} /> <span>检索引擎</span>
         </button>
         <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')}>
           <Search size={17} /> <span>智能搜索</span>

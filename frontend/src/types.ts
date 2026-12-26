@@ -298,3 +298,14 @@ export type CatalogOverview = {
   }[];
   external_sources: CatalogResult[];
 };
+
+
+export type SearchEngine = {
+  id: string;
+  name: string;
+  description: string;
+  weight: number;
+  kinds: string[];
+  entries: number;
+  status: string;
+};

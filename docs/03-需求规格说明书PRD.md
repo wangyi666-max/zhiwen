@@ -364,3 +364,17 @@
 | FR-SEARCH-LINK | 每条结果带 `link`/`action`；实体跳档案、指标/知识/FAQ/接口跳问数、场景切包、外部来源开外链 | E2E 跳转医院档案/教育问数 |
 | FR-SEARCH-ROLE | 实体值按角色行级规则过滤；无法映射时跳过该场景实体值 | `test_catalog.py` 角色过滤 |
 | FR-EXTERNAL | 人工收录 10 个权威来源 + 8 个同行/开源参考，点击跳转外链 | `/api/catalog`、E2E 外部卡片 |
+
+
+---
+
+## 12. 2.7.0 需求增补（多引擎检索架构与 UI 收敛）
+
+| 编号 | 需求 | 验收 |
+|---|---|---|
+| FR-ENGINES | 8 个可插拔检索引擎：关键词、语义相似度、指标/维度/问法、实体档案、知识与问答、业务接口、功能与场景、外部收录 | `test_retrieval_engines.py`、`/api/search/engines` |
+| FR-MULTI | 多引擎并行召回 + 融合排序：`Σ(engine_score × weight)`，返回 `matched_engines`/`engine_scores`/`groups`/`engine_stats` | `test_retrieval_engines.py`、`/api/search/multi` |
+| FR-ENGINE-UI | 搜索页引擎 chips、8 张引擎卡、结果 `matched_engines` 徽标、单引擎提示条 | E2E 引擎筛选/结果徽标 |
+| FR-ENGINE-PAGE | `/#/engines` 架构页：5 步链路、8 张引擎卡、实时试搜、数据与来源、新增引擎步骤 | E2E 架构页/指标试搜 |
+| FR-EXTERNAL-36 | 外部来源扩到 36 个（24 官方/公开数据 + 4 同行竞品 + 7 开源参考 + 1 评测基准），收录 4,337 条 | `/api/catalog`、E2E 外部卡片 |
+| FR-UI-CALM | 全局 UI 去紫色渐变与模板化阴影，改为白底、蓝色链接、细分隔线、少阴影 | 前端构建、E2E 截图 34–40 |

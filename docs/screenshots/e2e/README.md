@@ -204,7 +204,7 @@ SAML 2.0 浏览器登录
 
 ## 34-search-home
 
-通用搜索首页：简洁搜索框、热门搜索、13 个场景入口、外部权威来源与同行参考、接入方式。
+通用搜索首页：简洁搜索框、8 个检索引擎 chips、6 列统计条、8 张引擎卡、13 个场景入口、36 个外部来源与接入方式。
 
 ![34-search-home](34-search-home.png)
 
@@ -225,3 +225,22 @@ SAML 2.0 浏览器登录
 点击教育指标结果跳转到智能搜索工作台并自动提问「2026年各年级的平均分」。
 
 ![37-search-link-education](37-search-link-education.png)
+
+
+## 38-search-engine-filter
+
+搜索结果页按「语义相似度」单引擎筛选：显示当前引擎、权重与命中条数，结果徽标只保留该引擎。
+
+![38-search-engine-filter](38-search-engine-filter.png)
+
+## 39-engines-architecture
+
+检索引擎架构页 `/#/engines`：搜索框 → 查询理解 → 多引擎召回 → 融合排序 → 直达链接 5 步链路，8 张引擎卡与实时试搜。
+
+![39-engines-architecture](39-engines-architecture.png)
+
+## 40-engines-metric
+
+在架构页点击「指标/维度/问法」引擎卡的「试搜」：左侧各引擎命中条形图，右侧融合排序结果（「2026年各年级的平均分」→ 平均分指标）。
+
+![40-engines-metric](40-engines-metric.png)

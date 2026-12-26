@@ -2,6 +2,29 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.7.0] - 2026-12-26
+
+本轮回应“很多很多检索引擎、广泛拿到数据/东西、整体架构合理开发、UI 太刻板太 AI”的要求：把通用搜索升级为 8 个可插拔检索引擎 + 融合排序，外部来源扩到 36 个，新增检索引擎架构页，并对全局 UI 做去模板化收敛。
+
+### 新增
+
+- **可插拔检索引擎**：新增 `backend/app/retrieval_engines.py`，注册 8 个引擎：关键词检索（1.0）、语义相似度（0.8）、指标/维度/问法（1.1）、实体档案（1.1）、知识与问答（1.0）、业务接口（1.0）、功能与场景（0.9）、外部收录（0.7）；每个引擎独立负责 `kind`、独立打分、独立权重。
+- **多引擎融合检索**：新增 `GET /api/search/engines` 与 `GET /api/search/multi`；并行召回后按 `Σ(engine_score × weight)` 融合排序，返回 `matched_engines`、`engine_scores`、`groups`、`engine_stats`、`took_ms`；`/api/engine/capabilities` 增加 `search_engines`。
+- **语义与指标增强**：语义引擎使用本地字符 2-gram TF 余弦（阈值 12，过滤纯数字 token，可离线运行）；指标引擎改为标题/标签匹配 + 指标加权，避免摘要里的“平均分”把患者/游客满意度拉进来；命中“各/按/每”时把用户原问题写入 `question`。
+- **外部来源扩到 36 个**：新增交通运输部、中国气象局、市场监管总局、中国人民银行、海关总署、国家卫健委、国家数据局、陕西省政府、西安市政府、国铁集团、民航局、国家知识产权局、Hugging Face Datasets、Kaggle Datasets，以及 Apache Superset、Metabase、dbt Semantic Layer、Cube 语义层 4 个开源参考；收录总数 **4,337 条**。
+- **检索引擎架构页**：新增 `frontend/src/pages/EnginesPage.tsx` 与 `/#/engines` 路由；展示「搜索框 → 查询理解 → 多引擎召回 → 融合排序 → 直达链接」5 步链路、8 张引擎卡（含试搜）、实时试搜（各引擎命中条形图 + 融合结果）、数据与来源、如何新增引擎。
+- **搜索页升级**：`SearchPage.tsx` 新增引擎 chips（融合全部 + 8 个引擎）、8 张引擎卡、结果 `matched_engines` 徽标、单引擎提示条与命中数；结果页改为紧凑搜索头；首页统计条改为 6 列数据带。
+- **UI 去模板化**：全局去掉紫色渐变、渐变文字、发光阴影；主色改为 `#1a73e8`，白底、蓝色链接、细分隔线、少阴影；侧栏改为白底浅灰选中态；结果列表改为下划线分隔。
+- **文档**：新增 `docs/22-多引擎检索架构.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/03/04/07/09/10/11/13/14/17/18/19/20/21、docs/README、docs/screenshots/e2e/README。
+
+### 测试与验收
+
+- 后端测试 **174 passed + 1 skipped**（新增 `tests/test_retrieval_engines.py` 6 例）；覆盖率 **88%**（7367 statements / 872 missed）。
+- 13 个业务场景基准 **160/160 = 100%**；搜索/边界 16/16。
+- 全链路 E2E **359 项全部通过**（新增 `/api/search/engines`、`/api/search/multi`、引擎 chips、结果 `matched_engines`、引擎筛选、`/#/engines` 架构页与实时试搜检查）；截图 40 张（新增 `38-search-engine-filter.png`、`39-engines-architecture.png`、`40-engines-metric.png`）。
+- 前端 `pnpm build` 通过；GitHub Actions CI 绿色。
+- 真实 LLM 全量基准未在 2.7.0 重跑；2.6.0 的真实 LLM 连接与两题受控 Text2SQL 实测结论沿用，外部环境项（真实达梦/JimuReport/IdP、Firefox/Safari、真实客户数据）仍列为试点联调项。
+
 ## [2.6.0] - 2026-12-26
 
 本轮回应“通用搜索引擎前端 + 收录后跳链接 + 把没做的测试尽量补齐”的要求：新增独立通用搜索首页与跨 13 个场景的全局收录索引，结果直达档案/问数/外链；补齐目录插件、外部来源与真实 LLM 专项验证。

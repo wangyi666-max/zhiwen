@@ -49,6 +49,20 @@ EXTERNAL_SOURCES: list[dict[str, Any]] = [
     {"id": "ext-mohurd", "title": "住房和城乡建设部", "url": "https://www.mohurd.gov.cn/", "category": "社区物业", "description": "住建部官网，发布物业管理、城市更新、住房保障与城乡建设政策。", "tags": ["社区", "物业", "住建"]},
     {"id": "ext-mofcom", "title": "商务部", "url": "https://www.mofcom.gov.cn/", "category": "餐饮零售", "description": "商务部官网，发布消费市场、餐饮零售、电子商务与商贸流通数据。", "tags": ["餐饮", "零售", "电商", "消费"]},
     {"id": "ext-nea", "title": "国家能源局", "url": "https://www.nea.gov.cn/", "category": "能源园区", "description": "国家能源局官网，发布能源运行、电力消费、新能源与园区能耗政策。", "tags": ["能源", "电力", "能耗"]},
+    {"id": "ext-mot", "title": "交通运输部", "url": "https://www.mot.gov.cn/", "category": "交通出行", "description": "交通运输部官网，发布公路运输、客运量、安全监管与交通政策信息。", "tags": ["交通", "运输", "两客一危", "政策"]},
+    {"id": "ext-cma", "title": "中国气象局", "url": "https://www.cma.gov.cn/", "category": "气象环境", "description": "中国气象局官网，发布天气预报、气候公报与气象灾害预警信息。", "tags": ["气象", "天气", "环境", "预警"]},
+    {"id": "ext-samr", "title": "国家市场监督管理总局", "url": "https://www.samr.gov.cn/", "category": "市场监管", "description": "市场监管总局官网，发布市场主体、食品安全、质量监管与营商环境信息。", "tags": ["市场监管", "企业", "质量", "食品"]},
+    {"id": "ext-pbc", "title": "中国人民银行", "url": "https://www.pbc.gov.cn/", "category": "金融统计", "description": "中国人民银行官网，发布货币政策、社会融资、信贷与金融统计数据。", "tags": ["金融", "银行", "统计", "货币"]},
+    {"id": "ext-customs", "title": "海关总署", "url": "https://www.customs.gov.cn/", "category": "外贸数据", "description": "海关总署官网，发布进出口贸易、关税与口岸监管统计数据。", "tags": ["海关", "进出口", "外贸", "统计"]},
+    {"id": "ext-nhc", "title": "国家卫生健康委员会", "url": "https://www.nhc.gov.cn/", "category": "医疗健康", "description": "国家卫健委官网，发布卫生健康统计、医疗服务与公共卫生政策。", "tags": ["卫健", "医疗", "医院", "公共卫生"]},
+    {"id": "ext-nda", "title": "国家数据局", "url": "https://www.nda.gov.cn/", "category": "公共数据", "description": "国家数据局官网，发布数据要素、公共数据开放与数字中国政策信息。", "tags": ["数据要素", "公共数据", "开放数据", "政策"]},
+    {"id": "ext-shaanxi-gov", "title": "陕西省人民政府", "url": "https://www.shaanxi.gov.cn/", "category": "区域政策", "description": "陕西省人民政府官网，发布陕西政策文件、经济运行与公共服务信息。", "tags": ["陕西", "政策", "政务", "区域"]},
+    {"id": "ext-xa-gov", "title": "西安市人民政府", "url": "https://www.xa.gov.cn/", "category": "区域政策", "description": "西安市人民政府官网，发布西安政策、统计与公共服务信息。", "tags": ["西安", "政策", "政务", "区域"]},
+    {"id": "ext-cr", "title": "中国国家铁路集团", "url": "https://www.china-railway.com.cn/", "category": "交通出行", "description": "国铁集团官网，发布铁路客运、货运、线路与运输组织信息。", "tags": ["铁路", "客运", "交通", "出行"]},
+    {"id": "ext-caac", "title": "中国民用航空局", "url": "https://www.caac.gov.cn/", "category": "交通出行", "description": "民航局官网，发布民航运输、机场、航线与安全监管信息。", "tags": ["民航", "机场", "航线", "交通"]},
+    {"id": "ext-cnipa", "title": "国家知识产权局", "url": "https://www.cnipa.gov.cn/", "category": "市场监管", "description": "国家知识产权局官网，发布专利、商标与知识产权统计数据。", "tags": ["知识产权", "专利", "商标", "统计"]},
+    {"id": "ext-hf-datasets", "title": "Hugging Face Datasets", "url": "https://huggingface.co/datasets", "category": "公开数据集", "description": "开放数据集平台，可按任务与领域检索公开数据用于模型评测与合成数据参考。", "tags": ["数据集", "开源", "评测", "机器学习"]},
+    {"id": "ext-kaggle", "title": "Kaggle Datasets", "url": "https://www.kaggle.com/datasets", "category": "公开数据集", "description": "Kaggle 公开数据集社区，覆盖行业、生活与科研等多领域数据。", "tags": ["数据集", "开源", "社区", "分析"]},
 ]
 
 INDUSTRY_REFS: list[dict[str, Any]] = [
@@ -60,6 +74,10 @@ INDUSTRY_REFS: list[dict[str, Any]] = [
     {"id": "ref-vanna", "title": "Vanna 开源项目", "url": "https://github.com/vanna-ai/vanna", "category": "开源参考", "description": "基于 RAG 的 Text2SQL 开源框架，可借鉴其训练数据与 SQL 生成流程。", "tags": ["Vanna", "开源", "RAG", "Text2SQL"]},
     {"id": "ref-jimureport", "title": "JimuReport 积木报表", "url": "https://github.com/jeecgboot/JimuReport", "category": "开源参考", "description": "开源报表与大屏工具，智问采用并排集成而非 fork，遵循 GPLv3 与补充条款。", "tags": ["JimuReport", "积木报表", "开源", "报表"]},
     {"id": "ref-bird", "title": "BIRD Text2SQL Benchmark", "url": "https://bird-bench.github.io/", "category": "评测参考", "description": "大规模真实数据库 Text2SQL 基准，用于对照执行准确率与外部知识推理。", "tags": ["BIRD", "评测", "Text2SQL", "基准"]},
+    {"id": "ref-superset", "title": "Apache Superset", "url": "https://github.com/apache/superset", "category": "开源参考", "description": "开源数据探索与可视化平台，可借鉴其数据集、图表与仪表盘组织方式。", "tags": ["Superset", "开源", "BI", "可视化"]},
+    {"id": "ref-metabase", "title": "Metabase", "url": "https://github.com/metabase/metabase", "category": "开源参考", "description": "开源 BI 与自助分析工具，提供自然语言查询与嵌入式分析实践。", "tags": ["Metabase", "开源", "BI", "自助分析"]},
+    {"id": "ref-dbt-semantic", "title": "dbt Semantic Layer", "url": "https://www.getdbt.com/product/semantic-layer", "category": "开源参考", "description": "dbt 语义层产品，强调指标定义一次、多处复用与受控查询。", "tags": ["dbt", "语义层", "指标", "治理"]},
+    {"id": "ref-cube", "title": "Cube 语义层", "url": "https://github.com/cube-js/cube", "category": "开源参考", "description": "开源语义层与指标 API，支持多数据源、缓存与 AI/BI 接入。", "tags": ["Cube", "开源", "语义层", "指标 API"]},
 ]
 
 _CACHE: dict[str, Any] = {"key": None, "entries": [], "built_at": 0.0, "build_ms": 0.0}

@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, catalog, config, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, plugins, report, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, pack as pack_mod, planner, plugins, report, retrieval_engines, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -314,6 +314,31 @@ def universal_suggest(request: Request, q: str = "", role_id: str | None = None,
     return catalog.suggest(q, role_id=rid, limit=limit)
 
 
+@app.get("/api/search/engines")
+def search_engines(request: Request, role_id: str | None = None) -> list[dict]:
+    """List pluggable retrieval engines and their indexed entry counts."""
+    rid = _role_from_request(request, role_id)
+    return retrieval_engines.list_engines(role_id=rid)
+
+
+@app.get("/api/search/multi")
+def multi_engine_search(
+    request: Request,
+    q: str = "",
+    engines: str | None = None,
+    kind: str | None = None,
+    pack_id: str | None = None,
+    role_id: str | None = None,
+    limit: int = 30,
+) -> dict:
+    """Run selected retrieval engines in parallel and fuse their ranked results."""
+    rid = _role_from_request(request, role_id)
+    try:
+        return retrieval_engines.multi_search(q, engines=engines, kind=kind, pack_id=pack_id, role_id=rid, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 @app.get("/api/sessions")
 def list_sessions() -> list[dict]:
     with appdb.db() as conn:
@@ -581,6 +606,10 @@ def engine_capabilities() -> dict:
             "by_kind": catalog.catalog_overview(role_id="province")["stats"]["by_kind"],
             "hot_queries": catalog.catalog_overview(role_id="province")["hot_queries"],
         },
+        "search_engines": [
+            {"id": e["id"], "name": e["name"], "entries": e["entries"], "status": e["status"]}
+            for e in retrieval_engines.list_engines(role_id="province")
+        ],
         "scenarios": [
             {"id": s["id"], "name": s["name"], "category": s["category"], "source": s["source"], "metrics": s["metrics"], "dimensions": s["dimensions"], "benchmark_total": s["benchmark_total"]}
             for s in scenario_list

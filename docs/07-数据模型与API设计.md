@@ -848,3 +848,15 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | GET | `/api/search/suggest` | 搜索建议：`q`、`role_id`、`limit` |
 
 结果字段：`id`、`kind`、`kind_label`、`title`、`snippet`、`pack_id`、`scenario`、`category`、`tags`、`link`、`link_type`、`action`、`question`、`meta`、`score`。
+
+
+---
+
+## 12. 2.7.0 增补：多引擎检索 API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/search/engines` | 8 个可插拔检索引擎：`id`、`name`、`description`、`weight`、`kinds`、`entries`、`status` |
+| GET | `/api/search/multi` | 多引擎检索：`q`、`engines`（逗号分隔，可省略）、`kind`、`pack_id`、`role_id`、`limit` |
+
+`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`。`/api/engine/capabilities` 增加 `search_engines` 摘要。`/api/catalog` 外部来源扩到 36 个，收录总数 4,337 条。
