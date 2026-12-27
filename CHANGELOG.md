@@ -2,6 +2,43 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.11.0] - 2026-12-27
+
+本轮回应“全方面测试、按照真人那种测试、缺什么就自己找什么、缺东西就安装；全方面大升级，看看别人的项目、期刊，然后蒸馏成自己的全方面发展升级”。
+
+### 真人验收
+
+- 新增 `scripts/human_acceptance.py`：隔离临时库 + 真实 HTTP + 无头 Chrome，**165 passed / 0 failed / 0 skipped**。
+- 真实鼠标/键盘（CDP Input）、真实文件上传（`DOM.setFileInputFiles`）、真实 zip 下载（`Page.setDownloadBehavior`）、接口失败（`Network.setBlockedURLs`）、断网事件、浏览器后退/前进、390×844 触摸视口、14 个路由无横向溢出、PWA 缓存、axe-core 4.14.1 无障碍扫描。
+- 新增 `frontend` devDependency `axe-core 4.14.1`；关键页面 axe 无 serious/critical。
+
+### 搜索恢复与键盘体验
+
+- 搜索建议支持 `combobox/listbox/option`、方向键上下、Enter 选中、Esc 关闭、`aria-activedescendant`。
+- 搜索提交改 `pushState` + `popstate/hashchange` 同步，浏览器后退/前进恢复搜索词与结果。
+- 零结果增加清除筛选、互联网搜索、热门词恢复、去搜索运营补收录；接口失败增加重试。
+- 新增 404 页面、全局离线提示、跳过导航；移除搜索框 `autoFocus`，保留 `/` 快捷键。
+- 搜索结果卡改为语义化 `article`，避免嵌套交互控件。
+
+### 无障碍与移动端
+
+- `Field` 使用 `useId + cloneElement` 自动关联 `htmlFor/id`；图标按钮补 `aria-label`；品牌按钮移除冲突 `aria-label`。
+- `Modal` 增加初始聚焦、Tab 焦点陷阱、Esc 关闭、关闭后归还焦点。
+- 修复侧栏分组、引擎页元信息、搜索标签计数等低对比度文字；移动端语音/清空/复制/图标按钮触控尺寸提升。
+- `.page` 可聚焦并加 `role=main`；搜索/更多/交付/引擎/API 页主内容加 `id=main-content`。
+
+### 交付中心与外部收录
+
+- 交付中心新增 11 项“真人验收脚本”（10 项已通过 + 1 项真实手机/真实环境待试点）；`/api/delivery/overview` 增加 `human_checks`。
+- 交付包新增 `05-真人验收脚本.md`，manifest 文件数 6 → 7；仍不包含密钥、按租户隔离。
+- 外部收录 44 → 52：Onyx、Perplexity Enterprise、Elastic 企业 AI 搜索、Microsoft Copilot Search、RAGAS、TREC RAG 2026、MTEB、WCAG 2.2。
+- 新增 `docs/29-真人验收与2.11.0全方面升级.md`；更新 docs/00/12/14/25/27/28、README、ARCHITECTURE。
+
+### 测试与验收
+
+- 后端：`202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；全链路 E2E：`448 passed / 0 failed / 0 skipped`；真人验收：**Chrome 165 passed / Edge 165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI `GitHub Actions 后端/前端/真人验收均绿色`。
+- 未验证项：真实 iPhone/Safari 语音与 PWA、真实 IdP/达梦/JimuReport/业务 API/客户数据 50–100 题闭卷、真实 LLM 全量 160 题基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
+
 ## [2.10.0] - 2026-12-27
 
 本轮回应“太困难、不是简单上手；手机、电脑都可以操作；语音识别搜索；全方面看同行系统、顶级期刊、老师与工程师对话；不是好的项目式开发以及对应向南科技的企业交付”的反馈：把首页收敛为极简入口，新增语音搜索、移动端底部导航与 PWA、更多功能页、交付中心与一键交付包，并沉淀同行/顶刊研究。

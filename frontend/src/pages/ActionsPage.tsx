@@ -97,7 +97,7 @@ export default function ActionsPage({ roleId }: { roleId: string }) {
         <div className="card card-pad">
           <div className="card-title">发起写操作申请</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <select className="select" value={selected} onChange={(e) => { setSelected(e.target.value); setParams({}); }}>
+            <select className="select" aria-label="选择写操作" value={selected} onChange={(e) => { setSelected(e.target.value); setParams({}); }}>
               {catalog.map((a) => <option key={a.name} value={a.name}>{a.title}（{a.risk}）</option>)}
             </select>
             {current && <div className="small muted">{current.description}</div>}

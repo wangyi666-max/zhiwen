@@ -1,7 +1,7 @@
 import { Download, Smartphone } from 'lucide-react';
 import type { Role } from '../types';
 import { useInstallPrompt } from '../pwa';
-import { toast } from './ui';
+import { OfflineBanner, SkipLink, toast } from './ui';
 
 const NAV = [
   { key: 'search', label: '通用搜索', path: '/search' },
@@ -46,8 +46,11 @@ export default function SearchTopbar({
   };
 
   return (
-    <header className="search-topbar">
-      <button className="search-brand" onClick={() => onNavigate('/search')} aria-label="返回智问搜索首页">
+    <>
+      <SkipLink />
+      <OfflineBanner />
+      <header className="search-topbar">
+      <button className="search-brand" onClick={() => onNavigate('/search')} title="返回智问搜索首页">
         <div className="brand-logo">智</div>
         <div>
           <div className="brand-name">智问 ZhiWen</div>
@@ -60,6 +63,7 @@ export default function SearchTopbar({
             key={item.key}
             className={active === item.key ? 'active' : ''}
             onClick={() => onNavigate(item.path)}
+            aria-current={active === item.key ? 'page' : undefined}
           >
             {item.label}
           </button>
@@ -80,6 +84,7 @@ export default function SearchTopbar({
           <span className="install-label">{installed ? '已安装' : '安装'}</span>
         </button>
       </div>
-    </header>
+      </header>
+    </>
   );
 }

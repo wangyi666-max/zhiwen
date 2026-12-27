@@ -69,7 +69,7 @@ export default function ScenarioGalleryPage({ activePackId, onOpen }: Props) {
           <button className="btn" onClick={load} disabled={loading}><RefreshCw size={14} /> {loading ? '加载中…' : '刷新'}</button>
           <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
             <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted)' }} />
-            <input className="input" style={{ paddingLeft: 30 }} placeholder="搜索场景、行业、能力…" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+            <input className="input" aria-label="搜索场景" style={{ paddingLeft: 30 }} placeholder="搜索场景、行业、能力…" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {categories.map((c) => (

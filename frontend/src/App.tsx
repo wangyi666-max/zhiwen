@@ -18,8 +18,9 @@ import JimuReportPage from './pages/JimuReportPage';
 import DocumentPage from './pages/DocumentPage';
 import MorePage from './pages/MorePage';
 import DeliveryPage from './pages/DeliveryPage';
+import NotFoundPage from './pages/NotFoundPage';
 import MobileTabbar from './components/MobileTabbar';
-import { ToastHost, toast } from './components/ui';
+import { OfflineBanner, SkipLink, ToastHost, toast } from './components/ui';
 
 function parseHash(): string {
   const h = window.location.hash.replace(/^#/, '');
@@ -62,6 +63,12 @@ function PackNotice({ packName, onSwitch }: { packName: string; onSwitch: () => 
       <button className="btn primary" onClick={onSwitch}>切回交通演示包</button>
     </div>
   );
+}
+
+function isKnownAppRoute(route: string): boolean {
+  return route.startsWith('/chat') || route.startsWith('/dashboard') || route.startsWith('/admin') || route.startsWith('/actions')
+    || route.startsWith('/jimu') || route.startsWith('/apis') || route.startsWith('/arch') || route.startsWith('/scenarios')
+    || route.startsWith('/submodules') || route.startsWith('/doc/') || route.startsWith('/sub/');
 }
 
 export default function App() {
@@ -458,6 +465,8 @@ export default function App() {
 
   return (
     <div className={`app-shell ${embed.enabled ? 'embed-mode' : ''}`}>
+      {!embed.enabled && <SkipLink />}
+      {!embed.enabled && <OfflineBanner />}
       {!embed.enabled && <aside className="sidebar">
         <div className="brand">
           <div className="brand-logo">智</div>
@@ -532,7 +541,7 @@ export default function App() {
               </div>
             </div>
             <div className="topbar-right">
-              <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)}>
+              <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)} aria-label="当前数据权限角色">
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
@@ -548,7 +557,7 @@ export default function App() {
           <span className="crumb">{title.c}</span>
           <div className="topbar-right">
             <span className="pack-label">业务频道</span>
-            <select className="pack-select" value={activePackId} onChange={(e) => switchPack(e.target.value)} title="切换业务配置包（换包即换业务）">
+            <select className="pack-select" value={activePackId} onChange={(e) => switchPack(e.target.value)} title="切换业务配置包（换包即换业务）" aria-label="切换业务配置包">
               {packs.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -557,7 +566,7 @@ export default function App() {
             {ssoLocked ? (
               <span className="topbar-role-static">{currentRole?.name || roleId}</span>
             ) : (
-              <select className="role-select topbar-role-select" value={roleId} onChange={(e) => changeRole(e.target.value)} title="当前数据权限角色">
+              <select className="role-select topbar-role-select" value={roleId} onChange={(e) => changeRole(e.target.value)} title="当前数据权限角色" aria-label="当前数据权限角色">
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
@@ -568,7 +577,7 @@ export default function App() {
             <button className="btn sm ghost" onClick={() => navigate('/admin/settings')} title="模型设置"><Settings2 size={15} /></button>
           </div>
         </header>}
-        <div className={`page ${route.startsWith('/chat') ? 'chat-page' : ''}`}>
+        <div id="main-content" tabIndex={0} role="main" aria-label="页面主要内容" className={`page ${route.startsWith('/chat') ? 'chat-page' : ''}`}>
           {route.startsWith('/chat') && (
             <div style={{ flex: 1, minHeight: 0 }}>
               <ChatPage
@@ -605,6 +614,7 @@ export default function App() {
                   : <PackNotice packName={activePackName} onSwitch={() => switchPack(trafficPackId)} />)
               : <GenericSubModulePage key={`${subMatch[1]}:${subMatch[2]}`} submoduleId={subMatch[1]} entityId={subMatch[2]} onBack={() => navigate('/chat')} />
           )}
+          {!isKnownAppRoute(route) && <NotFoundPage onNavigate={navigate} />}
         </div>
       </div>
       {!embed.enabled && <MobileTabbar active={route.startsWith('/search') ? 'search' : route.startsWith('/chat') ? 'chat' : (route.startsWith('/admin/documents') || route.startsWith('/doc/')) ? 'documents' : route.startsWith('/delivery') ? 'delivery' : 'more'} onNavigate={navigate} />}

@@ -122,7 +122,7 @@ export default function EnginesPage({
         showOnlinePill={engines.some((e) => e.id === 'web')}
       />
 
-      <main className="search-main engines-main">
+      <main id="main-content" tabIndex={-1} className="search-main engines-main">
         <section className="eng-hero">
           <div className="eng-hero-kicker"><Cpu size={14} /> 可插拔检索架构</div>
           <h1>一个搜索框，背后是 {engines.length || 9} 个检索引擎</h1>
@@ -202,6 +202,7 @@ export default function EnginesPage({
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') run(); }}
                 placeholder="输入关键词或自然语言，例如：2026年各年级的平均分"
+                aria-label="试搜关键词"
               />
               <button className="search-submit" onClick={() => run()}>试搜</button>
             </div>

@@ -82,6 +82,7 @@ ACCEPTANCE: list[dict[str, Any]] = [
     {"label": "搜索 / 边界基准", "status": "passed", "detail": "16 / 16 = 100%；交易与写操作明确拒答"},
     {"label": "前端构建与 CI", "status": "passed", "detail": "pnpm build 通过；GitHub Actions 后端与前端均绿色"},
     {"label": "手机 / 电脑 / 语音入口", "status": "passed", "detail": "响应式布局、底部导航、PWA 安装、浏览器语音识别与降级提示"},
+    {"label": "真人验收脚本（11 项）", "status": "passed", "detail": "真实键盘/鼠标/文件上传/下载/断网/后退/axe 无障碍；真实手机与真实环境待试点"},
     {"label": "真实客户数据与真实环境", "status": "env", "detail": "真实 IdP、达梦、JimuReport、业务 API、50–100 题闭卷需试点环境验收"},
 ]
 
@@ -97,6 +98,20 @@ DEMO_SCRIPT: list[dict[str, Any]] = [
     {"step": 3, "title": "文档知识库", "question": "药占比口径", "expect": "命中上传文档并高亮原文片段。"},
     {"step": 4, "title": "手机体验", "question": "手机浏览器打开 / 安装到主屏幕", "expect": "底部导航、语音搜索、单列结果无横向溢出。"},
     {"step": 5, "title": "交付中心", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
+]
+
+HUMAN_CHECKS: list[dict[str, Any]] = [
+    {"id": "h1", "title": "首次打开首页", "desc": "看到搜索框、语音按钮、30 秒上手和 4 个常用入口；高级能力默认折叠，不打扰第一次使用。", "status": "passed", "evidence": "真人验收脚本 + E2E 首页折叠检查"},
+    {"id": "h2", "title": "输入一句话搜索", "desc": "输入「2026年各市的报警总数」或「西安市第一医院」，看到结果并点击直达问数/档案/文档。", "status": "passed", "evidence": "真人验收脚本：真实键盘输入 + 点击结果"},
+    {"id": "h3", "title": "语音搜索", "desc": "点击麦克风说「西安市第一医院」，识别完成后自动搜索；权限拒绝/不支持/网络错误有中文提示，文字输入始终可用。", "status": "passed", "evidence": "真人验收脚本：模拟语音成功/拒绝/不支持；真机 Safari 待试点"},
+    {"id": "h4", "title": "手机操作", "desc": "390×844 下底部 5 项导航、搜索、问数、文档、交付、更多均可操作，无横向溢出，输入框不被底栏遮挡。", "status": "passed", "evidence": "真人验收脚本：移动端全页面走查 + 触控目标检查"},
+    {"id": "h5", "title": "文档知识库", "desc": "上传 TXT/Markdown/PDF 等文档，搜索命中并打开原文高亮片段，删除后从索引移除。", "status": "passed", "evidence": "真人验收脚本：真实文件选择上传/搜索/高亮/删除"},
+    {"id": "h6", "title": "后台配置", "desc": "新增指标、同义词、自定义收录、置顶结果后，搜索立即生效；配置包可体检、快照、回滚。", "status": "passed", "evidence": "真人验收脚本：后台 CRUD + 搜索验证"},
+    {"id": "h7", "title": "搜索运营", "desc": "零结果词自动记录，可一键补收录；搜索分析、同义词、自定义收录、置顶、索引重建可用。", "status": "passed", "evidence": "真人验收脚本：零结果搜索 → 运营补收录"},
+    {"id": "h8", "title": "交付中心", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本与一键交付包可下载。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容"},
+    {"id": "h9", "title": "异常与恢复", "desc": "接口失败可重试、404 有返回入口、断网有离线提示、刷新与浏览器后退保持搜索词。", "status": "passed", "evidence": "真人验收脚本：断网/接口失败/404/后退"},
+    {"id": "h10", "title": "键盘与无障碍", "desc": "Tab 可见焦点、跳过导航、Enter 发送、Esc 关闭弹窗、弹窗焦点不逃逸；axe 无严重/致命问题。", "status": "passed", "evidence": "真人验收脚本：axe-core + 键盘走查"},
+    {"id": "h11", "title": "真实手机与真实环境", "desc": "真实 iPhone/Safari 语音与 PWA 安装、真实 IdP/达梦/JimuReport/客户数据闭卷需试点环境验收。", "status": "env", "evidence": "待试点环境"},
 ]
 
 LINKS: list[dict[str, str]] = [
@@ -138,6 +153,7 @@ def overview() -> dict[str, Any]:
         "acceptance": ACCEPTANCE,
         "quick_start": QUICK_START,
         "demo_script": DEMO_SCRIPT,
+        "human_checks": HUMAN_CHECKS,
         "links": LINKS,
     }
 
@@ -289,6 +305,45 @@ def _demo_md(ov: dict[str, Any]) -> str:
 """
 
 
+def _human_md(ov: dict[str, Any]) -> str:
+    rows = _md_table(
+        ["#", "真人验收任务", "操作与预期", "状态", "证据"],
+        [[h["id"].replace("h", ""), h["title"], h["desc"], "已通过" if h["status"] == "passed" else "待试点环境", h["evidence"]] for h in ov["human_checks"]],
+    )
+    return f"""# 05 · 真人验收脚本
+
+> 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
+
+## 1. 验收前准备
+
+- 准备一台电脑（Chrome/Edge）和一部手机（或 390×844 移动端模拟）。
+- 使用隔离测试数据或试点环境，不要在生产库上做删除/回滚操作。
+- 准备一篇 TXT/Markdown/PDF 文档，内容包含一个唯一关键词（例如「药占比口径」）。
+
+## 2. 真人验收任务清单
+
+{rows}
+
+## 3. 逐项操作脚本
+
+1. **首次打开**：打开 `/#/search`，确认首屏只有搜索框、语音、30 秒上手、4 个常用入口；点击「展开更多能力」能看到 9 个引擎、13 个场景和外部收录。
+2. **搜索与直达**：输入「2026年各市的报警总数」回车，点击结果卡「去问数」，确认出现图表与结论；返回搜索输入「西安市第一医院」，点击结果打开医院档案。
+3. **语音**：点击搜索框右侧麦克风，允许麦克风权限后说「西安市第一医院」；若浏览器不支持或拒绝权限，确认出现中文提示且仍可打字搜索。
+4. **手机**：手机浏览器打开同一地址，确认底部 5 项导航可切换、搜索/问数/文档/交付/更多无横向滚动、问数输入框不被底栏遮挡；在浏览器菜单选择「安装应用/添加到主屏幕」。
+5. **文档**：进入「文档知识库」，选择文件并填写标题，点击「上传并收录」；在搜索页搜索唯一关键词，打开文档确认命中片段高亮；回到文档列表删除该文档。
+6. **后台配置**：进入「管理后台 → 指标管理」，新增一个测试指标并保存；进入「搜索运营 → 同义词」新增同义词；回到搜索页确认生效；测试后删除测试数据。
+7. **搜索运营**：搜索一个不存在的词，确认结果页给出「清除筛选/试试互联网/去搜索运营」等恢复入口；进入「搜索运营 → 搜索分析」，确认零结果词被记录并可「补收录」。
+8. **交付中心**：进入「交付中心」，确认五步法、验收清单、演示脚本、真人验收脚本；点击「下载项目交付包」，解压确认包含 README、01–05 文档、config-pack.json、manifest.json，且不含任何密钥。
+9. **异常与恢复**：断网后确认出现离线提示；模拟接口失败确认有重试按钮；访问不存在的路由确认有 404 页面和返回搜索入口；搜索后刷新/后退确认搜索词保持。
+10. **键盘与无障碍**：按 Tab 确认焦点可见并能跳到主内容；在搜索框按 `/` 聚焦；打开 SQL 弹窗后按 Tab 确认焦点不逃逸、按 Esc 关闭；用 axe-core 扫描关键页面确认无严重/致命问题。
+
+## 4. 判定口径
+
+- 任务 1–10 全部通过，且无控制台错误、无横向溢出、无严重/致命无障碍问题，视为「真人验收通过」。
+- 任务 11 涉及真实手机 Safari、真实企业 IdP、达梦、JimuReport、业务 API 与客户数据闭卷，必须在试点环境完成，不能用演示数据替代。
+"""
+
+
 def _checklist_md(ov: dict[str, Any]) -> str:
     return f"""# 04 · 上线检查清单
 
@@ -356,6 +411,7 @@ def build_package() -> tuple[bytes, str]:
 - `02-验收清单.md`：自动化验收、上线前检查、验收口径
 - `03-演示脚本.md`：五分钟/三分钟演示与常见问答
 - `04-上线检查清单.md`：部署、安全、数据、体验、运维
+- `05-真人验收脚本.md`：真人验收任务、逐项操作脚本与判定口径
 - `config-pack.json`：当前业务配置包导出
 - `manifest.json`：文件清单与 SHA-256
 
@@ -367,6 +423,7 @@ def build_package() -> tuple[bytes, str]:
         "02-验收清单.md": _acceptance_md(ov).encode("utf-8"),
         "03-演示脚本.md": _demo_md(ov).encode("utf-8"),
         "04-上线检查清单.md": _checklist_md(ov).encode("utf-8"),
+        "05-真人验收脚本.md": _human_md(ov).encode("utf-8"),
         "config-pack.json": json.dumps(pack_data, ensure_ascii=False, indent=2).encode("utf-8"),
     }
     manifest = {

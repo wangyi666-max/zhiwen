@@ -382,3 +382,14 @@ zhiwen/
 - **更多功能页**：`/#/more` 分组收纳 20 个高级入口（搜索与知识 / 管理与运营 / 集成与交付）。
 - **交付中心**：`backend/app/delivery.py` + `/#/delivery`；`GET /api/delivery/overview` 返回五步法、阶段负责人、交付物、验收清单、演示脚本；`GET /api/delivery/package` 返回 zip（项目计划、验收清单、演示脚本、上线检查、配置包、manifest），不包含密钥。
 - **研究来源**：外部收录新增 Glean、Algolia Voice、夸克、钉钉 AI 搜问、飞书知识问答、SIGIR 2026、ACM TOIS、CHI 2026；详见 [docs/28-同行系统与顶刊研究2026.md](docs/28-同行系统与顶刊研究2026.md)。
+
+---
+
+## 11. 2.11.0 真人验收、恢复路径与无障碍
+
+- **真人验收**：新增 `scripts/human_acceptance.py`（165 项）：隔离临时库 + 真实 HTTP + 无头 Chrome；CDP 真实鼠标/键盘、`DOM.setFileInputFiles` 文件上传、`Page.setDownloadBehavior` zip 下载、`Network.setBlockedURLs` 接口失败、`offline` 事件、`history.back/forward`、390×844 触摸视口、PWA 缓存、axe-core 4.14.1。
+- **搜索恢复**：`SearchPage.tsx` 增加建议键盘导航（combobox/listbox/option、方向键/Enter/Esc）、`pushState` + `popstate/hashchange` 后退/前进、零结果恢复（清除筛选/互联网搜索/热门词/运营补收录）、接口失败重试；`App.tsx` 新增 404 页面与全局离线提示；`SearchTopbar.tsx` 新增跳过导航。
+- **无障碍**：`ui.tsx` 的 `Field` 用 `useId + cloneElement` 关联标签；`Modal` 增加初始聚焦/Tab 焦点陷阱/Esc/归还焦点；图标按钮补 `aria-label`；品牌按钮移除冲突 `aria-label`；低对比度颜色加深；`.page` 可聚焦并加 `role=main`；移动端触控尺寸提升。
+- **交付中心**：`delivery.py` 增加 `HUMAN_CHECKS`（11 项）与 `05-真人验收脚本.md`；`/api/delivery/overview` 返回 `human_checks`；交付包 manifest 文件数 6 → 7。
+- **外部收录**：44 → 52（Onyx、Perplexity Enterprise、Elastic 企业 AI 搜索、Microsoft Copilot Search、RAGAS、TREC RAG 2026、MTEB、WCAG 2.2）。
+- **验收**：后端 `202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；E2E `448 passed / 0 failed / 0 skipped`；真人验收 **165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI `GitHub Actions 后端/前端/真人验收均绿色`；详见 [docs/29-真人验收与2.11.0全方面升级.md](docs/29-真人验收与2.11.0全方面升级.md)。

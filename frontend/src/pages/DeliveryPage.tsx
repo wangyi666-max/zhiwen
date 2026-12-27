@@ -17,6 +17,7 @@ type DeliveryOverview = {
   acceptance: { label: string; status: string; detail: string }[];
   quick_start: { step: number; title: string; desc: string; action: string }[];
   demo_script: { step: number; title: string; question: string; expect: string }[];
+  human_checks: { id: string; title: string; desc: string; status: string; evidence: string }[];
   links: { label: string; path: string }[];
 };
 
@@ -61,7 +62,7 @@ export default function DeliveryPage({
       const blob = await resp.blob();
       const disposition = resp.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?([^";]+)"?/);
-      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.10.0'}.zip`;
+      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.11.0'}.zip`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -88,7 +89,7 @@ export default function DeliveryPage({
         onNavigate={onNavigate}
         llmReady={llmReady}
       />
-      <main className="search-main delivery-main">
+      <main id="main-content" tabIndex={-1} className="search-main delivery-main">
         <section className="delivery-hero">
           <div className="eng-hero-kicker"><ClipboardCheck size={14} /> 项目式开发 · 向南科技企业交付</div>
           <h1>把智问交付成一个可验收的项目</h1>
@@ -203,6 +204,26 @@ export default function DeliveryPage({
                 </div>
               </section>
             </div>
+
+            <section className="delivery-section" data-testid="human-checks">
+              <div className="search-section-head">
+                <h2>真人验收脚本</h2>
+                <span>按真实用户的操作路径逐项验收；真实手机与真实环境待试点</span>
+              </div>
+              <div className="delivery-checklist">
+                {(data.human_checks || []).map((h) => (
+                  <div className="delivery-check-row" key={h.id}>
+                    {h.status === 'passed' ? <CheckCircle2 size={17} color="#188038" /> : <Circle size={17} color="#b06000" />}
+                    <div>
+                      <strong>{h.title}</strong>
+                      <p>{h.desc}</p>
+                      <p className="delivery-evidence">证据：{h.evidence}</p>
+                    </div>
+                    <span className={`tag ${statusClass(h.status)}`}>{h.status === 'passed' ? '已通过' : '待环境'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
 
             <section className="delivery-section">
               <div className="search-section-head">

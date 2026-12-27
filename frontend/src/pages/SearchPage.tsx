@@ -31,6 +31,7 @@ function writeHashState(q: string, kind: string, engine: string) {
 }
 
 const RECENT_KEY = 'zw_recent_searches';
+const DEFAULT_HOT_QUERIES = ['2026年各市的报警总数', '2026年各年级的平均分', '西安市第一医院', '华山风景名胜区', '2026年各门店的营业额', '什么是药占比？'];
 
 function loadRecent(): string[] {
   try {
@@ -114,7 +115,7 @@ function ResultCard({ item, onOpen, onCopy, engineNames }: { item: CatalogResult
     return true;
   }).slice(0, 4);
   return (
-    <div className={`search-result-card kind-${item.kind}`} data-kind={item.kind} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
+    <article className={`search-result-card kind-${item.kind}`} data-kind={item.kind} onClick={onOpen}>
       <div className="search-result-icon">{kindIcon(item.kind)}</div>
       <div className="search-result-body">
         <div className="search-result-top">
@@ -139,7 +140,7 @@ function ResultCard({ item, onOpen, onCopy, engineNames }: { item: CatalogResult
           {actionLabel(item)} {item.link_type === 'external' ? <ExternalLink size={13} /> : <ArrowRight size={13} />}
         </button>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -181,6 +182,9 @@ export default function SearchPage({
   const [showOnboarding, setShowOnboarding] = useState(() => localStorage.getItem('zw_onboarding_dismissed') !== '1');
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceInterim, setVoiceInterim] = useState('');
+  const [suggestIndex, setSuggestIndex] = useState(-1);
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [retry, setRetry] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -188,7 +192,8 @@ export default function SearchPage({
   }, [submitted, kind, engine]);
 
   useEffect(() => {
-    api.get<CatalogOverview>('/api/catalog').then(setOverview).catch(() => {});
+    setOverviewLoaded(false);
+    api.get<CatalogOverview>('/api/catalog').then(setOverview).catch(() => {}).finally(() => setOverviewLoaded(true));
   }, [roleId]);
 
   useEffect(() => {
@@ -219,7 +224,7 @@ export default function SearchPage({
       .catch((e: any) => { if (!cancelled) setError(e.message || '搜索失败'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [submitted, kind, engine, roleId]);
+  }, [submitted, kind, engine, roleId, retry]);
 
   useEffect(() => {
     const q = query.trim();
@@ -231,6 +236,26 @@ export default function SearchPage({
     }, 180);
     return () => window.clearTimeout(timer);
   }, [query, roleId]);
+
+  useEffect(() => {
+    setSuggestIndex(-1);
+  }, [suggestions]);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const next = readHashState();
+      setQuery(next.q);
+      setSubmitted(next.q);
+      setKind(next.kind);
+      setEngine(next.engine);
+    };
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    return () => {
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('hashchange', syncFromHash);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -249,11 +274,19 @@ export default function SearchPage({
     setSubmitted(q);
     setKind('');
     setShowSuggest(false);
-    if (q) setRecent(saveRecent(q));
+    setSuggestIndex(-1);
+    if (q) {
+      setRecent(saveRecent(q));
+      const p = new URLSearchParams({ q });
+      window.history.pushState(null, '', `#/search?${p.toString()}`);
+    } else {
+      window.history.pushState(null, '', '#/search');
+    }
   };
 
   const reset = () => {
     setQuery(''); setSubmitted(''); setKind(''); setEngine(''); setResults([]); setTotal(0); setGroups({}); setEngineStats({});
+    window.history.pushState(null, '', '#/search');
     inputRef.current?.focus();
   };
 
@@ -305,12 +338,46 @@ export default function SearchPage({
         <input
           ref={inputRef}
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setShowSuggest(true); }}
+          onChange={(e) => { setQuery(e.target.value); setShowSuggest(true); setSuggestIndex(-1); }}
           onFocus={() => setShowSuggest(true)}
           onBlur={() => window.setTimeout(() => setShowSuggest(false), 150)}
-          onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setShowSuggest(false); }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (suggestions.length) {
+                setShowSuggest(true);
+                setSuggestIndex((i) => Math.min(suggestions.length - 1, i + 1));
+              }
+              return;
+            }
+            if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (suggestions.length) setSuggestIndex((i) => Math.max(0, i - 1));
+              return;
+            }
+            if (e.key === 'Escape') {
+              setShowSuggest(false);
+              setSuggestIndex(-1);
+              return;
+            }
+            if (e.key === 'Enter') {
+              if (showSuggest && suggestIndex >= 0 && suggestions[suggestIndex]) {
+                e.preventDefault();
+                const picked = suggestions[suggestIndex];
+                setQuery(picked.text);
+                submit(picked.text);
+                return;
+              }
+              submit();
+            }
+          }}
           placeholder="搜索指标、医院、学校、景区、门店、知识、接口或系统…"
-          autoFocus
+          aria-label="搜索"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showSuggest && suggestions.length > 0}
+          aria-controls="search-suggest-list"
+          aria-activedescendant={showSuggest && suggestIndex >= 0 ? `search-suggest-${suggestIndex}` : undefined}
         />
         <VoiceButton
           onInterim={(text) => { setQuery(text); setVoiceInterim(text); setShowSuggest(false); }}
@@ -328,9 +395,17 @@ export default function SearchPage({
         </div>
       )}
       {showSuggest && suggestions.length > 0 && (
-        <div className="search-suggest">
+        <div className="search-suggest" id="search-suggest-list" role="listbox" aria-label="搜索建议">
           {suggestions.map((s, i) => (
-            <button key={`${s.kind}-${s.text}-${i}`} onMouseDown={(e) => { e.preventDefault(); setQuery(s.text); submit(s.text); }}>
+            <button
+              key={`${s.kind}-${s.text}-${i}`}
+              id={`search-suggest-${i}`}
+              role="option"
+              aria-selected={i === suggestIndex}
+              className={i === suggestIndex ? 'active' : ''}
+              onMouseEnter={() => setSuggestIndex(i)}
+              onMouseDown={(e) => { e.preventDefault(); setQuery(s.text); submit(s.text); }}
+            >
               <span className={`suggest-icon kind-${s.kind}`}>{kindIcon(s.kind)}</span>
               <span className="suggest-text">{s.text}</span>
               <span className="suggest-kind">{s.kind_label}</span>
@@ -372,7 +447,7 @@ export default function SearchPage({
         showOnlinePill={engines.some((e) => e.id === 'web')}
       />
 
-      <main className={`search-main ${submitted ? 'with-results' : ''}`}>
+      <main id="main-content" tabIndex={-1} className={`search-main ${submitted ? 'with-results' : ''}`}>
         {!submitted ? (
           <>
             <section className="search-hero">
@@ -382,7 +457,7 @@ export default function SearchPage({
               {searchBox}
               <div className="search-hot">
                 <span className="hot-label">试试这些</span>
-                {overview ? (overview.hot_queries || []).slice(0, 8).map((q) => (
+                {overviewLoaded ? (overview?.hot_queries?.length ? overview.hot_queries : DEFAULT_HOT_QUERIES).slice(0, 8).map((q) => (
                   <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
                 )) : [0, 1, 2, 3, 4].map((i) => <span key={i} className="hot-chip hot-skeleton" aria-hidden="true" />)}
               </div>
@@ -560,7 +635,7 @@ export default function SearchPage({
           <section className="search-results-section">
             <div className="search-results-search">{searchBox}</div>
             <div className="search-result-head">
-              <div>
+              <div aria-live="polite">
                 <strong>“{submitted}”</strong> 的搜索结果
                 <span className="muted"> 共 {total} 条 · {tookMs} ms</span>
               </div>
@@ -604,11 +679,26 @@ export default function SearchPage({
               </div>
             )}
             {loading && <div className="empty">正在搜索收录索引…</div>}
-            {error && <div className="refused-card">{error}</div>}
+            {error && (
+              <div className="refused-card">
+                {error}
+                <button className="btn sm" onClick={() => setRetry((v) => v + 1)}>重试</button>
+              </div>
+            )}
             {!loading && !error && results.length === 0 && (
-              <div className="empty search-zero">
-                <div>没有找到匹配结果。试试更短的关键词，或切回融合全部引擎。</div>
-                <button className="btn sm" onClick={() => onNavigate('/admin/searchops')}>去搜索运营补充收录</button>
+              <div className="empty search-zero" data-testid="search-zero">
+                <div>没有找到匹配结果。试试更短的关键词，或换一个说法。</div>
+                <div className="search-zero-actions">
+                  {(kind || engine) && <button className="btn sm" onClick={() => { setKind(''); setEngine(''); }}>清除筛选，搜索全部</button>}
+                  {engines.some((e) => e.id === 'web' && e.status === 'online') && engine !== 'web' && <button className="btn sm" onClick={() => setEngine('web')}>试试互联网搜索</button>}
+                  <button className="btn sm" onClick={() => onNavigate('/admin/searchops')}>去搜索运营补充收录</button>
+                </div>
+                <div className="search-zero-hot">
+                  <span className="hot-label">试试这些</span>
+                  {(overview?.hot_queries?.length ? overview.hot_queries : DEFAULT_HOT_QUERIES).slice(0, 4).map((q) => (
+                    <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
+                  ))}
+                </div>
               </div>
             )}
             <div className="search-result-list">

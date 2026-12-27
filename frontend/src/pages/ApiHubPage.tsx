@@ -226,7 +226,7 @@ export default function ApiHubPage({
   };
 
   if (loading && !overview) {
-    return <div className="search-page api-hub-page"><main className="search-main api-hub-main"><div className="empty">正在加载 API 接入信息…</div></main></div>;
+    return <div className="search-page api-hub-page"><main id="main-content" tabIndex={-1} className="search-main api-hub-main"><div className="empty">正在加载 API 接入信息…</div></main></div>;
   }
 
   return (
@@ -244,7 +244,7 @@ export default function ApiHubPage({
         />
       )}
 
-      <main className="search-main api-hub-main">
+      <main id="main-content" tabIndex={-1} className="search-main api-hub-main">
         <section className="api-hub-hero">
           <div className="eng-hero-kicker"><Plug size={14} /> API 接入窗口</div>
           <h1>在线搜索、大模型与业务系统 API</h1>

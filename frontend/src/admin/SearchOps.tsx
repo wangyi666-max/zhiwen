@@ -213,7 +213,7 @@ export default function SearchOps() {
                 <thead><tr><th>主词</th><th>同义词</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
                 <tbody>
                   {synonyms.map((s) => (
-                    <tr key={s.id}><td><strong>{s.term}</strong></td><td>{(s.synonyms || []).join('、')}</td><td><span className={`tag ${s.enabled ? 'green' : 'gray'}`}>{s.enabled ? '启用' : '停用'}</span></td><td className="small muted">{formatTime(s.created_at)}</td><td><button className="btn sm ghost" onClick={() => removeSynonym(s.id)}><Trash2 size={13} /></button></td></tr>
+                    <tr key={s.id}><td><strong>{s.term}</strong></td><td>{(s.synonyms || []).join('、')}</td><td><span className={`tag ${s.enabled ? 'green' : 'gray'}`}>{s.enabled ? '启用' : '停用'}</span></td><td className="small muted">{formatTime(s.created_at)}</td><td><button className="btn sm ghost" onClick={() => removeSynonym(s.id)} title="删除同义词" aria-label="删除同义词"><Trash2 size={13} /></button></td></tr>
                   ))}
                   {synonyms.length === 0 && <tr><td colSpan={5} className="empty">还没有同义词，添加后搜索会自动扩展召回。</td></tr>}
                 </tbody>
@@ -237,7 +237,7 @@ export default function SearchOps() {
                 <thead><tr><th>标题</th><th>分类</th><th>链接</th><th>标签</th><th>操作</th></tr></thead>
                 <tbody>
                   {extras.map((x) => (
-                    <tr key={x.id}><td><strong>{x.title}</strong><div className="small muted">{x.description}</div></td><td>{x.category}</td><td className="small"><a href={x.url} target="_blank" rel="noreferrer">{x.url}</a></td><td>{(x.tags || []).join('、')}</td><td><button className="btn sm ghost" onClick={() => removeExtra(x.id)}><Trash2 size={13} /></button></td></tr>
+                    <tr key={x.id}><td><strong>{x.title}</strong><div className="small muted">{x.description}</div></td><td>{x.category}</td><td className="small"><a href={x.url} target="_blank" rel="noreferrer">{x.url}</a></td><td>{(x.tags || []).join('、')}</td><td><button className="btn sm ghost" onClick={() => removeExtra(x.id)} title="删除自定义收录" aria-label="删除自定义收录"><Trash2 size={13} /></button></td></tr>
                   ))}
                   {extras.length === 0 && <tr><td colSpan={5} className="empty">还没有自定义收录，添加后会自动进入外部收录与搜索索引。</td></tr>}
                 </tbody>
@@ -261,7 +261,7 @@ export default function SearchOps() {
                 <thead><tr><th>查询词</th><th>置顶标题</th><th>链接</th><th>排序</th><th>操作</th></tr></thead>
                 <tbody>
                   {pins.map((p) => (
-                    <tr key={p.id}><td><strong>{p.query}</strong></td><td>{p.title}<div className="small muted">{p.description}</div></td><td className="small">{p.url}</td><td>{p.position}</td><td><button className="btn sm ghost" onClick={() => removePin(p.id)}><Trash2 size={13} /></button></td></tr>
+                    <tr key={p.id}><td><strong>{p.query}</strong></td><td>{p.title}<div className="small muted">{p.description}</div></td><td className="small">{p.url}</td><td>{p.position}</td><td><button className="btn sm ghost" onClick={() => removePin(p.id)} title="删除置顶结果" aria-label="删除置顶结果"><Trash2 size={13} /></button></td></tr>
                   ))}
                   {pins.length === 0 && <tr><td colSpan={5} className="empty">还没有置顶结果，配置后命中查询词的结果会排在第一位。</td></tr>}
                 </tbody>
@@ -273,11 +273,11 @@ export default function SearchOps() {
         {tab === 'catalog' && (
           <>
             <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <select className="select" style={{ width: 150 }} value={entryKind} onChange={(e) => { setEntryKind(e.target.value); loadEntries(e.target.value, entryQ); }}>
+              <select className="select" aria-label="按类型筛选收录" style={{ width: 150 }} value={entryKind} onChange={(e) => { setEntryKind(e.target.value); loadEntries(e.target.value, entryQ); }}>
                 <option value="">全部类型</option>
                 {(catalog?.kinds || []).map((k: any) => <option key={k.id} value={k.id}>{k.label}（{k.count}）</option>)}
               </select>
-              <input className="input" style={{ width: 240 }} value={entryQ} onChange={(e) => setEntryQ(e.target.value)} placeholder="按标题/标签/摘要筛选" onKeyDown={(e) => { if (e.key === 'Enter') loadEntries(entryKind, entryQ); }} />
+              <input className="input" aria-label="按标题标签摘要筛选收录" style={{ width: 240 }} value={entryQ} onChange={(e) => setEntryQ(e.target.value)} placeholder="按标题/标签/摘要筛选" onKeyDown={(e) => { if (e.key === 'Enter') loadEntries(entryKind, entryQ); }} />
               <button className="btn" onClick={() => loadEntries(entryKind, entryQ)}><Search size={14} /> 查询</button>
               <button className="btn ghost" onClick={reindex}><RefreshCw size={14} /> 重建索引</button>
               <span className="small muted" style={{ alignSelf: 'center' }}>共 {entryTotal} 条 · 总收录 {catalog?.stats?.total_entries ?? '—'} 条 · 文档 {docTotal} 篇</span>

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { Children, cloneElement, isValidElement, ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 export function toast(message: string, type: 'info' | 'error' = 'info') {
@@ -37,18 +37,51 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
+    restoreRef.current = document.activeElement as HTMLElement | null;
+    const node = dialogRef.current;
+    const focusables = () => Array.from(node?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') || []).filter((el) => el.getClientRects().length > 0);
+    const first = focusables()[0];
+    (first || node)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const list = focusables();
+      if (!list.length) {
+        e.preventDefault();
+        node?.focus();
+        return;
+      }
+      const firstEl = list[0];
+      const lastEl = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === firstEl || document.activeElement === node)) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      restoreRef.current?.focus?.();
+    };
+  }, []);
   return (
     <div className="modal-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={dialogRef} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="modal-head">
-          <h3>{title}</h3>
+          <h3 id={titleId}>{title}</h3>
           <div className="grow" />
           <button className="icon-btn" onClick={onClose} aria-label="关闭">
             <X size={18} />
@@ -72,11 +105,54 @@ export function Field({
   full?: boolean;
   children: ReactNode;
 }) {
+  const id = useId();
+  const only = Children.count(children) === 1 && isValidElement(children) ? children : null;
+  const childId = only && (only.props as any)?.id ? String((only.props as any).id) : id;
+  const control = only ? cloneElement(only as any, { id: childId }) : children;
   return (
     <div className={`field ${full ? 'full' : ''}`}>
-      <label>{label}</label>
-      {children}
+      <label htmlFor={childId}>{label}</label>
+      {control}
       {hint && <div className="hint">{hint}</div>}
+    </div>
+  );
+}
+
+export function SkipLink({ target = 'main-content' }: { target?: string }) {
+  return (
+    <a
+      className="skip-link"
+      href={`#${target}`}
+      onClick={(e) => {
+        e.preventDefault();
+        const el = document.getElementById(target);
+        if (el) {
+          el.focus();
+          el.scrollIntoView({ block: 'start' });
+        }
+      }}
+    >
+      跳到主要内容
+    </a>
+  );
+}
+
+export function OfflineBanner() {
+  const [offline, setOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
+  useEffect(() => {
+    const onOnline = () => setOffline(false);
+    const onOffline = () => setOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+  if (!offline) return null;
+  return (
+    <div className="offline-banner" role="status" aria-live="polite">
+      当前网络不可用，已进入离线壳；搜索与问数需要联网，恢复网络后会自动重试。
     </div>
   );
 }

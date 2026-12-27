@@ -64,7 +64,7 @@ export default function Schema({ packId }: { packId: string }) {
                     <td className="small muted">{c.sample_values.slice(0, 4).join('、') || '—'}</td>
                     <td>{c.description || <span className="muted small">未填写</span>}</td>
                     <td className="small">{(c.aliases || []).join('、') || '—'}</td>
-                    <td><button className="btn sm ghost" onClick={() => setColEdit({ ...c, table_name: t.table_name })}><Edit3 size={12} /></button></td>
+                    <td><button className="btn sm ghost" onClick={() => setColEdit({ ...c, table_name: t.table_name })} title="编辑字段注释" aria-label="编辑字段注释"><Edit3 size={12} /></button></td>
                   </tr>
                 ))}
               </tbody>

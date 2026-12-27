@@ -130,7 +130,7 @@ export default function Documents() {
                   <td>
                     <div className="row" style={{ gap: 6 }}>
                       <button className="btn sm" onClick={() => window.open(`/#/doc/${d.id}`, '_blank', 'noopener')}>查看</button>
-                      <button className="btn sm ghost" onClick={() => remove(d)} title="删除文档"><Trash2 size={13} /></button>
+                      <button className="btn sm ghost" onClick={() => remove(d)} title="删除文档" aria-label={`删除文档：${d.title}`}><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>

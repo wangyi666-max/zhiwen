@@ -59,12 +59,12 @@ export function Eval() {
             <div className="section-desc" style={{ margin: '4px 0 0' }}>对基准集逐题运行问数引擎，与标准 SQL 的结果集逐行比对（执行准确率），同时统计路由准确率。共 {cases.length} 题，覆盖指标、趋势、筛选、排名、占比、明细、术语、API、知识问答。</div>
           </div>
           <div className="grow" />
-          <select className="select" style={{ width: 190 }} value={packId} onChange={(e) => { setPackId(e.target.value); setCategory('全部'); setOpenId(null); }} title="选择评测业务配置包">
+          <select className="select" aria-label="选择评测业务配置包" style={{ width: 190 }} value={packId} onChange={(e) => { setPackId(e.target.value); setCategory('全部'); setOpenId(null); }} title="选择评测业务配置包">
             {packs.map((p) => (
               <option key={p.id} value={p.id}>{p.name}{p.is_active ? '（当前）' : ''}</option>
             ))}
           </select>
-          <select className="select" style={{ width: 150 }} value={mode} onChange={(e) => setMode(e.target.value)}>
+          <select className="select" aria-label="选择评测引擎模式" style={{ width: 150 }} value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="">按当前引擎模式</option>
             <option value="local">强制确定性引擎</option>
             <option value="auto">auto（有 LLM 则用）</option>
@@ -108,7 +108,7 @@ export function Eval() {
                       <td><PathTag path={d.actual_path} /></td>
                       <td>{d.passed ? <span className="tag green"><CheckCircle2 size={12} /> 通过</span> : <span className="tag red"><XCircle size={12} /> 未通过</span>}</td>
                       <td className="small muted">{d.elapsed_ms} ms</td>
-                      <td><button className="icon-btn" onClick={() => setOpenId(openId === d.id ? null : d.id)}>{openId === d.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
+                      <td><button className="icon-btn" onClick={() => setOpenId(openId === d.id ? null : d.id)} title="展开或收起详情" aria-label="展开或收起详情">{openId === d.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
                     </tr>
                     {openId === d.id && (
                       <tr key={`${d.id}-detail`}>
@@ -211,7 +211,7 @@ export function Logs() {
                       <td>{l.row_count}</td>
                       <td className="small">{l.elapsed_ms} ms</td>
                       <td className="small">{Math.round((l.confidence || 0) * 100)}%</td>
-                      <td><button className="icon-btn" onClick={() => setOpenId(openId === l.id ? null : l.id)}>{openId === l.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
+                      <td><button className="icon-btn" onClick={() => setOpenId(openId === l.id ? null : l.id)} title="展开或收起详情" aria-label="展开或收起详情">{openId === l.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
                     </tr>
                     {openId === l.id && (
                       <tr key={`${l.id}-d`}>
@@ -291,7 +291,7 @@ export function Logs() {
           <div className="small muted" style={{ marginBottom: 8 }}>
             问题：<strong>{gapEdit.question}</strong>。填写一条可回答该问题的 SQL，系统会先经护栏校验并试执行，成功后写入示例库；后续相似问题将命中「示例复用」路径。
           </div>
-          <textarea className="textarea" style={{ minHeight: 160 }} value={gapEdit.sql} onChange={(e) => setGapEdit({ ...gapEdit, sql: e.target.value })} placeholder="SELECT ... FROM fact_alarm a WHERE ..." />
+          <textarea className="textarea" aria-label="缺口示例 SQL" style={{ minHeight: 160 }} value={gapEdit.sql} onChange={(e) => setGapEdit({ ...gapEdit, sql: e.target.value })} placeholder="SELECT ... FROM fact_alarm a WHERE ..." />
         </Modal>
       )}
     </>

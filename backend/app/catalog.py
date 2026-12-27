@@ -88,6 +88,14 @@ INDUSTRY_REFS: list[dict[str, Any]] = [
     {"id": "ref-sigir2026", "title": "SIGIR 2026", "url": "https://sigir2026.org/", "category": "顶会顶刊", "description": "ACM SIGIR 2026 信息检索顶会：对话搜索、查询改写、排序与 RAG 评估前沿。", "tags": ["SIGIR", "信息检索", "顶会", "对话搜索"]},
     {"id": "ref-tois", "title": "ACM TOIS", "url": "https://dl.acm.org/journal/tois", "category": "顶会顶刊", "description": "ACM Transactions on Information Systems：信息检索、RAG 评估与个性化综述来源。", "tags": ["ACM TOIS", "期刊", "信息检索", "RAG"]},
     {"id": "ref-chi2026", "title": "ACM CHI 2026", "url": "https://chi2026.acm.org/", "category": "顶会顶刊", "description": "ACM CHI 2026 人机交互顶会：语音助手体验、移动端可用性与表达性设计研究。", "tags": ["CHI", "人机交互", "语音", "移动端"]},
+    {"id": "ref-onyx", "title": "Onyx 开源企业搜索", "url": "https://github.com/onyx-dot-app/onyx", "category": "开源参考", "description": "开源 AI 助手与企业搜索（原 Danswer）：连接器、文档 ACL 权限同步、引用回答与自托管参考。", "tags": ["Onyx", "开源", "企业搜索", "权限"]},
+    {"id": "ref-perplexity-enterprise", "title": "Perplexity Enterprise", "url": "https://www.perplexity.ai/hub/enterprise", "category": "同行竞品", "description": "企业级 AI 搜索与工作平台：搜索、连接器、团队协作与安全合规参考。", "tags": ["Perplexity", "企业搜索", "AI 搜索", "竞品"]},
+    {"id": "ref-elastic-ai-search", "title": "Elastic 企业 AI 搜索", "url": "https://www.elastic.co/blog/elastic-leader-gartner-magic-quadrant-enterprise-ai-search-2026", "category": "同行竞品", "description": "Elastic 2026 企业 AI 搜索实践：混合检索、权限与搜索驱动 AI 参考。", "tags": ["Elastic", "企业搜索", "混合检索", "竞品"]},
+    {"id": "ref-ms-copilot-search", "title": "Microsoft Copilot Search", "url": "https://learn.microsoft.com/en-us/copilot/manage/copilot-search-faq", "category": "同行竞品", "description": "Microsoft 365 Copilot Search 权限边界参考：只呈现用户本来有权访问的内容。", "tags": ["Microsoft", "Copilot", "权限", "企业搜索"]},
+    {"id": "ref-ragas", "title": "RAGAS 评估指标", "url": "https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/faithfulness/", "category": "评测参考", "description": "RAG 评估指标参考：faithfulness、context precision、context recall 等，用于检索与生成分开评估。", "tags": ["RAGAS", "RAG", "评测", "忠实性"]},
+    {"id": "ref-trec-rag", "title": "TREC RAG 2026", "url": "https://trec-rag.github.io/", "category": "顶会顶刊", "description": "TREC 2026 RAG Track：检索与检索增强生成分开评估，强调证据覆盖与系统对比。", "tags": ["TREC", "RAG", "评测", "信息检索"]},
+    {"id": "ref-mteb", "title": "MTEB 检索评测榜", "url": "https://leaderboard.mteb.org/", "category": "评测参考", "description": "Massive Text Embedding Benchmark：多语言检索、排序与嵌入模型评测参考。", "tags": ["MTEB", "嵌入", "检索", "评测"]},
+    {"id": "ref-wcag22", "title": "WCAG 2.2 无障碍标准", "url": "https://www.w3.org/TR/WCAG22/", "category": "标准规范", "description": "W3C WCAG 2.2：目标尺寸、焦点外观、键盘可达与对比度等无障碍验收标准。", "tags": ["WCAG", "无障碍", "标准", "验收"]},
 ]
 
 _CACHE: dict[str, Any] = {"key": None, "entries": [], "built_at": 0.0, "build_ms": 0.0}

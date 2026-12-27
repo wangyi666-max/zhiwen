@@ -608,17 +608,18 @@ def run_delivery_http_checks(c: Checker, client: HttpClient) -> None:
     c.check("delivery overview api", st == 200 and "向南科技" in ov.get("project", {}).get("name", "") and len(ov.get("stages", [])) == 5 and len(ov.get("deliverables", [])) >= 8, str(ov)[:240])
     c.check("delivery overview metrics", st == 200 and ov.get("metrics", {}).get("engines") == 9 and ov.get("metrics", {}).get("scenarios") == 13 and ov.get("metrics", {}).get("admin_modules") == 18, str(ov.get("metrics"))[:200])
     c.check("delivery overview quick start and demo", st == 200 and len(ov.get("quick_start", [])) == 3 and len(ov.get("demo_script", [])) == 5)
+    c.check("delivery overview human checks", st == 200 and len(ov.get("human_checks", [])) == 11 and sum(1 for h in ov.get("human_checks", []) if h.get("status") == "passed") == 10, str(ov.get("human_checks", []))[:240])
     st, headers, raw = client.request("GET", "/api/delivery/package")
     content_type = headers.get("Content-Type") or headers.get("content-type") or ""
     disposition = headers.get("Content-Disposition") or headers.get("content-disposition") or ""
-    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.10.0.zip" in disposition, str(headers)[:200])
+    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.11.0.zip" in disposition, str(headers)[:200])
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             names = set(zf.namelist())
-            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "config-pack.json", "manifest.json"}
+            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "config-pack.json", "manifest.json"}
             c.check("delivery package contents", expected.issubset(names), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("delivery package manifest", manifest.get("version") == "2.10.0" and len(manifest.get("files", [])) == 6, str(manifest)[:200])
+            c.check("delivery package manifest", manifest.get("version") == "2.11.0" and len(manifest.get("files", [])) == 7, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("delivery package no secrets", "sk-" not in all_text and "api_key" not in all_text and "password=" not in all_text)
     except Exception as exc:

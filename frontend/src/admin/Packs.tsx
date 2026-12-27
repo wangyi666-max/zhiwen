@@ -157,7 +157,7 @@ export default function Packs() {
         <div className="card card-pad">
           <div className="card-title"><History size={16} /> 版本快照 <span className="sub">当前配置包：{active.name}</span></div>
           <div className="row" style={{ marginBottom: 12 }}>
-            <input className="input" style={{ maxWidth: 320 }} placeholder="快照说明，例如：上线前基线 / 新增两客一危指标" value={snapNote} onChange={(e) => setSnapNote(e.target.value)} />
+            <input className="input" aria-label="快照说明" style={{ maxWidth: 320 }} placeholder="快照说明，例如：上线前基线 / 新增两客一危指标" value={snapNote} onChange={(e) => setSnapNote(e.target.value)} />
             <button className="btn primary" onClick={doSnapshot}>创建快照</button>
           </div>
           <div className="table-wrap">

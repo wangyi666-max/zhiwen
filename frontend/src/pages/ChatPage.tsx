@@ -361,9 +361,11 @@ export default function ChatPage({
         <div className="session-list">
           {visibleSessions.length === 0 && <div className="small muted" style={{ padding: '10px 8px' }}>暂无历史会话</div>}
           {visibleSessions.map((s) => (
-            <div key={s.id} className={`session-item ${activeId === s.id ? 'active' : ''}`} onClick={() => openSession(s.id)}>
-              <span className="title">{s.title}</span>
-              <button className="icon-btn del" onClick={(e) => deleteSession(e, s.id)} title="删除会话" aria-label="删除会话">
+            <div key={s.id} className={`session-item ${activeId === s.id ? 'active' : ''}`}>
+              <button className="session-open" onClick={() => openSession(s.id)} aria-label={`打开会话：${s.title}`}>
+                <span className="title">{s.title}</span>
+              </button>
+              <button className="icon-btn del" onClick={(e) => deleteSession(e, s.id)} title="删除会话" aria-label={`删除会话：${s.title}`}>
                 <Trash2 size={13} />
               </button>
             </div>
@@ -584,6 +586,7 @@ export default function ChatPage({
             <textarea
               ref={inputRef}
               rows={1}
+              aria-label="输入问题"
               placeholder={homeHint}
               value={input}
               onChange={(e) => {
@@ -628,7 +631,7 @@ export default function ChatPage({
           <div className="small muted" style={{ marginBottom: 8 }}>
             问题：{sqlModal.msg.question}。SQL 会经过 AST 护栏（仅单条 SELECT、表白名单、自动 LIMIT、只读连接、超时中断）后执行，不会修改任何数据。
           </div>
-          <textarea className="textarea" style={{ minHeight: 150 }} value={sqlModal.sql} onChange={(e) => setSqlModal({ ...sqlModal, sql: e.target.value })} />
+          <textarea className="textarea" aria-label="编辑 SQL" style={{ minHeight: 150 }} value={sqlModal.sql} onChange={(e) => setSqlModal({ ...sqlModal, sql: e.target.value })} />
           {sqlModal.error && (
             <div className="refused-card" style={{ marginTop: 12 }}>
               {sqlModal.error}
@@ -683,9 +686,9 @@ export default function ChatPage({
           <div className="small muted" style={{ marginBottom: 10 }}>
             问题：<strong>{correctModal.msg.question}</strong>。提交后系统会先校验并执行你给出的 SQL，成功后写入当前配置包的「示例问答」，后续相似问题将优先复用该口径。
           </div>
-          <textarea className="textarea" style={{ minHeight: 150 }} value={correctModal.sql} onChange={(e) => setCorrectModal({ ...correctModal, sql: e.target.value })} />
+          <textarea className="textarea" aria-label="纠正后的 SQL" style={{ minHeight: 150 }} value={correctModal.sql} onChange={(e) => setCorrectModal({ ...correctModal, sql: e.target.value })} />
           <div style={{ marginTop: 10 }}>
-            <input className="input" placeholder="补充说明（可选），例如：口径应为已处理订单" value={correctModal.comment} onChange={(e) => setCorrectModal({ ...correctModal, comment: e.target.value })} />
+            <input className="input" aria-label="补充说明" placeholder="补充说明（可选），例如：口径应为已处理订单" value={correctModal.comment} onChange={(e) => setCorrectModal({ ...correctModal, comment: e.target.value })} />
           </div>
         </Modal>
       )}

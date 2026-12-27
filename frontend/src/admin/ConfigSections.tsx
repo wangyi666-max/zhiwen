@@ -63,8 +63,8 @@ export function Metrics({ packId }: { packId: string }) {
                   <td className="small">{m.format}{m.unit ? ` · ${m.unit}` : ''}</td>
                   <td>
                     <div className="row" style={{ gap: 2 }}>
-                      <button className="icon-btn" onClick={() => setEdit({ ...m })}><Edit3 size={14} /></button>
-                      <button className="icon-btn" onClick={() => remove(m)}><Trash2 size={14} /></button>
+                      <button className="icon-btn" onClick={() => setEdit({ ...m })} title="编辑指标" aria-label="编辑指标"><Edit3 size={14} /></button>
+                      <button className="icon-btn" onClick={() => remove(m)} title="删除指标" aria-label="删除指标"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -157,7 +157,7 @@ export function Dimensions({ packId }: { packId: string }) {
                   <td>{(d.values || []).length}</td>
                   <td className="small muted">{Object.keys(d.value_aliases || {}).length}</td>
                   <td className="small muted" style={{ maxWidth: 200 }}>{d.description}</td>
-                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => open(d)}><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(d)}><Trash2 size={14} /></button></div></td>
+                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => open(d)} title="编辑维度" aria-label="编辑维度"><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(d)} title="删除维度" aria-label="删除维度"><Trash2 size={14} /></button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -229,7 +229,7 @@ export function Terms({ packId }: { packId: string }) {
                   <td><span className={`tag ${t.apply_kind === 'filter' ? 'indigo' : t.apply_kind === 'time' ? 'cyan' : 'gray'}`}>{t.apply_kind}</span></td>
                   <td className="mono small" style={{ maxWidth: 320, wordBreak: 'break-all' }}>{t.apply_value || '—'}</td>
                   <td className="small muted" style={{ maxWidth: 220 }}>{t.description}</td>
-                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => setEdit({ ...t })}><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(t)}><Trash2 size={14} /></button></div></td>
+                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => setEdit({ ...t })} title="编辑术语" aria-label="编辑术语"><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(t)} title="删除术语" aria-label="删除术语"><Trash2 size={14} /></button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -300,7 +300,7 @@ export function Examples({ packId }: { packId: string }) {
                   <td className="mono small" style={{ maxWidth: 420, wordBreak: 'break-all' }}>{ex.sql}</td>
                   <td><span className="tag gray">{ex.source || 'manual'}</span></td>
                   <td>{ex.verified ? <span className="tag green">已验证</span> : <span className="tag amber">待验证</span>}</td>
-                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => setEdit({ ...ex })}><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(ex)}><Trash2 size={14} /></button></div></td>
+                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => setEdit({ ...ex })} title="编辑示例" aria-label="编辑示例"><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(ex)} title="删除示例" aria-label="删除示例"><Trash2 size={14} /></button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -397,9 +397,9 @@ export function Apis({ packId }: { packId: string }) {
                   <td>{a.enabled ? <span className="tag green">启用</span> : <span className="tag gray">停用</span>}</td>
                   <td>
                     <div className="row" style={{ gap: 2 }}>
-                      <button className="icon-btn" title="测试调用" onClick={() => test(a)}><Play size={14} /></button>
-                      <button className="icon-btn" onClick={() => open(a)}><Edit3 size={14} /></button>
-                      <button className="icon-btn" onClick={() => remove(a)}><Trash2 size={14} /></button>
+                      <button className="icon-btn" title="测试调用" aria-label="测试调用" onClick={() => test(a)}><Play size={14} /></button>
+                      <button className="icon-btn" onClick={() => open(a)} title="编辑 API 工具" aria-label="编辑 API 工具"><Edit3 size={14} /></button>
+                      <button className="icon-btn" onClick={() => remove(a)} title="删除 API 工具" aria-label="删除 API 工具"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -482,7 +482,7 @@ export function Faqs({ packId }: { packId: string }) {
                   <td style={{ maxWidth: 240 }}><strong>{f.question}</strong></td>
                   <td className="small" style={{ maxWidth: 420 }}>{f.answer}</td>
                   <td className="small muted">{(f.aliases || []).join('、')}</td>
-                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => setEdit({ ...f })}><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(f)}><Trash2 size={14} /></button></div></td>
+                  <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" onClick={() => setEdit({ ...f })} title="编辑知识问答" aria-label="编辑知识问答"><Edit3 size={14} /></button><button className="icon-btn" onClick={() => remove(f)} title="删除知识问答" aria-label="删除知识问答"><Trash2 size={14} /></button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -578,8 +578,8 @@ export function Routing({ packId }: { packId: string }) {
                   <td className="small muted" style={{ maxWidth: 240 }}>{r.note}</td>
                   <td>
                     <div className="row" style={{ gap: 2 }}>
-                      <button className="icon-btn" onClick={() => setRuleEdit({ ...r, keywordsText: (r.when_keywords || []).join('，') })}><Edit3 size={14} /></button>
-                      <button className="icon-btn" onClick={() => removeRule(r.id)}><Trash2 size={14} /></button>
+                      <button className="icon-btn" onClick={() => setRuleEdit({ ...r, keywordsText: (r.when_keywords || []).join('，') })} title="编辑路由规则" aria-label="编辑路由规则"><Edit3 size={14} /></button>
+                      <button className="icon-btn" onClick={() => removeRule(r.id)} title="删除路由规则" aria-label="删除路由规则"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>

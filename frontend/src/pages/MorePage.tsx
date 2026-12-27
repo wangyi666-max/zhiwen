@@ -84,7 +84,7 @@ export default function MorePage({
         onNavigate={onNavigate}
         llmReady={llmReady}
       />
-      <main className="search-main more-main">
+      <main id="main-content" tabIndex={-1} className="search-main more-main">
         <section className="more-hero">
           <div className="eng-hero-kicker"><Rocket size={14} /> 更多功能</div>
           <h1>常用功能放前面，高级能力放这里</h1>
