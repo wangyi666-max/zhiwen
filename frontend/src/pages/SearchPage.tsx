@@ -453,7 +453,7 @@ export default function SearchPage({
             <section className="search-hero">
               <div className="search-hero-kicker"><Sparkles size={14} /> 通用搜索 · 手机电脑都能用</div>
               <h1>智问搜索</h1>
-              <p>输入一句话，搜遍业务数据、文档与互联网；也可以点搜索框右侧麦克风直接说。</p>
+              <p>输入一句话，检索业务数据、文档与互联网；结果直达对应系统。也可以点搜索框右侧麦克风直接说。</p>
               {searchBox}
               <div className="search-hot">
                 <span className="hot-label">试试这些</span>
@@ -559,7 +559,7 @@ export default function SearchPage({
               <section className="search-section">
                 <div className="search-section-head">
                   <h2>按场景浏览</h2>
-                  <span>13 个业务场景 · 点击进入场景并带入示例问题</span>
+                  <span>业务接入是可选项 · 13 个示例场景，点击进入并带入示例问题</span>
                 </div>
                 <div className="search-scenario-grid">
                   {(overview?.scenarios || []).map((s) => (
@@ -607,6 +607,11 @@ export default function SearchPage({
                   <span>开放 API / MCP / 嵌入 SDK / 插件与数据接入</span>
                 </div>
                 <div className="search-integration-grid">
+                  <button className="search-integration-card" onClick={() => onNavigate('/engine')}>
+                    <span className="search-integration-icon"><Cpu size={17} /></span>
+                    <div><strong>决策引擎独立交付</strong><p>只交引擎：POST /api/engine/decide 返回决策、结果与链接；业务系统在上层跳转。</p></div>
+                    <ArrowRight size={15} />
+                  </button>
                   <button className="search-integration-card" onClick={() => onNavigate('/arch')}>
                     <span className="search-integration-icon"><Code2 size={17} /></span>
                     <div><strong>开放 API</strong><p>POST /api/ask、GET /api/search/universal 与 /api/search/multi，可被 IM、门户、第三方系统与 Agent 调用。</p></div>

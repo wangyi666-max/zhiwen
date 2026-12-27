@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.12.0] - 2026-12-27
+
+本轮回应“不要接业务，就相当于是两个东西。最开始这个引擎就是全方面地检索什么的，然后后面的东西才会跳转到第二个去。业务在上面……企业只要一个决策引擎部分，剩下的完全不看”。
+
+### 引擎与业务解耦
+
+- 新增 `backend/app/engine_api.py`：业务无关的决策引擎门面，不要求业务配置包或业务数据源。
+- 新增 `GET /api/engine/manifest`：版本、业务无关声明、端点、输入输出契约、集成方式。
+- 新增 `POST /api/engine/decide`：输入 `query`，返回 `search / refuse / empty`、结果、`link / action` 与 trace；交易/写操作明确拒答。
+- 新增 `/#/engine` 决策引擎独立调试台：在线输入、查看决策/结果/链接/trace；顶部导航、更多页、搜索页接入卡片均可进入。
+- 新增只读 MCP 工具 `zhiwen_decide`；MCP 工具数 4 → 5。
+- 交付中心新增“引擎独立交付（只交决策引擎）”区块与 `06-引擎独立交付.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
+- 搜索页新增“决策引擎独立交付”接入卡片；场景浏览文案明确“业务接入是可选项”；更多页新增“决策引擎”入口。
+- 新增 `docs/30-引擎与业务解耦.md` 与 ADR-033；更新 docs/00/12/14/21/25/27/28、README、ARCHITECTURE、docs/README。
+
+### 测试与验收
+
+- 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`；`app/engine_api.py` 89%，`app/delivery.py` 100%。
+- 全链路 E2E：`460 passed / 0 failed / 0 skipped`；新增引擎 HTTP 契约、`/#/engine` 浏览器检查、交付中心引擎独立交付区块、交付包 06 与 manifest 8。
+- 真人验收：Chrome `175 passed / 0 failed / 0 skipped`、Edge `175 passed / 0 failed / 0 skipped`；新增 `/#/engine` 真实输入/点击/拒答/axe、交付中心引擎区块、交付包 06、手机 `/#/engine` 无横向溢出；截图新增 `human-11-engine-page.png`、`human-12-engine-refuse.png`。
+- 前端：`pnpm build` 通过（JS 1,502.70 kB / CSS 90.61 kB）。
+- E2E 截图新增 `55-engine-page.png`、`56-engine-refuse.png`，共 56 张；刷新 34/35/48/49/50/51/52/53/54。
+- 未验证项：真实企业业务系统联调、真实 IdP/达梦/JimuReport/客户数据闭卷、真实手机 Safari/iOS 语音与 PWA、真实 LLM 全量基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
+
 ## [2.11.0] - 2026-12-27
 
 本轮回应“全方面测试、按照真人那种测试、缺什么就自己找什么、缺东西就安装；全方面大升级，看看别人的项目、期刊，然后蒸馏成自己的全方面发展升级”。

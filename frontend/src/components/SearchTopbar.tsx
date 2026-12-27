@@ -5,6 +5,7 @@ import { OfflineBanner, SkipLink, toast } from './ui';
 
 const NAV = [
   { key: 'search', label: '通用搜索', path: '/search' },
+  { key: 'engine', label: '决策引擎', path: '/engine' },
   { key: 'chat', label: '智能问数', path: '/chat' },
   { key: 'documents', label: '文档知识库', path: '/admin/documents' },
   { key: 'delivery', label: '交付中心', path: '/delivery' },

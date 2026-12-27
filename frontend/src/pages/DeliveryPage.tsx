@@ -18,6 +18,8 @@ type DeliveryOverview = {
   quick_start: { step: number; title: string; desc: string; action: string }[];
   demo_script: { step: number; title: string; question: string; expect: string }[];
   human_checks: { id: string; title: string; desc: string; status: string; evidence: string }[];
+  engine_delivery: { id: string; title: string; desc: string; status: string; where: string }[];
+  engine: { name: string; version: string; business_agnostic: boolean; endpoints: string[] };
   links: { label: string; path: string }[];
 };
 
@@ -62,7 +64,7 @@ export default function DeliveryPage({
       const blob = await resp.blob();
       const disposition = resp.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?([^";]+)"?/);
-      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.11.0'}.zip`;
+      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.12.0'}.zip`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -121,6 +123,32 @@ export default function DeliveryPage({
               <div className="delivery-metric"><span>检索引擎</span><b>{data.metrics.engines}</b><small>可插拔、并行召回</small></div>
               <div className="delivery-metric"><span>文档</span><b>{data.metrics.documents}</b><small>全文检索 + 原文高亮</small></div>
               <div className="delivery-metric"><span>后台模块</span><b>{data.metrics.admin_modules}</b><small>配置、运营、评测</small></div>
+            </section>
+
+            <section className="delivery-section" data-testid="engine-delivery">
+              <div className="search-section-head">
+                <h2>引擎独立交付（只交决策引擎）</h2>
+                <span>企业只要决策引擎时，不需要业务后台、大屏或子模块</span>
+              </div>
+              <div className="delivery-engine-banner">
+                <div>
+                  <strong>{data.engine?.name || '智问决策引擎'} · 业务无关</strong>
+                  <p>业务系统在上层调用 <code>POST /api/engine/decide</code>，拿到 decision、results、links 后自行跳转或办理；引擎不接业务页面、审批、支付、下单。</p>
+                </div>
+                <button className="btn primary" onClick={() => onNavigate('/engine')}>打开引擎调试台 <ArrowRight size={14} /></button>
+              </div>
+              <div className="delivery-engine-grid">
+                {(data.engine_delivery || []).map((e) => (
+                  <div className="delivery-engine-card" key={e.id}>
+                    <div className="delivery-engine-head">
+                      <strong>{e.title}</strong>
+                      <span className={`tag ${statusClass(e.status)}`}>{e.status === 'ready' ? '已具备' : '待环境'}</span>
+                    </div>
+                    <p>{e.desc}</p>
+                    <code>{e.where}</code>
+                  </div>
+                ))}
+              </div>
             </section>
 
             <section className="delivery-section">
@@ -250,7 +278,7 @@ export default function DeliveryPage({
                 <div className="delivery-package-card"><FileText size={18} /><strong>项目计划</strong><p>五步法、阶段、里程碑、交付物、风险与 RACI</p></div>
                 <div className="delivery-package-card"><ShieldCheck size={18} /><strong>验收清单</strong><p>自动化验收、上线前检查与验收口径</p></div>
                 <div className="delivery-package-card"><Rocket size={18} /><strong>演示脚本</strong><p>五分钟/三分钟演示与常见问答</p></div>
-                <div className="delivery-package-card"><Database size={18} /><strong>配置包与 manifest</strong><p>当前业务配置包导出、文件清单与 SHA-256</p></div>
+                <div className="delivery-package-card"><Database size={18} /><strong>配置包与 manifest</strong><p>当前业务配置包导出、06-引擎独立交付.md、文件清单与 SHA-256</p></div>
               </div>
             </section>
 

@@ -486,7 +486,7 @@ def run_mcp_oauth_checks(c: Checker, client: HttpClient) -> None:
     status, info = _req_json(client.base, "GET", "/mcp", headers=h)
     c.check("mcp info with bearer", status == 200 and (info or {}).get("tenant_id") == "e2e-tenant" and (info or {}).get("auth_required") is True)
     status, rpc = _req_json(client.base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=h)
-    c.check("mcp tools list with bearer", status == 200 and len((rpc or {}).get("result", {}).get("tools", [])) == 4)
+    c.check("mcp tools list with bearer", status == 200 and len((rpc or {}).get("result", {}).get("tools", [])) == 5)
     status, rpc = _req_json(client.base, "POST", "/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "zhiwen_get_pack", "arguments": {}}}, headers=h)
     payload = json.loads(rpc["result"]["content"][0]["text"]) if status == 200 else {}
     c.check("mcp token tenant isolation", payload.get("id") == "t-e2e-tenant-pack-demo", str(payload.get("id")))
@@ -507,7 +507,7 @@ def run_mcp_oauth_checks(c: Checker, client: HttpClient) -> None:
         out = [json.loads(x) for x in proc.stdout.strip().splitlines() if x.strip()]
     except Exception:
         out = []
-    c.check("mcp stdio bridge real server", proc.returncode == 0 and len(out) == 2 and out[0].get("result", {}).get("serverInfo", {}).get("name") == "zhiwen" and len(out[1].get("result", {}).get("tools", [])) == 4, (proc.stderr or proc.stdout or "")[:200])
+    c.check("mcp stdio bridge real server", proc.returncode == 0 and len(out) == 2 and out[0].get("result", {}).get("serverInfo", {}).get("name") == "zhiwen" and len(out[1].get("result", {}).get("tools", [])) == 5, (proc.stderr or proc.stdout or "")[:200])
 
 
 def run_real_llm_checks(c: Checker, client: HttpClient, local_db: Path) -> None:
@@ -609,17 +609,18 @@ def run_delivery_http_checks(c: Checker, client: HttpClient) -> None:
     c.check("delivery overview metrics", st == 200 and ov.get("metrics", {}).get("engines") == 9 and ov.get("metrics", {}).get("scenarios") == 13 and ov.get("metrics", {}).get("admin_modules") == 18, str(ov.get("metrics"))[:200])
     c.check("delivery overview quick start and demo", st == 200 and len(ov.get("quick_start", [])) == 3 and len(ov.get("demo_script", [])) == 5)
     c.check("delivery overview human checks", st == 200 and len(ov.get("human_checks", [])) == 11 and sum(1 for h in ov.get("human_checks", []) if h.get("status") == "passed") == 10, str(ov.get("human_checks", []))[:240])
+    c.check("delivery overview engine independent", st == 200 and len(ov.get("engine_delivery", [])) >= 4 and ov.get("engine", {}).get("business_agnostic") is True and any(e.get("where") == "/api/engine/decide" for e in ov.get("engine_delivery", [])), str(ov.get("engine_delivery", []))[:240])
     st, headers, raw = client.request("GET", "/api/delivery/package")
     content_type = headers.get("Content-Type") or headers.get("content-type") or ""
     disposition = headers.get("Content-Disposition") or headers.get("content-disposition") or ""
-    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.11.0.zip" in disposition, str(headers)[:200])
+    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.12.0.zip" in disposition, str(headers)[:200])
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             names = set(zf.namelist())
-            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "config-pack.json", "manifest.json"}
+            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-引擎独立交付.md", "config-pack.json", "manifest.json"}
             c.check("delivery package contents", expected.issubset(names), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("delivery package manifest", manifest.get("version") == "2.11.0" and len(manifest.get("files", [])) == 7, str(manifest)[:200])
+            c.check("delivery package manifest", manifest.get("version") == "2.12.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("delivery package no secrets", "sk-" not in all_text and "api_key" not in all_text and "password=" not in all_text)
     except Exception as exc:
@@ -643,6 +644,17 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
     c.check("capabilities scenarios ==13", caps.get("scenario_count") == 13 and len(caps.get("scenarios", [])) == 13)
     c.check("capabilities submodules >=2", len(caps.get("submodules", [])) >= 2)
     c.check("capabilities catalog", caps.get("catalog", {}).get("total_entries", 0) > 1000 and any(s.get("route") == "/search" for s in caps.get("systems", [])))
+
+    c.section("HTTP: business-agnostic decision engine")
+    status, manifest = client.json("GET", "/api/engine/manifest")
+    c.check("engine manifest 200", status == 200 and manifest.get("business_agnostic") is True and manifest.get("no_business_ui_required") is True, str(manifest)[:240])
+    c.check("engine manifest endpoints", any(e.get("path") == "/api/engine/decide" for e in manifest.get("endpoints", [])) and "query" in manifest.get("input_schema", {}).get("properties", {}))
+    status, decided = client.json("POST", "/api/engine/decide", {"query": "西安市第一医院", "role_id": "province"})
+    c.check("engine decide search", status == 200 and decided.get("decision") == "search" and decided.get("total", 0) >= 1 and len(decided.get("links", [])) >= 1 and decided.get("trace", {}).get("business_pack_required") is False, str(decided)[:240])
+    status, refused = client.json("POST", "/api/engine/decide", {"query": "帮我订一张去北京的机票"})
+    c.check("engine decide refuses transaction", status == 200 and refused.get("decision") == "refuse" and refused.get("reason") == "out_of_scope" and refused.get("results") == [], str(refused)[:240])
+    status, empty = client.json("POST", "/api/engine/decide", {"query": "zzzzqqqxyz", "include_web": False})
+    c.check("engine decide empty recovery", status == 200 and empty.get("decision") == "empty" and "broaden_query" in empty.get("recovery", []), str(empty)[:240])
 
     c.section("HTTP: universal catalog / search / link")
     status, cat = client.json("GET", "/api/catalog")
@@ -884,13 +896,13 @@ def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -
 
     c.section("HTTP: read-only MCP")
     status, info = client.json("GET", "/mcp")
-    c.check("MCP info", status == 200 and info.get("read_only") is True and set(info.get("tools", [])) >= {"zhiwen_search", "zhiwen_ask", "zhiwen_list_metrics", "zhiwen_get_pack"})
+    c.check("MCP info", status == 200 and info.get("read_only") is True and set(info.get("tools", [])) >= {"zhiwen_decide", "zhiwen_search", "zhiwen_ask", "zhiwen_list_metrics", "zhiwen_get_pack"})
     def rpc(method, params=None, req_id=1):
         return client.json("POST", "/mcp", {"jsonrpc": "2.0", "id": req_id, "method": method, "params": params or {}})
     status, init = rpc("initialize", {"protocolVersion": "2025-06-18"})
     c.check("MCP initialize", status == 200 and init.get("result", {}).get("serverInfo", {}).get("name") == "zhiwen")
     status, tools = rpc("tools/list")
-    c.check("MCP tools/list", status == 200 and len(tools.get("result", {}).get("tools", [])) == 4)
+    c.check("MCP tools/list", status == 200 and len(tools.get("result", {}).get("tools", [])) == 5)
     status, msearch = rpc("tools/call", {"name": "zhiwen_search", "arguments": {"query": "西安长安客运有限公司", "role_id": "province"}})
     msearch_payload = json.loads(msearch["result"]["content"][0]["text"]) if status == 200 else {}
     c.check("MCP zhiwen_search", msearch_payload.get("total", 0) >= 1 and any(b.get("kind") == "entity" for b in msearch_payload.get("blocks", [])))
@@ -1489,6 +1501,23 @@ def run_browser_actions(c: Checker, browser: Browser, base: str) -> None:
     browser.screenshot("14-actions-gateway")
 
 
+def run_browser_engine_page(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: business-agnostic decision engine page")
+    browser.goto(base + "/#/engine")
+    browser.wait_for("!!document.querySelector('[data-testid=engine-page]') && !!document.querySelector('[data-testid=engine-decision]')", 40)
+    c.check("engine page renders", browser.eval_js("document.body.innerText.includes('只交付决策引擎') && document.body.innerText.includes('业务系统在上层')"))
+    c.check("engine page auto decision", browser.eval_js("document.querySelector('[data-testid=engine-decision]')?.getAttribute('data-decision') === 'search' && document.querySelectorAll('[data-testid=engine-results] .engine-result-item').length >= 1"))
+    c.check("engine page manifest", browser.eval_js("document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('/api/engine/decide') && document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('REST API')"))
+    c.check("engine page no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("55-engine-page")
+    browser.eval_js(js_set_input("[data-testid=engine-query]", "帮我订一张去北京的机票"))
+    browser.eval_js("document.querySelector('[data-testid=engine-run]').click()")
+    browser.wait_for("document.querySelector('[data-testid=engine-decision]')?.getAttribute('data-decision') === 'refuse'", 30)
+    c.check("engine page refuses transaction", browser.eval_js("document.querySelector('[data-testid=engine-decision]').innerText.includes('边界拒答') && document.querySelector('[data-testid=engine-decision]').innerText.includes('不执行')"))
+    c.check("engine page refuse no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("56-engine-refuse")
+
+
 def run_browser_simple_and_delivery(c: Checker, browser: Browser, base: str) -> None:
     c.section("Browser: simple entry / voice / PWA / more / delivery")
     browser.goto(base + "/#/search")
@@ -1689,6 +1718,7 @@ def main() -> int:
                 c.skip("browser checks", str(exc))
         if browser:
             run_browser_universal_search(c, browser, server1.base)
+            run_browser_engine_page(c, browser, server1.base)
             run_browser_simple_and_delivery(c, browser, server1.base)
             run_browser_online_and_api_hub(c, browser, server1.base)
             run_browser_demo_chat(c, browser, server1.base)

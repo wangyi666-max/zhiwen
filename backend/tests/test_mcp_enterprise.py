@@ -90,7 +90,7 @@ def test_mcp_sse_transport_roundtrip(oauth_config):
                 if line.startswith("data:"):
                     got2 = json.loads(line.split("data:", 1)[1])
                     break
-            assert got2 and len(got2["result"]["tools"]) == 4
+            assert got2 and len(got2["result"]["tools"]) == 5
         # session is cleaned up after stream closes
         assert c.post(endpoint, json={"jsonrpc": "2.0", "id": 9, "method": "ping"}, headers=h).status_code == 404
 

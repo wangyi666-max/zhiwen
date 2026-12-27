@@ -225,7 +225,7 @@ zhiwen/
 │  │  ├─ online_search.py    在线搜索提供方（Wikipedia/GitHub/DuckDuckGo/SearXNG/Tavily/Brave/Serper）
 │  │  ├─ connections.py      业务系统 API 连接器（只读 GET）
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 200 个 pytest 用例（199 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 209 个 pytest 用例（208 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
@@ -393,3 +393,16 @@ zhiwen/
 - **交付中心**：`delivery.py` 增加 `HUMAN_CHECKS`（11 项）与 `05-真人验收脚本.md`；`/api/delivery/overview` 返回 `human_checks`；交付包 manifest 文件数 6 → 7。
 - **外部收录**：44 → 52（Onyx、Perplexity Enterprise、Elastic 企业 AI 搜索、Microsoft Copilot Search、RAGAS、TREC RAG 2026、MTEB、WCAG 2.2）。
 - **验收**：后端 `202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；E2E `448 passed / 0 failed / 0 skipped`；真人验收 **165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI `GitHub Actions 后端/前端/真人验收均绿色`；详见 [docs/29-真人验收与2.11.0全方面升级.md](docs/29-真人验收与2.11.0全方面升级.md)。
+
+
+---
+
+## 12. 2.12.0 引擎与业务解耦
+
+- **两个东西**：引擎（下层）只做检索、路由、问数、知识问答、排序与决策；业务系统（上层）负责页面、流程、审批、支付、下单等交易或写操作。引擎返回 `decision / results / links`，业务系统按 `link / action` 跳转或办理。
+- **业务无关 API**：新增 `backend/app/engine_api.py`；`GET /api/engine/manifest` 返回契约、端点与集成方式；`POST /api/engine/decide` 返回 `search / refuse / empty`、结果、跳转链接与 trace；不要求业务配置包或业务数据源。
+- **独立调试台**：`frontend/src/pages/EnginePage.tsx` + `/#/engine`；在线输入问题，查看决策、结果、链接与 trace；顶部导航、更多页、搜索页接入卡片均可进入。
+- **MCP**：`/mcp` 新增只读工具 `zhiwen_decide`；`SERVER_INFO.version` 跟随 `APP_VERSION`。
+- **交付中心**：`delivery.py` 新增 `ENGINE_DELIVERY` 区块与 `06-引擎独立交付.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
+- **边界**：交易/写操作继续拒答；业务办理留在上层；演示业务包保留但为可选项；真实企业业务系统联调仍待试点环境。
+- **详见**：[docs/30-引擎与业务解耦.md](docs/30-引擎与业务解耦.md)。

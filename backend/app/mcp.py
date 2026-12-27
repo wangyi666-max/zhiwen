@@ -9,9 +9,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from . import engine, pack as pack_mod
+from . import config, engine, engine_api, pack as pack_mod
 
-SERVER_INFO = {"name": "zhiwen", "version": "2.0.0"}
+SERVER_INFO = {"name": "zhiwen", "version": config.APP_VERSION}
 DEFAULT_PROTOCOL = "2025-06-18"
 
 TOOLS = [
@@ -39,6 +39,22 @@ TOOLS = [
                 "pack_id": {"type": "string", "description": "业务配置包 ID"},
             },
             "required": ["question"],
+        },
+    },
+    {
+        "name": "zhiwen_decide",
+        "description": "决策引擎：输入一句话，返回 search / refuse / empty 决策、结果与跳转链接；不依赖业务 UI，不执行交易。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "自然语言问题或关键词"},
+                "role_id": {"type": "string", "description": "角色 ID（行级/列级权限）"},
+                "pack_id": {"type": "string", "description": "可选：只检索某个业务配置包"},
+                "engines": {"type": "string", "description": "可选：逗号分隔的检索引擎 ID"},
+                "limit": {"type": "integer", "description": "返回条数，默认 20"},
+                "include_web": {"type": "boolean", "description": "是否包含互联网搜索，默认 true"},
+            },
+            "required": ["query"],
         },
     },
     {
@@ -102,6 +118,17 @@ def _tool_ask(args: dict) -> dict:
     })
 
 
+def _tool_decide(args: dict) -> dict:
+    query = str(args.get("query") or "").strip()
+    if not query:
+        return _text("query 不能为空", True)
+    return _text(engine_api.decide(
+        query, role_id=args.get("role_id"), pack_id=args.get("pack_id"),
+        engines=args.get("engines"), limit=int(args.get("limit") or 20),
+        include_web=bool(args.get("include_web", True)),
+    ))
+
+
 def _tool_list_metrics(args: dict) -> dict:
     p = _pack(args.get("pack_id"))
     return _text({
@@ -128,6 +155,7 @@ def _tool_get_pack(args: dict) -> dict:
 TOOL_HANDLERS = {
     "zhiwen_search": _tool_search,
     "zhiwen_ask": _tool_ask,
+    "zhiwen_decide": _tool_decide,
     "zhiwen_list_metrics": _tool_list_metrics,
     "zhiwen_get_pack": _tool_get_pack,
 }
@@ -149,7 +177,7 @@ def handle_rpc(payload: Any) -> dict | None:
             "protocolVersion": version,
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": SERVER_INFO,
-            "instructions": "智问 ZhiWen 只读搜索/问数引擎：可调用 zhiwen_search / zhiwen_ask / zhiwen_list_metrics / zhiwen_get_pack；不执行交易或写操作。",
+            "instructions": "智问 ZhiWen 只读搜索/问数引擎：可调用 zhiwen_decide / zhiwen_search / zhiwen_ask / zhiwen_list_metrics / zhiwen_get_pack；不执行交易或写操作。",
         })
     if method == "ping":
         return _result(req_id, {})

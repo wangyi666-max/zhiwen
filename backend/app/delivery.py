@@ -100,6 +100,14 @@ DEMO_SCRIPT: list[dict[str, Any]] = [
     {"step": 5, "title": "交付中心", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
 ]
 
+ENGINE_DELIVERY: list[dict[str, Any]] = [
+    {"id": "e1", "title": "决策引擎 API", "desc": "POST /api/engine/decide：输入一句话，返回 search / refuse / empty 决策、结果与跳转链接；不依赖业务 UI。", "status": "ready", "where": "/api/engine/decide"},
+    {"id": "e2", "title": "引擎清单与契约", "desc": "GET /api/engine/manifest：输入输出契约、端点、集成方式与业务无关声明。", "status": "ready", "where": "/api/engine/manifest"},
+    {"id": "e3", "title": "独立调试台", "desc": "/#/engine：在线输入问题，查看决策、结果、链接与 trace；不需要业务后台。", "status": "ready", "where": "/#/engine"},
+    {"id": "e4", "title": "只读 MCP", "desc": "zhiwen_decide / zhiwen_search / zhiwen_ask；不暴露交易或写操作。", "status": "ready", "where": "/mcp"},
+    {"id": "e5", "title": "业务在上层", "desc": "业务系统拿到 link / action 后自行跳转或办理；引擎不接业务页面、审批、支付、下单。", "status": "ready", "where": "docs/30"},
+]
+
 HUMAN_CHECKS: list[dict[str, Any]] = [
     {"id": "h1", "title": "首次打开首页", "desc": "看到搜索框、语音按钮、30 秒上手和 4 个常用入口；高级能力默认折叠，不打扰第一次使用。", "status": "passed", "evidence": "真人验收脚本 + E2E 首页折叠检查"},
     {"id": "h2", "title": "输入一句话搜索", "desc": "输入「2026年各市的报警总数」或「西安市第一医院」，看到结果并点击直达问数/档案/文档。", "status": "passed", "evidence": "真人验收脚本：真实键盘输入 + 点击结果"},
@@ -108,7 +116,7 @@ HUMAN_CHECKS: list[dict[str, Any]] = [
     {"id": "h5", "title": "文档知识库", "desc": "上传 TXT/Markdown/PDF 等文档，搜索命中并打开原文高亮片段，删除后从索引移除。", "status": "passed", "evidence": "真人验收脚本：真实文件选择上传/搜索/高亮/删除"},
     {"id": "h6", "title": "后台配置", "desc": "新增指标、同义词、自定义收录、置顶结果后，搜索立即生效；配置包可体检、快照、回滚。", "status": "passed", "evidence": "真人验收脚本：后台 CRUD + 搜索验证"},
     {"id": "h7", "title": "搜索运营", "desc": "零结果词自动记录，可一键补收录；搜索分析、同义词、自定义收录、置顶、索引重建可用。", "status": "passed", "evidence": "真人验收脚本：零结果搜索 → 运营补收录"},
-    {"id": "h8", "title": "交付中心", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本与一键交付包可下载。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容"},
+    {"id": "h8", "title": "交付中心", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本、引擎独立交付说明与一键交付包可下载。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容（含 06-引擎独立交付.md）"},
     {"id": "h9", "title": "异常与恢复", "desc": "接口失败可重试、404 有返回入口、断网有离线提示、刷新与浏览器后退保持搜索词。", "status": "passed", "evidence": "真人验收脚本：断网/接口失败/404/后退"},
     {"id": "h10", "title": "键盘与无障碍", "desc": "Tab 可见焦点、跳过导航、Enter 发送、Esc 关闭弹窗、弹窗焦点不逃逸；axe 无严重/致命问题。", "status": "passed", "evidence": "真人验收脚本：axe-core + 键盘走查"},
     {"id": "h11", "title": "真实手机与真实环境", "desc": "真实 iPhone/Safari 语音与 PWA 安装、真实 IdP/达梦/JimuReport/客户数据闭卷需试点环境验收。", "status": "env", "evidence": "待试点环境"},
@@ -154,6 +162,11 @@ def overview() -> dict[str, Any]:
         "quick_start": QUICK_START,
         "demo_script": DEMO_SCRIPT,
         "human_checks": HUMAN_CHECKS,
+        "engine_delivery": ENGINE_DELIVERY,
+        "engine": {
+            "name": "智问决策引擎", "version": config.APP_VERSION, "business_agnostic": True,
+            "endpoints": ["/api/engine/manifest", "/api/engine/decide", "/api/search/multi", "/mcp"],
+        },
         "links": LINKS,
     }
 
@@ -344,6 +357,66 @@ def _human_md(ov: dict[str, Any]) -> str:
 """
 
 
+def _engine_md(ov: dict[str, Any]) -> str:
+    return f"""# 06 · 引擎独立交付
+
+> 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
+
+## 1. 交付边界
+
+智问可以只交付**决策引擎**，不交付业务系统：
+
+- 引擎负责：检索、路由、问数、知识问答、结果排序与跳转链接。
+- 业务系统负责：页面、流程、审批、支付、下单等交易或写操作；拿到引擎返回的 `link` / `action` 后自行跳转或办理。
+- 引擎不绑定业务 UI、业务库或行业词汇；没有业务配置包也能用文档、外部收录与互联网搜索提供通用检索。
+
+## 2. 最小调用
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/engine/decide \
+  -H "Content-Type: application/json" \
+  -d '{{"query":"西安市第一医院","role_id":"province"}}'
+```
+
+## 3. 响应结构
+
+```json
+{{
+  "query": "西安市第一医院",
+  "decision": "search",
+  "reason": "matched",
+  "total": 21,
+  "results": [{{"title": "西安市第一医院", "kind": "entity", "link": "/#/sub/hospital/H01", "action": "open"}}],
+  "links": [{{"title": "西安市第一医院", "link": "/#/sub/hospital/H01", "action": "open"}}],
+  "engine": {{"name": "智问决策引擎", "version": "{ov['project']['version']}", "business_agnostic": true}},
+  "trace": {{"decision": "search", "business_pack_required": false}}
+}}
+```
+
+`decision` 取值：`search`（有结果）、`refuse`（交易/写操作拒答）、`empty`（无结果，带建议与恢复路径）。
+
+## 4. 业务系统怎么接
+
+1. 业务系统后端调用 `POST /api/engine/decide`，透传用户角色/租户。
+2. 按 `decision` 处理：`search` 展示结果或直接跳转；`refuse` 提示边界；`empty` 引导补充文档/收录。
+3. 按 `link_type` / `action` 打开业务档案、问数、文档或外链；业务办理留在业务系统。
+4. 需要现成界面时再嵌入 `/#/search` 或 `/#/engine`；不需要业务后台、大屏、子模块。
+
+## 5. 可选扩展
+
+- 业务配置包：导入指标、维度、术语、实体、知识、API、FAQ、角色。
+- 文档知识库：上传制度、口径、手册，自动切片进入检索。
+- 插件与数据接入：CSV/JSON 自动建模，或安装声明式插件。
+- 只读 MCP：外部 AI 客户端调用 `zhiwen_decide` / `zhiwen_search` / `zhiwen_ask`。
+
+## 6. 不需要什么
+
+- 不需要部署业务大屏、业务子模块或行业页面。
+- 不需要把业务交易接口交给引擎；交易/写操作明确拒答。
+- 不需要改引擎代码；换业务通过配置包、文档与插件完成。
+"""
+
+
 def _checklist_md(ov: dict[str, Any]) -> str:
     return f"""# 04 · 上线检查清单
 
@@ -412,6 +485,7 @@ def build_package() -> tuple[bytes, str]:
 - `03-演示脚本.md`：五分钟/三分钟演示与常见问答
 - `04-上线检查清单.md`：部署、安全、数据、体验、运维
 - `05-真人验收脚本.md`：真人验收任务、逐项操作脚本与判定口径
+- `06-引擎独立交付.md`：只交付决策引擎的边界、最小调用、响应结构与接入步骤
 - `config-pack.json`：当前业务配置包导出
 - `manifest.json`：文件清单与 SHA-256
 
@@ -424,6 +498,7 @@ def build_package() -> tuple[bytes, str]:
         "03-演示脚本.md": _demo_md(ov).encode("utf-8"),
         "04-上线检查清单.md": _checklist_md(ov).encode("utf-8"),
         "05-真人验收脚本.md": _human_md(ov).encode("utf-8"),
+        "06-引擎独立交付.md": _engine_md(ov).encode("utf-8"),
         "config-pack.json": json.dumps(pack_data, ensure_ascii=False, indent=2).encode("utf-8"),
     }
     manifest = {

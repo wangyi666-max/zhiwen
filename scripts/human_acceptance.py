@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Human-like acceptance for ZhiWen 2.11.0.
+"""Human-like acceptance for ZhiWen 2.12.0.
 
 Runs an isolated temp server and drives a real headless Chrome with real
 mouse/keyboard events, file uploads, downloads, offline/network failures,
@@ -587,6 +587,26 @@ def run_ingest_packs_plugins_eval(c: Checker, browser: Browser, base: str, axe_s
     assert_axe(c, browser, axe_source, "actions page")
 
 
+def run_engine_page(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
+    c.section("真人验收：决策引擎独立交付 / 业务在上层")
+    browser.goto(base + "/#/engine")
+    wait_text(browser, "只交付决策引擎")
+    browser.wait_for("!!document.querySelector('[data-testid=engine-page]') && !!document.querySelector('[data-testid=engine-decision]')", 40)
+    c.check("决策引擎页渲染", browser.eval_js("document.body.innerText.includes('只交付决策引擎') && document.body.innerText.includes('业务系统在上层')"))
+    c.check("决策引擎自动返回结果", browser.eval_js("document.querySelector('[data-testid=engine-decision]')?.getAttribute('data-decision') === 'search' && document.querySelectorAll('[data-testid=engine-results] .engine-result-item').length >= 1"))
+    c.check("决策引擎清单显示接口", browser.eval_js("document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('/api/engine/decide') && document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('REST API')"))
+    c.check("决策引擎页无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    assert_axe(c, browser, axe_source, "engine page")
+    browser.screenshot("human-11-engine-page")
+
+    real_type(browser, "[data-testid=engine-query]", "帮我订一张去北京的机票")
+    real_click(browser, "[data-testid=engine-run]")
+    browser.wait_for("document.querySelector('[data-testid=engine-decision]')?.getAttribute('data-decision') === 'refuse'", 30)
+    c.check("决策引擎拒答交易", browser.eval_js("document.querySelector('[data-testid=engine-decision]').innerText.includes('边界拒答') && document.querySelector('[data-testid=engine-decision]').innerText.includes('不执行')"))
+    c.check("决策引擎拒答无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("human-12-engine-refuse")
+
+
 def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Path, axe_source: str) -> None:
     c.section("真人验收：交付中心 / 真人验收脚本 / 一键交付包下载")
     browser.goto(base + "/#/delivery")
@@ -595,6 +615,7 @@ def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Pat
     c.check("交付中心五步法渲染", browser.eval_js("document.querySelectorAll('.delivery-stage').length === 5 && document.body.innerText.includes('启动与范围确认')"))
     c.check("交付中心真人验收脚本渲染", browser.eval_js("!!document.querySelector('[data-testid=human-checks]') && document.querySelectorAll('[data-testid=human-checks] .delivery-check-row').length === 11"))
     c.check("交付中心真人验收脚本含真实手机待环境", browser.eval_js("document.querySelector('[data-testid=human-checks]').innerText.includes('真实手机与真实环境') && document.querySelector('[data-testid=human-checks]').innerText.includes('待环境')"))
+    c.check("交付中心引擎独立交付区块", browser.eval_js("!!document.querySelector('[data-testid=engine-delivery]') && document.querySelector('[data-testid=engine-delivery]').innerText.includes('只交决策引擎') && document.querySelector('[data-testid=engine-delivery]').innerText.includes('/api/engine/decide')"))
     assert_axe(c, browser, axe_source, "delivery page")
     browser.screenshot("human-07-delivery-human-checks")
 
@@ -611,10 +632,11 @@ def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Pat
     if zip_path:
         with zipfile.ZipFile(zip_path) as zf:
             names = set(zf.namelist())
-            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "config-pack.json", "manifest.json"}
+            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-引擎独立交付.md", "config-pack.json", "manifest.json"}
             c.check("交付包包含 05 真人验收脚本", expected.issubset(names), str(names))
+            c.check("交付包包含 06 引擎独立交付", "06-引擎独立交付.md" in names and "POST /api/engine/decide" in zf.read("06-引擎独立交付.md").decode("utf-8", errors="ignore"), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("交付包 manifest 版本 2.11.0", manifest.get("version") == "2.11.0" and len(manifest.get("files", [])) == 7, str(manifest)[:200])
+            c.check("交付包 manifest 版本 2.12.0", manifest.get("version") == "2.12.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("交付包不含密钥", all(x not in all_text for x in ("sk-", "api_key", "password=", "LLM_API_KEY=")))
 
@@ -664,7 +686,7 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
         c.check("手机更多页有安装入口", browser.eval_js("!!document.querySelector('[data-testid=more-install-btn]')"))
 
         for route, marker in [
-            ("/#/search", "智问搜索"), ("/#/chat", "通用搜索与问数引擎"), ("/#/admin/documents", "文档知识库"),
+            ("/#/search", "智问搜索"), ("/#/engine", "只交付决策引擎"), ("/#/chat", "通用搜索与问数引擎"), ("/#/admin/documents", "文档知识库"),
             ("/#/delivery", "项目式开发"), ("/#/more", "常用功能放前面"), ("/#/engines", "可插拔检索架构"),
             ("/#/apis", "API 接入窗口"), ("/#/scenarios", "场景中心"), ("/#/submodules", "子模块中心"),
             ("/#/arch", "方案架构"), ("/#/actions", "写操作 Action 网关"), ("/#/jimu", "JimuReport"),
@@ -685,8 +707,8 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
     c.check("PWA service worker 可访问", client.request("GET", "/sw.js")[0] == 200)
     browser.wait_for("!!navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)", 15)
     c.check("PWA service worker 已注册", browser.eval_js("navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)"))
-    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.11.0'))", 15)
-    c.check("PWA 缓存版本 2.11.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.11.0'))"))
+    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.12.0'))", 15)
+    c.check("PWA 缓存版本 2.12.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.12.0'))"))
     c.check("PWA 离线壳已缓存", browser.eval_js("caches.match('/index.html').then(r => !!r)"))
 
     browser.eval_js("document.activeElement?.blur?.(); document.body.focus();")
@@ -730,6 +752,7 @@ def main() -> int:
         client = HttpClient(server.base)
         browser = Browser(Path(args.screenshots_dir))
         run_first_visit_and_search(c, browser, client, server.base, axe_source)
+        run_engine_page(c, browser, server.base, axe_source)
         run_voice_and_chat(c, browser, client, server.base, axe_source)
         run_documents(c, browser, server.base, work_dir)
         run_admin_crud(c, browser, server.base, axe_source)

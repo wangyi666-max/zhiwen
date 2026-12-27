@@ -11,6 +11,7 @@ import SubModulesPage from './pages/SubModulesPage';
 import ScenarioGalleryPage from './pages/ScenarioGalleryPage';
 import SearchPage from './pages/SearchPage';
 import EnginesPage from './pages/EnginesPage';
+import EnginePage from './pages/EnginePage';
 import ApiHubPage from './pages/ApiHubPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
@@ -65,10 +66,14 @@ function PackNotice({ packName, onSwitch }: { packName: string; onSwitch: () => 
   );
 }
 
+function isEngineRoute(route: string): boolean {
+  return route === '/engine' || route.startsWith('/engine?') || route.startsWith('/engine/');
+}
+
 function isKnownAppRoute(route: string): boolean {
   return route.startsWith('/chat') || route.startsWith('/dashboard') || route.startsWith('/admin') || route.startsWith('/actions')
     || route.startsWith('/jimu') || route.startsWith('/apis') || route.startsWith('/arch') || route.startsWith('/scenarios')
-    || route.startsWith('/submodules') || route.startsWith('/doc/') || route.startsWith('/sub/');
+    || route.startsWith('/submodules') || route.startsWith('/engine') || route.startsWith('/doc/') || route.startsWith('/sub/');
 }
 
 export default function App() {
@@ -340,6 +345,7 @@ export default function App() {
     if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 手机电脑都能用 · 语音搜索' };
     if (route.startsWith('/more')) return { t: '更多功能', c: '常用功能放前面，高级能力放这里' };
     if (route.startsWith('/delivery')) return { t: '交付中心', c: '项目式开发 · 验收清单 · 一键交付包' };
+    if (isEngineRoute(route)) return { t: '决策引擎', c: '只交付引擎 · 业务在上层 · 结果与链接跳转' };
     if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 9 引擎并行召回 · 融合排序 · 直达链接' };
     if (route.startsWith('/apis')) return { t: 'API 接入', c: '在线搜索 · 大模型 API · 业务系统 API · 外部窗口' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
@@ -411,10 +417,18 @@ export default function App() {
     );
   }
 
-  if ((route.startsWith('/search') || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/more') || route.startsWith('/delivery')) && !embed.enabled) {
+  if ((route.startsWith('/search') || isEngineRoute(route) || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/more') || route.startsWith('/delivery')) && !embed.enabled) {
     return (
       <div className="search-shell">
-        {route.startsWith('/apis') ? (
+        {isEngineRoute(route) ? (
+          <EnginePage
+            roleId={roleId}
+            roles={roles}
+            onChangeRole={changeRole}
+            onNavigate={navigate}
+            llmReady={llmReady}
+          />
+        ) : route.startsWith('/apis') ? (
           <ApiHubPage
             roleId={roleId}
             roles={roles}
@@ -488,7 +502,7 @@ export default function App() {
         <button className={`nav-item ${route.startsWith('/delivery') ? 'active' : ''}`} onClick={() => navigate('/delivery')} title="交付中心" aria-label="交付中心">
           <ClipboardCheck size={17} /> <span>交付中心</span>
         </button>
-        <button className={`nav-item ${(route.startsWith('/more') || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/scenarios') || route.startsWith('/submodules') || route.startsWith('/dashboard') || route.startsWith('/actions') || route.startsWith('/jimu') || route.startsWith('/arch') || (route.startsWith('/admin') && !route.startsWith('/admin/documents'))) ? 'active' : ''}`} onClick={() => navigate('/more')} title="更多功能" aria-label="更多功能">
+        <button className={`nav-item ${(route.startsWith('/more') || isEngineRoute(route) || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/scenarios') || route.startsWith('/submodules') || route.startsWith('/dashboard') || route.startsWith('/actions') || route.startsWith('/jimu') || route.startsWith('/arch') || (route.startsWith('/admin') && !route.startsWith('/admin/documents'))) ? 'active' : ''}`} onClick={() => navigate('/more')} title="更多功能" aria-label="更多功能">
           <MoreHorizontal size={17} /> <span>更多功能</span>
         </button>
         <div className="sidebar-spacer" />
