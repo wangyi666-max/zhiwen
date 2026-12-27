@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = BACKEND_DIR.parent
 DATA_DIR = Path(os.environ.get("ZHIWEN_DATA_DIR", ROOT_DIR / "data"))
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
-APP_VERSION = "2.8.2"
+APP_VERSION = "2.8.3"
 
 
 def _env_int(name: str, default: int) -> int:
@@ -70,6 +70,8 @@ AUTH_COOKIE_SECURE = _env_bool("ZHIWEN_COOKIE_SECURE")
 AUTH_ADMIN_ROLES = [r.strip() for r in os.environ.get("ZHIWEN_ADMIN_ROLES", "admin,platform_admin").split(",") if r.strip()]
 PUBLIC_URL = os.environ.get("ZHIWEN_PUBLIC_URL", "http://127.0.0.1:8000").rstrip("/")
 CORS_ORIGINS = [o.strip() for o in os.environ.get("ZHIWEN_CORS_ORIGINS", "*").split(",") if o.strip()] or ["*"]
+CONNECTOR_ALLOW_PRIVATE = _env_bool("ZHIWEN_CONNECTOR_ALLOW_PRIVATE")
+CONNECTOR_ALLOW_HOSTS = [h.strip().lower() for h in os.environ.get("ZHIWEN_CONNECTOR_ALLOW_HOSTS", "").split(",") if h.strip()]
 
 OIDC_ISSUER = os.environ.get("ZHIWEN_OIDC_ISSUER", "").rstrip("/")
 OIDC_CLIENT_ID = os.environ.get("ZHIWEN_OIDC_CLIENT_ID", "")

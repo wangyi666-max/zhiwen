@@ -16,7 +16,7 @@ def test_health(client):
     data = r.json()
     assert data["status"] == "ok"
     assert data["active_pack"]["name"]
-    assert data["version"] == "2.8.2"
+    assert data["version"] == "2.8.3"
     assert data["online_search"]["providers_total"] == 7
     assert data["online_search"]["providers_ready"] >= 3
 
@@ -26,6 +26,7 @@ def test_security_headers(client):
     assert r.headers.get("x-content-type-options") == "nosniff"
     assert r.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
     assert "camera=()" in r.headers.get("permissions-policy", "")
+    assert r.headers.get("x-request-id")
 
 
 def test_gzip_large_response(client):

@@ -140,7 +140,7 @@
 
 ## 6. 验证
 
-- **后端测试**：`186 passed + 1 skipped`；覆盖率 `88%（7983 statements / 976 missed）`。新增 `tests/test_online_search.py` 9 例（提供方列表与 Key 脱敏、在线搜索关闭、结果交错与去重、在线搜索 API 与 `web` 引擎、业务连接 CRUD 与 `api` 引擎、连接总览与提供方更新）；`tests/test_retrieval_engines.py` 更新为 9 引擎（`web` 离线/条目 0、capabilities 9）。
+- **后端测试**：`190 passed + 1 skipped`；覆盖率 `88%（8035 statements / 986 missed）`。新增 `tests/test_online_search.py` 9 例（提供方列表与 Key 脱敏、在线搜索关闭、结果交错与去重、在线搜索 API 与 `web` 引擎、业务连接 CRUD 与 `api` 引擎、连接总览与提供方更新）；`tests/test_retrieval_engines.py` 更新为 9 引擎（`web` 离线/条目 0、capabilities 9）。
 - **真实联网验证**：本地调用 `online_search.search_web('西安 人工智能')` 约 1.8 秒，Wikipedia 3 条、GitHub 2 条保留；`西安市第一医院` Wikipedia 5 条、GitHub 跳过；`2026年各年级的平均分` Wikipedia 2 条弱相关保留。本地 API `/api/search/online?q=西安 人工智能&limit=4` 返回 4 条、约 1.8 秒；`/api/search/multi?q=西安市第一医院` 返回 21 条且实体第一；`/api/search/multi?q=2026年各年级的平均分` 返回 35 条且指标第一、示例在 web 前。
 - **大模型 API**：本地 `data/app.db` 的 OpenAI 兼容配置 `test_connection` 成功（延迟约 20 秒）；本轮未做真实 LLM 改写/摘要与全量基准，`rewrite` / `summarize` 为可选能力，失败自动回退。
 - **全链路 E2E**：`383 项全部通过`（隔离临时库 + 真实 HTTP + 无头 Chrome；`ZHIWEN_ONLINE_SEARCH=1`；2.8.1 新增 6 项、2.8.2 新增 5 项 UI 回归）。新增在线搜索 API、连接总览、业务 API 创建/搜索/删除、浏览器在线搜索结果、API 接入窗口 7 个提供方卡与状态条检查；截图新增 `41-online-search.png`、`42-api-hub.png`、`43-online-web-results.png`，E2E 截图共 `43` 张。
@@ -198,3 +198,12 @@ backend/.venv/Scripts/python.exe scripts/e2e_verify.py
 - `.env.example` 补齐在线搜索、CORS、插件目录、SSO Cookie/管理员角色；新增 [24-配置与运维手册](24-配置与运维手册.md)。
 - API 接入窗口移动端无横向溢出；大模型未配置时显示“未设置模型”；在线搜索测试超时放宽到 60/120 秒。
 - 验收：后端 186 passed + 1 skipped、覆盖率 88%（7983/976）；E2E 383 项全部通过；截图 43 张刷新。
+
+---
+
+## 11. 2.8.3 增补：企业级安全与多租户
+
+- 在线搜索提供方配置/开关、业务 API 连接器按租户隔离（默认租户兼容全局键）。
+- 业务 API 连接器 SSRF 防护：默认拦截 localhost/RFC1918/链路本地/CGNAT/IPv6 回环与 ULA；重定向逐跳校验；`ZHIWEN_CONNECTOR_ALLOW_PRIVATE` / `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 显式放行。
+- 新增 `X-Request-ID`；Dockerfile/docker-compose/备份脚本/企业级交付检查清单。
+- 验收：后端 190 passed + 1 skipped、覆盖率 88%（8035/986）；E2E 383 项全部通过；截图 43 张刷新。

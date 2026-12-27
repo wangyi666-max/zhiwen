@@ -222,7 +222,7 @@ zhiwen/
 │  │  ├─ online_search.py    在线搜索提供方（Wikipedia/GitHub/DuckDuckGo/SearXNG/Tavily/Brave/Serper）
 │  │  ├─ connections.py      业务系统 API 连接器（只读 GET）
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 187 个 pytest 用例（186 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 191 个 pytest 用例（190 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
@@ -344,3 +344,14 @@ zhiwen/
 - **配置**：`.env.example` 补齐在线搜索、CORS、插件目录、SSO Cookie/管理员角色；新增 `docs/24-配置与运维手册.md`；`config.py` 安全解析环境变量、`APP_VERSION=2.8.2`、`ZHIWEN_CORS_ORIGINS`。
 - **系统**：`main.py` 选择性 GZip（跳过 `/mcp/sse`）、静态资源 immutable 缓存、HTML no-cache、安全响应头、可配置 CORS 凭据策略；`/api/health` 增加 `version` 与 `online_search` 状态；前端 API 客户端增加超时与中文断网/超时错误。
 - **验收**：后端 186 passed + 1 skipped、覆盖率 88%（7983/976）；E2E 383 项全部通过（新增 5 项 UI 回归）；截图 43 张刷新；前端 `pnpm build` 通过。
+
+---
+
+## 18. 2.8.3 架构增补：企业级交付加固
+
+- **接口契约**：前端 108 个 API 调用与后端 132 条路由逐项核对，无缺失接口。
+- **SSRF 防护**：`connections.py` 默认拦截 localhost、RFC1918、链路本地、CGNAT、IPv6 回环/ULA 等地址；重定向逐跳校验；`ZHIWEN_CONNECTOR_ALLOW_PRIVATE` / `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 显式放行。
+- **多租户**：在线搜索提供方配置/开关、业务 API 连接器按租户隔离存储（`tenant:<id>:<key>`），默认租户兼容全局键。
+- **可观测性**：`X-Request-ID` 响应头（透传或自动生成）。
+- **部署与备份**：新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`scripts/backup_data.py`、`docs/25-企业级交付与部署检查清单.md`。
+- **验收**：后端 190 passed + 1 skipped、覆盖率 88%（8035/986）；E2E 383 项全部通过；前端 `pnpm build` 通过；`docker compose config` 校验通过。

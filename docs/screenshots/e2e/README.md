@@ -1,6 +1,6 @@
-# E2E 截图索引（2.8.2）
+# E2E 截图索引（2.8.3）
 
-> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 43 张。2.8.2 全站 UI 优化后已重新生成：搜索首页 3×3 引擎网格与热门搜索、API 接入窗口未配置模型提示、移动端顶栏角色选择、管理后台移动端导航、写操作/JimuReport 表格样式等均按新 UI 刷新。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
+> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 43 张。2.8.3 企业级交付加固未改 UI，截图沿用 2.8.2 全站 UI 优化后的版本：搜索首页 3×3 引擎网格与热门搜索、API 接入窗口未配置模型提示、移动端顶栏角色选择、管理后台移动端导航、写操作/JimuReport 表格样式等均按新 UI 刷新。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
 > 运行产物输出到 `data/e2e-screenshots/`（不入库），本目录为归档副本。
 
 ## 01-chat-home

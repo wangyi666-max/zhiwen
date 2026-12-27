@@ -24,6 +24,7 @@ data/*.sqlite3
 data/e2e-screenshots/
 data/uploads/
 data/plugins/
+backups/
 .env
 .env.*
 !.env.example

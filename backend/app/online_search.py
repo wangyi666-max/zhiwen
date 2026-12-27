@@ -79,7 +79,7 @@ ENV_BASE = {"searxng": "SEARXNG_BASE_URL"}
 
 
 def _raw_configs() -> dict[str, dict[str, Any]]:
-    data = appdb.json_loads(appdb.get_setting(SETTINGS_KEY), {})
+    data = appdb.json_loads(appdb.get_tenant_setting(SETTINGS_KEY), {})
     return data if isinstance(data, dict) else {}
 
 
@@ -106,12 +106,12 @@ def _provider_config(pid: str) -> dict[str, Any]:
 def enabled() -> bool:
     if (os.environ.get("ZHIWEN_ONLINE_SEARCH") or "1").strip().lower() in ("0", "false", "no", "off"):
         return False
-    raw = appdb.get_setting("online_search_enabled")
+    raw = appdb.get_tenant_setting("online_search_enabled")
     return (raw or "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def set_enabled(value: bool) -> None:
-    appdb.set_setting("online_search_enabled", "1" if value else "0")
+    appdb.set_tenant_setting("online_search_enabled", "1" if value else "0")
 
 
 def _mask(key: str) -> str:
@@ -172,7 +172,7 @@ def save_provider(pid: str, *, base_url: str | None = None, api_key: str | None 
     if enabled is not None:
         cfg["enabled"] = bool(enabled)
     raw[pid] = cfg
-    appdb.set_setting(SETTINGS_KEY, json.dumps(raw, ensure_ascii=False))
+    appdb.set_tenant_setting(SETTINGS_KEY, json.dumps(raw, ensure_ascii=False))
     return public_settings()
 
 

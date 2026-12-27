@@ -2,6 +2,32 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.8.3] - 2026-12-27
+
+本轮回应“前后端接口是否完成、UI 怎么样、是否可以企业级交付、是否全方面测试通过”的要求：完成接口契约核对、企业级安全加固、部署与备份能力补齐，并给出交付检查清单。
+
+### 接口与安全
+
+- 前端 108 个 API 调用与后端 132 条路由逐项核对，无缺失接口；动态路径（插件启停、评测查询参数、认证路由前缀）已人工复核。
+- 业务 API 连接器增加 SSRF 防护：默认拦截 localhost、RFC1918、链路本地、CGNAT、IPv6 回环/ULA 等地址；重定向逐跳校验；`ZHIWEN_CONNECTOR_ALLOW_PRIVATE` / `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 可显式放行。
+- 在线搜索提供方配置/开关、业务 API 连接器改为按租户隔离存储（默认租户沿用全局键，兼容已有数据）。
+- 增加 `X-Request-ID` 响应头，便于链路追踪。
+- 新增 `tests/test_enterprise_security.py` 4 例（SSRF 拦截、显式放行、连接器租户隔离、在线搜索租户隔离）。
+
+### 企业级交付
+
+- 新增 `Dockerfile`（多阶段构建、非 root 用户、healthcheck）、`docker-compose.yml`、`.dockerignore`；`docker compose config` 校验通过。
+- 新增 `scripts/backup_data.py`（SQLite backup API + uploads/plugins 打包，`backups/` 已忽略）。
+- 新增 `docs/25-企业级交付与部署检查清单.md`：交付范围、能力核对、部署步骤、反向代理、上线前检查、备份恢复、未验证外部项。
+- 更新 `.env.example` 与 `docs/24-配置与运维手册.md`（SSRF、租户隔离、请求 ID、部署）。
+
+### 测试与验收
+
+- 后端 **190 passed + 1 skipped**；覆盖率 **88%（8035 statements / 986 missed）**。
+- 全链路 E2E **383 项全部通过**（0 failed / 0 skipped）；截图 43 张刷新。
+- 前端 `pnpm build` 通过；GitHub Actions CI 绿色。
+- 未验证项：真实 LLM 全量 160 题基准、真实达梦/JimuReport Java/企业 IdP、Firefox/Safari、真实客户数据 50–100 题闭卷、真实业务系统插件化接入、插件签名/审批流、业务连接器审批流、备份恢复演练、生产压测与监控告警。
+
 ## [2.8.2] - 2026-12-27
 
 本轮回应“再优化一下所有的 UI，以及所有的配置，还有优化这个系统”的要求：对全站页面做桌面/移动端走查，修复表格样式、移动端管理后台导航与横向溢出、移动端卡片标题、侧栏标签等 UI 问题；补齐环境变量与配置说明，增加配置与运维手册；后端增加 gzip、静态缓存、安全响应头、可配置 CORS、健康检查版本/在线搜索状态、环境变量安全解析；前端增加请求超时、错误边界、无障碍与减少动效支持。

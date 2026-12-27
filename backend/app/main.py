@@ -52,6 +52,7 @@ async def security_and_cache_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("X-Request-ID", request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16])
     path = request.url.path
     if response.status_code == 200 and path.startswith("/assets/"):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"

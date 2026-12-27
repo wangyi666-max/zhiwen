@@ -10,6 +10,7 @@
 > 2.8.0 把通用搜索升级为**真正联网的多引擎检索架构**：前端仍是一个自然搜索框，后端 **9 个可插拔检索引擎**（关键词、语义相似度、指标/维度/问法、实体档案、知识与问答、业务接口、功能与场景、外部收录、**互联网搜索**）并行召回、按权重融合排序；收录 **4,337 条**（13 个业务场景 + **36 个外部来源**），并接入 **7 个在线搜索提供方**（Wikipedia / GitHub / DuckDuckGo 免 Key 默认启用，SearXNG 自建，Tavily / Brave / Serper 填 API Key）。新增 `/#/engines` 检索引擎架构页与 `/#/apis` **API 接入窗口**（在线搜索、大模型 API、业务系统 API 连接器、外部窗口/iframe/OpenAPI/MCP/嵌入 SDK），UI 为白底蓝色链接的搜索产品风格。
 > 2.8.1 完成一轮桌面端/移动端 UI/UX 走查：聊天首页滚动与路由滚动重置、移动端顶栏角色切换与布局收紧、搜索页 3×3 引擎网格/热门搜索骨架/结果标签去重、API 接入窗口未配置模型提示；后端 183 passed + 1 skipped、覆盖率 88%，E2E 378 项全部通过。
 > 2.8.2 继续做全站 UI、配置与系统优化：修复移动端管理后台导航/横向溢出/卡片标题、写操作与 JimuReport 表格样式、侧栏标签；补齐 `.env.example` 与 [docs/24-配置与运维手册.md](docs/24-配置与运维手册.md)；后端增加 gzip、静态缓存、安全响应头、可配置 CORS、健康检查版本/在线搜索状态；前端增加请求超时、错误边界、无障碍与减少动效；后端 186 passed + 1 skipped、覆盖率 88%（7983/976），E2E 383 项全部通过。
+> 2.8.3 完成企业级交付加固：前端 108 个 API 调用与后端 132 条路由核对无缺失；业务 API 连接器增加 SSRF 防护与重定向逐跳校验；在线搜索/连接器按租户隔离；新增 `X-Request-ID`、Dockerfile/docker-compose、`scripts/backup_data.py` 与 [docs/25-企业级交付与部署检查清单.md](docs/25-企业级交付与部署检查清单.md)；后端 190 passed + 1 skipped、覆盖率 88%（8035/986），E2E 383 项全部通过。
 > 内置 4 个业务包：陕西「两客一危一重」交通监管（24 指标）、零售经营分析（10 指标）、设备维保分析（制造业，12 指标）、政务服务热线分析（12345，12 指标）；另有 9 个目录插件：能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商，共 **13 个业务场景**。支持场景中心、后台安装声明式插件、通用子模块运行时与 CSV/JSON 数据接入自动建模——**换包/放插件/传数据即换业务**。未配置大模型时自动使用本地确定性引擎，可完全离线运行。
 
 ![通用搜索首页](docs/screenshots/e2e/34-search-home.png)
@@ -31,7 +32,7 @@
 - **示例宿主**：监管大屏 + 车辆/企业子模块，演示「通用搜索入口 + 业务子模块」定位；问数结果中的深链可跳转到业务子模块。
 - **13 个业务场景（4 内置 + 9 目录插件）**：交通监管（6 表、1,500 车、60 企业、52,553 条报警）、零售经营（12 门店、30 商品、约 3 万条销售明细）、设备维保（4 车间、24 台设备、约 1,400 条维修工单）、政务服务热线（10 区县、10 部门、约 3,000 条热线工单）；目录插件覆盖能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商。顶部下拉或「场景中心」一键切换，每个场景均带 9 题闭卷基准（内置包为 35/13/15/16 题）。
 - **场景中心与插件平台**：`/scenarios` 场景中心展示 13 个场景的分类、指标/维度、子模块、闭卷基准与示例问题直达；`plugins/<id>/plugin.json` 自动发现；后台「插件与子模块」可安装/启停/卸载声明式插件；子模块支持 entity / iframe / external，统一 `/sub/<子模块>/<实体>` 通用详情页与「子模块中心」；后台「数据接入」上传 CSV/JSON 自动建表并生成可编辑业务配置包。详见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md) 与 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)。
-- **架构说明**：见 [ARCHITECTURE.md](ARCHITECTURE.md)（一页看懂分层架构、13 个业务场景 + 插件平台、接入方式与新增行业步骤）；汇报材料见 [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)，插件接入见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)，同行竞品研究见 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)，通用搜索与收录跳转见 [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)，多引擎检索架构见 [docs/22-多引擎检索架构.md](docs/22-多引擎检索架构.md)，在线搜索与 API 接入见 [docs/23-在线搜索与API接入.md](docs/23-在线搜索与API接入.md)，配置与运维见 [docs/24-配置与运维手册.md](docs/24-配置与运维手册.md)。
+- **架构说明**：见 [ARCHITECTURE.md](ARCHITECTURE.md)（一页看懂分层架构、13 个业务场景 + 插件平台、接入方式与新增行业步骤）；汇报材料见 [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)，插件接入见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)，同行竞品研究见 [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)，通用搜索与收录跳转见 [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)，多引擎检索架构见 [docs/22-多引擎检索架构.md](docs/22-多引擎检索架构.md)，在线搜索与 API 接入见 [docs/23-在线搜索与API接入.md](docs/23-在线搜索与API接入.md)，配置与运维见 [docs/24-配置与运维手册.md](docs/24-配置与运维手册.md)，企业级交付与部署检查见 [docs/25-企业级交付与部署检查清单.md](docs/25-企业级交付与部署检查清单.md)。
 
 ## 快速启动
 
@@ -196,7 +197,7 @@ backend/                 FastAPI 后端（搜索/问数引擎 + 管理 API + 演
     embed.py             嵌入令牌
     report.py            Markdown 报告
     mcp.py               只读 MCP JSON-RPC
-  tests/                 187 个 pytest 用例（186 passed + 1 skipped；含 1 个 MySQL 条件用例）
+  tests/                 191 个 pytest 用例（190 passed + 1 skipped；含 1 个 MySQL 条件用例）
 frontend/                React 18 + TypeScript + Vite + ECharts
   src/pages/             智能搜索 / 子模块中心 / 通用子模块 / 示例宿主大屏 / 管理后台 / 方案架构 / Action 网关 / JimuReport 并排
   src/admin/             后台各配置与运营模块
@@ -218,8 +219,8 @@ LICENSE / NOTICE         Apache License 2.0 与第三方组件声明
 ```bash
 cd backend
 # Windows 使用 .venv\Scripts\python.exe，macOS/Linux 使用 .venv/bin/python
-python -m pytest tests -q          # 186 passed + 1 skipped（未设置 MySQL 环境变量；设置 ZHIWEN_TEST_MYSQL_URL 后 187 passed；含真实 PostgreSQL）
-python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 88%（7983 statements / 976 missed）
+python -m pytest tests -q          # 190 passed + 1 skipped（未设置 MySQL 环境变量；设置 ZHIWEN_TEST_MYSQL_URL 后 191 passed；含真实 PostgreSQL）
+python -m coverage run --source=app -m pytest tests -q && python -m coverage report -m   # 总覆盖率 88%（8035 statements / 986 missed）
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local'); print(r['accuracy'])"                          # 交通 35 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-retail'); print(r['accuracy'])"   # 零售 13 题 100%
 python -c "from app import evaluation; r = evaluation.run_eval(mode='local', pack_id='pack-maintenance'); print(r['accuracy'])"  # 设备维保 15 题 100%

@@ -6,22 +6,24 @@ the Action gateway with approval and audit.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
+import socket
 import time
 import uuid
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
-from . import appdb
+from . import appdb, config
 
 SETTINGS_KEY = "business_connections"
 ALLOWED_AUTH = ("none", "bearer", "header")
 
 
 def _raw() -> list[dict[str, Any]]:
-    data = appdb.json_loads(appdb.get_setting(SETTINGS_KEY), [])
+    data = appdb.json_loads(appdb.get_tenant_setting(SETTINGS_KEY), [])
     return data if isinstance(data, list) else []
 
 
@@ -31,11 +33,63 @@ def _mask(key: str) -> str:
     return key[:3] + "****" + key[-4:] if len(key) > 8 else "****"
 
 
+_BLOCKED_NETWORKS = [
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("fc00::/7"),
+    ipaddress.ip_network("fe80::/10"),
+]
+
+
+def _is_private_ip(value: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+        return True
+    return any(ip.version == net.version and ip in net for net in _BLOCKED_NETWORKS)
+
+
+def _host_allowed(host: str) -> bool:
+    host = (host or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    if config.CONNECTOR_ALLOW_PRIVATE:
+        return True
+    if host in config.CONNECTOR_ALLOW_HOSTS:
+        return True
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".localhost"):
+        return False
+    if _is_private_ip(host):
+        return False
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return True
+    for info in infos:
+        addr = info[4][0]
+        if _is_private_ip(addr):
+            return False
+    return True
+
+
 def _validate_url(url: str, field: str) -> str:
     value = (url or "").strip().rstrip("/")
     parsed = urlparse(value)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise ValueError(f"{field} 必须是 http/https 地址")
+    host = parsed.hostname or ""
+    if not _host_allowed(host):
+        raise ValueError(f"{field} 指向内网/本机地址，已按 SSRF 防护拦截；如确需内网连接，请设置 ZHIWEN_CONNECTOR_ALLOW_PRIVATE=1 或 ZHIWEN_CONNECTOR_ALLOW_HOSTS")
     return value
 
 
@@ -96,7 +150,7 @@ def save_connection(payload: dict[str, Any]) -> dict[str, Any]:
         raw = [item if x.get("id") == item["id"] else x for x in raw]
     else:
         raw.append(item)
-    appdb.set_setting(SETTINGS_KEY, json.dumps(raw, ensure_ascii=False))
+    appdb.set_tenant_setting(SETTINGS_KEY, json.dumps(raw, ensure_ascii=False))
     return _public(item)
 
 
@@ -105,7 +159,7 @@ def delete_connection(cid: str) -> bool:
     kept = [x for x in raw if x.get("id") != cid]
     if len(kept) == len(raw):
         return False
-    appdb.set_setting(SETTINGS_KEY, json.dumps(kept, ensure_ascii=False))
+    appdb.set_tenant_setting(SETTINGS_KEY, json.dumps(kept, ensure_ascii=False))
     return True
 
 
@@ -120,15 +174,29 @@ def _headers(item: dict[str, Any]) -> dict[str, str]:
     return headers
 
 
+def _safe_get(client: httpx.Client, url: str, headers: dict[str, str], max_redirects: int = 3) -> httpx.Response:
+    current = url
+    resp = client.get(current, headers=headers, follow_redirects=False)
+    for _ in range(max_redirects):
+        if resp.status_code not in (301, 302, 303, 307, 308):
+            return resp
+        location = resp.headers.get("location") or ""
+        if not location:
+            return resp
+        current = _validate_url(urljoin(current, location), "重定向地址")
+        resp = client.get(current, headers=headers, follow_redirects=False)
+    return resp
+
+
 def test_connection(cid: str, timeout: float = 10.0) -> dict[str, Any]:
     item = next((x for x in _raw() if x.get("id") == cid), None)
     if not item:
         raise ValueError("业务 API 连接不存在")
-    url = (item.get("base_url") or "").rstrip("/") + (item.get("path") or "/").replace("{q}", "test")
+    url = _validate_url((item.get("base_url") or "").rstrip("/") + (item.get("path") or "/").replace("{q}", "test"), "测试地址")
     started = time.perf_counter()
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-            resp = client.get(url, headers=_headers(item))
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+            resp = _safe_get(client, url, _headers(item))
         preview = resp.text[:300].replace("\n", " ")
         return {
             "ok": 200 <= resp.status_code < 400, "status_code": resp.status_code,
