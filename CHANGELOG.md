@@ -23,6 +23,7 @@
 - 全链路 E2E：`460 passed / 0 failed / 0 skipped`；新增引擎 HTTP 契约、`/#/engine` 浏览器检查、交付中心引擎独立交付区块、交付包 06 与 manifest 8。
 - 真人验收：Chrome `175 passed / 0 failed / 0 skipped`、Edge `175 passed / 0 failed / 0 skipped`；新增 `/#/engine` 真实输入/点击/拒答/axe、交付中心引擎区块、交付包 06、手机 `/#/engine` 无横向溢出；截图新增 `human-11-engine-page.png`、`human-12-engine-refuse.png`。
 - 前端：`pnpm build` 通过（JS 1,502.70 kB / CSS 90.61 kB）。
+- CI：GitHub Actions run [52119618858](https://github.com/wangyi666-max/zhiwen/actions/runs/52119618858)（提交 `ecf2597`）后端/前端/真人验收三个 job 全部绿色。
 - E2E 截图新增 `55-engine-page.png`、`56-engine-refuse.png`，共 56 张；刷新 34/35/48/49/50/51/52/53/54。
 - 未验证项：真实企业业务系统联调、真实 IdP/达梦/JimuReport/客户数据闭卷、真实手机 Safari/iOS 语音与 PWA、真实 LLM 全量基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
 
