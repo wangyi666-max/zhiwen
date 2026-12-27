@@ -1549,6 +1549,7 @@ def run_browser_simple_and_delivery(c: Checker, browser: Browser, base: str) -> 
     try:
         browser.goto(base + "/#/search")
         browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+        browser.wait_for("!!document.querySelector('.hot-label + .hot-chip:not(.hot-skeleton)')", 30)
         c.check("mobile search no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
         c.check("mobile search bottom tabbar", browser.eval_js("getComputedStyle(document.querySelector('.mobile-tabbar')).display === 'flex' && document.querySelectorAll('.mobile-tabbar button').length === 5"))
         c.check("mobile search voice and quick links", browser.eval_js("!!document.querySelector('[data-testid=voice-search-btn]') && document.querySelectorAll('.quick-link-card').length === 4"))
@@ -1556,6 +1557,7 @@ def run_browser_simple_and_delivery(c: Checker, browser: Browser, base: str) -> 
         browser.screenshot("52-mobile-search")
         browser.goto(base + "/#/delivery")
         browser.wait_for("!!document.querySelector('[data-testid=delivery-page]')", 30)
+        browser.wait_for("document.querySelectorAll('.delivery-stage').length === 5", 30)
         c.check("mobile delivery no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
         c.check("mobile delivery tabbar active", browser.eval_js("document.querySelector('.mobile-tabbar button.active')?.innerText.includes('交付')"))
         browser.screenshot("53-mobile-delivery")
