@@ -21,12 +21,25 @@ export function withTenant(url: string): string {
   return url + (url.includes('?') ? '&' : '?') + 'tenant_id=' + encodeURIComponent(tenant);
 }
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { ...(options.headers as Record<string, string> | undefined) };
-  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+type RequestOptions = RequestInit & { timeoutMs?: number };
+
+async function request<T>(url: string, options: RequestOptions = {}): Promise<T> {
+  const { timeoutMs = 60000, ...fetchOptions } = options;
+  const headers: Record<string, string> = { ...(fetchOptions.headers as Record<string, string> | undefined) };
+  if (fetchOptions.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const tenant = localStorage.getItem('zw_tenant');
   if (tenant && !headers['X-Tenant-Id']) headers['X-Tenant-Id'] = tenant;
-  const resp = await fetch(url, { ...options, headers });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  let resp: Response;
+  try {
+    resp = await fetch(url, { ...fetchOptions, headers, signal: controller.signal });
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw new ApiError(0, '请求超时，请稍后重试');
+    throw new ApiError(0, '无法连接服务，请检查网络或后端是否启动');
+  } finally {
+    window.clearTimeout(timer);
+  }
   const text = await resp.text();
   let data: any = null;
   try {
@@ -47,14 +60,14 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  get: <T>(url: string) => request<T>(url),
-  post: <T>(url: string, body?: any) => request<T>(url, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),
-  put: <T>(url: string, body?: any) => request<T>(url, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) }),
-  del: <T>(url: string) => request<T>(url, { method: 'DELETE' }),
+  get: <T>(url: string, timeoutMs?: number) => request<T>(url, { timeoutMs }),
+  post: <T>(url: string, body?: any, timeoutMs?: number) => request<T>(url, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), timeoutMs }),
+  put: <T>(url: string, body?: any, timeoutMs?: number) => request<T>(url, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body), timeoutMs }),
+  del: <T>(url: string, timeoutMs?: number) => request<T>(url, { method: 'DELETE', timeoutMs }),
 };
 
 export const askQuestion = (payload: { question: string; session_id?: string | null; role_id?: string; force?: string; pack_id?: string }) =>
-  api.post<Message>('/api/ask', payload);
+  api.post<Message>('/api/ask', payload, 120000);
 
 export const fetchSessions = () => api.get<Session[]>('/api/sessions');
 export const fetchSession = (id: string) => api.get<{ session: Session; messages: Message[] }>(`/api/sessions/${id}`);

@@ -42,7 +42,7 @@ export default function Overview({ onJump }: { onJump: (key: string) => void }) 
           <div className="bar-list">
             {data.top_questions.map((q: any, i: number) => (
               <div className="bar-item" key={i}>
-                <span className="name" style={{ width: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={q.question}>{q.question}</span>
+                <span className="name bar-name-wide" title={q.question}>{q.question}</span>
                 <div className="track"><div className="fill" style={{ width: `${(q.count / Math.max(1, data.top_questions[0].count)) * 100}%` }} /></div>
                 <span className="val">{q.count}</span>
               </div>

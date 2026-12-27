@@ -33,7 +33,7 @@ export default function GenericSubModulePage({
     return (
       <div className="sub-page fade-up">
         <div className="sub-hero">
-          <Boxes size={34} color="#a5b4fc" />
+          <Boxes size={34} color="#93c5fd" />
           <div>
             <div className="plate" style={{ fontSize: 22 }}>{sub.name || submoduleId}</div>
             <div className="sub">{sub.description || '配置化子模块'}</div>
@@ -58,7 +58,7 @@ export default function GenericSubModulePage({
   return (
     <div className="sub-page fade-up">
       <div className="sub-hero">
-        <Boxes size={34} color="#a5b4fc" />
+        <Boxes size={34} color="#93c5fd" />
         <div>
           <div className="plate" style={{ fontSize: 22 }}>{ent.label}</div>
           <div className="sub">{ent.name} · {sub.name || submoduleId}（由配置化子模块渲染）</div>

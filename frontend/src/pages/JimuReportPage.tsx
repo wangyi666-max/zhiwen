@@ -29,7 +29,7 @@ export default function JimuReportPage() {
   return (
     <div className="fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
       <div className="card card-pad" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <div className="brand-logo" style={{ background: 'linear-gradient(135deg,#0e7490,#0891b2)' }}><FileBarChart size={18} /></div>
+        <div className="brand-logo"><FileBarChart size={18} /></div>
         <div style={{ flex: 1, minWidth: 240 }}>
           <div style={{ fontWeight: 800, fontSize: 16 }}>JimuReport 积木报表 · 并排集成</div>
           <div className="small muted" style={{ marginTop: 3 }}>
@@ -50,7 +50,7 @@ export default function JimuReportPage() {
             将 JimuReport 作为独立服务部署（推荐独立 MySQL 与 Java 进程），然后通过环境变量把报表地址注入智问；智问只做 iframe 并排展示与深链跳转，不复制、不修改其源码。
           </p>
           <div className="table-wrap">
-            <table className="table">
+            <table className="data-table">
               <tbody>
                 <tr><td className="mono">ZHIWEN_JIMUREPORT_URL</td><td>JimuReport 服务地址，例如 http://127.0.0.1:8085</td></tr>
                 <tr><td className="mono">ZHIWEN_JIMUREPORT_PUBLIC_URL</td><td>浏览器可访问地址（与后端内网地址不同时配置）</td></tr>
@@ -59,7 +59,7 @@ export default function JimuReportPage() {
             </table>
           </div>
           <p className="small muted" style={{ marginTop: 12 }}>
-            本地验收可使用 <span className="mono">scripts/mock_jimu_report.py</span> 启动模拟报表服务，验证并排 iframe、深链与跨域加载；真实 JimuReport 部署步骤见 docs/02-技术架构与选型.md。
+            本地验收可使用 <span className="mono">scripts/mock_jimu_report.py</span> 启动模拟报表服务，验证并排 iframe、深链与跨域加载；真实 JimuReport 部署步骤见 docs/02-JimuReport蒸馏与集成方案.md。
           </p>
         </div>
       )}

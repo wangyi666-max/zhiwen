@@ -66,7 +66,7 @@ export default function ArchitecturePage() {
     <div className="arch fade-up">
       <div className="card card-pad" style={{ background: 'linear-gradient(120deg,#111a35,#1e2b5c)', color: '#fff', border: 'none' }}>
         <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: 0.5 }}>智问 ZhiWen · 通用引擎 + 多业务系统</div>
-        <div style={{ color: '#a5b4fc', fontSize: 13, marginTop: 4 }}>
+        <div style={{ color: '#cbd5e1', fontSize: 13, marginTop: 4 }}>
           一个通用引擎：理解、搜索、分析、治理、接入全部内置；业务差异全部来自「业务配置包」。换包即换业务，各业务系统通过配置包 / REST API / 深链 / iframe / MCP 接入。
         </div>
       </div>
@@ -108,7 +108,7 @@ export default function ArchitecturePage() {
 
       <div className="arch-cols">
         <Layer title="④ 业务配置包（可导入/导出/快照/回滚）" icon={Boxes}>
-          <div className="arch-boxes" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="arch-boxes two">
             <Box t="数据源与表结构" d="SQLite / 数据库连接；表、字段注释、别名、样例值" />
             <Box t="指标（语义层）" d="名称、别名、口径说明、SQL 片段、基表、格式与单位" accent />
             <Box t="维度与取值" d="字段引用、取值字典、取值别名、默认 TopN" />
@@ -135,7 +135,7 @@ export default function ArchitecturePage() {
       </div>
 
       <Layer title="⑥ 一次问数的完整链路" icon={Workflow}>
-        <div className="arch-boxes" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+        <div className="arch-boxes seven">
           <Box t="1 提问" d="中文问题 + 角色 + 会话上下文" />
           <Box t="2 对话与搜索" d="闲聊/复合/指代/归因/实体/知识/功能" accent />
           <Box t="3 解析" d="时间/指标/维度/筛选/术语/追问继承" />

@@ -21,7 +21,7 @@ export function ToastHost() {
     };
   }, []);
   if (!t) return null;
-  return <div className={`toast ${t.type === 'error' ? 'error' : ''}`}>{t.message}</div>;
+  return <div className={`toast ${t.type === 'error' ? 'error' : ''}`} role={t.type === 'error' ? 'alert' : 'status'} aria-live={t.type === 'error' ? 'assertive' : 'polite'}>{t.message}</div>;
 }
 
 export function Modal({
@@ -46,7 +46,7 @@ export function Modal({
   }, [onClose]);
   return (
     <div className="modal-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
           <div className="grow" />

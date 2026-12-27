@@ -37,7 +37,7 @@ export function Eval() {
   const run = async () => {
     setRunning(true);
     try {
-      const res = await api.post<any>('/api/eval/run', { mode: mode || null, pack_id: packId || null });
+      const res = await api.post<any>('/api/eval/run', { mode: mode || null, pack_id: packId || null }, 300000);
       toast(`评测完成：执行准确率 ${res.accuracy}%，路由准确率 ${res.routing_accuracy}%`);
       await load(packId);
     } catch (e: any) {
@@ -331,15 +331,19 @@ export function Settings() {
   };
   const clearKey = async () => {
     if (!confirm('确认清除已保存的 API Key？清除后将回退到本地确定性引擎。')) return;
-    await api.put('/api/settings', { api_key: '__clear__' });
-    toast('已清除 API Key');
-    load();
+    try {
+      await api.put('/api/settings', { api_key: '__clear__' });
+      toast('已清除 API Key');
+      await load();
+    } catch (e: any) {
+      toast(e.message || '清除失败', 'error');
+    }
   };
   const test = async () => {
     setTesting(true);
     setTestResult(null);
     try {
-      setTestResult(await api.post<any>('/api/settings/test'));
+      setTestResult(await api.post<any>('/api/settings/test', undefined, 90000));
     } catch (e: any) {
       setTestResult({ ok: false, error: e.message });
     } finally {

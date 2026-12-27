@@ -8,14 +8,43 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = BACKEND_DIR.parent
 DATA_DIR = Path(os.environ.get("ZHIWEN_DATA_DIR", ROOT_DIR / "data"))
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
+APP_VERSION = "2.8.2"
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = (os.environ.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = (os.environ.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = (os.environ.get(name) or "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on")
+
 
 APP_DB_PATH = DATA_DIR / "app.db"
 DEMO_DB_PATH = DATA_DIR / "demo_transport.db"
 BENCHMARK_PATH = BACKEND_DIR / "app" / "benchmark.json"
 
-MAX_RESULT_ROWS = int(os.environ.get("ZHIWEN_MAX_ROWS", "1000"))
-SQL_TIMEOUT_SECONDS = float(os.environ.get("ZHIWEN_SQL_TIMEOUT", "15"))
-LLM_TIMEOUT_SECONDS = float(os.environ.get("ZHIWEN_LLM_TIMEOUT", "45"))
+MAX_RESULT_ROWS = _env_int("ZHIWEN_MAX_ROWS", 1000)
+SQL_TIMEOUT_SECONDS = _env_float("ZHIWEN_SQL_TIMEOUT", 15.0)
+LLM_TIMEOUT_SECONDS = _env_float("ZHIWEN_LLM_TIMEOUT", 45.0)
 
 DATA_AS_OF = date(2026, 11, 30)
 
@@ -26,20 +55,21 @@ ENV_LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 DEFAULT_ENGINE_MODE = "auto"
 
 EMBED_SECRET = os.environ.get("ZHIWEN_EMBED_SECRET", "")
-EMBED_TOKEN_TTL = int(os.environ.get("ZHIWEN_EMBED_TTL", "3600"))
+EMBED_TOKEN_TTL = _env_int("ZHIWEN_EMBED_TTL", 3600)
 SEARCH_BENCHMARK_PATH = BACKEND_DIR / "app" / "search_benchmark.json"
 PLUGINS_DIR = Path(os.environ.get("ZHIWEN_PLUGINS_DIR", ROOT_DIR / "plugins"))
 UPLOADS_DIR = DATA_DIR / "uploads"
 PLUGIN_DATA_DIR = DATA_DIR / "plugins"
 
 # ---- enterprise auth / SSO ----
-AUTH_REQUIRED = os.environ.get("ZHIWEN_AUTH_REQUIRED", "0").lower() in ("1", "true", "yes", "on")
+AUTH_REQUIRED = _env_bool("ZHIWEN_AUTH_REQUIRED")
 AUTH_SESSION_SECRET = os.environ.get("ZHIWEN_AUTH_SECRET", "")
-AUTH_SESSION_TTL = int(os.environ.get("ZHIWEN_AUTH_TTL", "28800"))
+AUTH_SESSION_TTL = _env_int("ZHIWEN_AUTH_TTL", 28800)
 AUTH_COOKIE_NAME = os.environ.get("ZHIWEN_AUTH_COOKIE", "zhiwen_session")
-AUTH_COOKIE_SECURE = os.environ.get("ZHIWEN_COOKIE_SECURE", "0").lower() in ("1", "true", "yes", "on")
+AUTH_COOKIE_SECURE = _env_bool("ZHIWEN_COOKIE_SECURE")
 AUTH_ADMIN_ROLES = [r.strip() for r in os.environ.get("ZHIWEN_ADMIN_ROLES", "admin,platform_admin").split(",") if r.strip()]
 PUBLIC_URL = os.environ.get("ZHIWEN_PUBLIC_URL", "http://127.0.0.1:8000").rstrip("/")
+CORS_ORIGINS = [o.strip() for o in os.environ.get("ZHIWEN_CORS_ORIGINS", "*").split(",") if o.strip()] or ["*"]
 
 OIDC_ISSUER = os.environ.get("ZHIWEN_OIDC_ISSUER", "").rstrip("/")
 OIDC_CLIENT_ID = os.environ.get("ZHIWEN_OIDC_CLIENT_ID", "")
@@ -60,13 +90,13 @@ SAML_SP_ENTITY_ID = os.environ.get("ZHIWEN_SAML_SP_ENTITY_ID", f"{PUBLIC_URL}/ap
 SAML_ACS_URL = os.environ.get("ZHIWEN_SAML_ACS_URL", f"{PUBLIC_URL}/api/auth/saml/acs")
 SAML_DEFAULT_ROLE = os.environ.get("ZHIWEN_SAML_DEFAULT_ROLE", "province")
 SAML_DEFAULT_TENANT = os.environ.get("ZHIWEN_SAML_DEFAULT_TENANT", "default")
-SAML_CLOCK_SKEW = int(os.environ.get("ZHIWEN_SAML_CLOCK_SKEW", "120"))
+SAML_CLOCK_SKEW = _env_int("ZHIWEN_SAML_CLOCK_SKEW", 120)
 
 # ---- MCP OAuth ----
 MCP_OAUTH_CLIENT_ID = os.environ.get("ZHIWEN_MCP_CLIENT_ID", "")
 MCP_OAUTH_CLIENT_SECRET = os.environ.get("ZHIWEN_MCP_CLIENT_SECRET", "")
-MCP_OAUTH_TOKEN_TTL = int(os.environ.get("ZHIWEN_MCP_TOKEN_TTL", "3600"))
-MCP_REQUIRE_AUTH = os.environ.get("ZHIWEN_MCP_REQUIRE_AUTH", "0").lower() in ("1", "true", "yes", "on")
+MCP_OAUTH_TOKEN_TTL = _env_int("ZHIWEN_MCP_TOKEN_TTL", 3600)
+MCP_REQUIRE_AUTH = _env_bool("ZHIWEN_MCP_REQUIRE_AUTH")
 
 # ---- JimuReport side-by-side integration ----
 JIMUREPORT_URL = os.environ.get("ZHIWEN_JIMUREPORT_URL", "")

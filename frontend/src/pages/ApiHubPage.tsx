@@ -106,7 +106,7 @@ export default function ApiHubPage({
   const testProvider = async (p: OnlineProvider) => {
     setSaving(`test-${p.id}`);
     try {
-      const res = await api.post<any>(`/api/connections/online/${p.id}/test`);
+      const res = await api.post<any>(`/api/connections/online/${p.id}/test`, undefined, 60000);
       setTestResults((prev) => ({ ...prev, [p.id]: res }));
       toast(res.ok ? `${p.name} 测试通过：${res.count} 条，${res.latency_ms} ms` : `${p.name} 测试失败：${res.error || '无结果'}`, res.ok ? 'info' : 'error');
     } catch (e: any) {
@@ -120,7 +120,7 @@ export default function ApiHubPage({
   const testAll = async () => {
     setTestingAll(true);
     try {
-      const res = await api.post<any>('/api/connections/online/test-all');
+      const res = await api.post<any>('/api/connections/online/test-all', undefined, 120000);
       const map: Record<string, any> = {};
       (res.results || []).forEach((r: any) => { map[r.provider] = r; });
       setTestResults((prev) => ({ ...prev, ...map }));
@@ -150,7 +150,7 @@ export default function ApiHubPage({
   const testLlm = async () => {
     setSaving('llm');
     try {
-      const res = await api.post<any>('/api/settings/test');
+      const res = await api.post<any>('/api/settings/test', undefined, 90000);
       setTestResults((prev) => ({ ...prev, llm: res }));
       toast(res.ok ? `大模型连接成功：${res.model || ''} ${res.latency_ms || ''} ms` : `大模型连接失败：${res.error || ''}`, res.ok ? 'info' : 'error');
     } catch (e: any) {
@@ -204,7 +204,7 @@ export default function ApiHubPage({
   const testBusiness = async (c: BusinessConnection) => {
     setSaving(`biz-${c.id}`);
     try {
-      const res = await api.post<any>(`/api/connections/business/${c.id}/test`);
+      const res = await api.post<any>(`/api/connections/business/${c.id}/test`, undefined, 60000);
       setTestResults((prev) => ({ ...prev, [`biz-${c.id}`]: res }));
       toast(res.ok ? `连接成功：HTTP ${res.status_code}，${res.latency_ms} ms` : `连接失败：${res.error || `HTTP ${res.status_code}`}`, res.ok ? 'info' : 'error');
     } catch (e: any) {

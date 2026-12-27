@@ -51,7 +51,7 @@ export default function ScenarioGalleryPage({ activePackId, onOpen }: Props) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 20, fontWeight: 800 }}>
           <Compass size={22} /> 场景中心 · {items.length} 个业务场景
         </div>
-        <div style={{ color: '#a5b4fc', fontSize: 13, marginTop: 6, lineHeight: 1.7 }}>
+        <div style={{ color: '#cbd5e1', fontSize: 13, marginTop: 6, lineHeight: 1.7 }}>
           引擎不懂业务，场景以插件方式放入：每个场景自带指标、维度、术语、实体、业务 API、FAQ、角色权限、子模块与闭卷基准。
           可目录放入、后台安装，也可用 CSV/JSON 数据接入自动生成。
         </div>
@@ -80,7 +80,7 @@ export default function ScenarioGalleryPage({ activePackId, onOpen }: Props) {
         {err && <div className="tag red" style={{ display: 'block', marginTop: 10 }}>{err}</div>}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12 }}>
+      <div className="scenario-grid">
         {filtered.map((s) => {
           const active = s.pack_id === activePackId;
           const evalText = s.last_eval ? `基准 ${s.last_eval.passed}/${s.last_eval.total} · ${s.last_eval.accuracy}%` : `基准 ${s.benchmark_total} 题`;

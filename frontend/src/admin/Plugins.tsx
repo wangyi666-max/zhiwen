@@ -92,7 +92,7 @@ export default function Plugins() {
       <div className="card card-pad">
         <div className="card-title"><Boxes size={16} /> 插件清单格式（声明式）</div>
         <div className="section-desc">声明式插件只包含 JSON 与 CSV/JSON 数据，不执行任意代码；Python 入口（entry）仅支持本地 plugins/ 目录，需信任代码。</div>
-        <pre className="code-block" style={{ maxHeight: 360, overflow: 'auto' }}>{JSON.stringify(schema?.schema || {}, null, 2)}</pre>
+        <pre className="code light" style={{ maxHeight: 360, overflow: 'auto' }}>{JSON.stringify(schema?.schema || {}, null, 2)}</pre>
       </div>
 
       {open && (

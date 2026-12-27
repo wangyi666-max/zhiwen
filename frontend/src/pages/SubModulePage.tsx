@@ -78,7 +78,7 @@ export default function SubModulePage({
     return (
       <div className="sub-page fade-up">
         <div className="sub-hero">
-          <Bus size={34} color="#a5b4fc" />
+          <Bus size={34} color="#93c5fd" />
           <div>
             <div className="plate">{v.plate_no}</div>
             <div className="sub">车辆监管详情 · 业务子模块演示（由问数结果中的深链跳转进入）</div>
@@ -143,7 +143,7 @@ export default function SubModulePage({
   return (
     <div className="sub-page fade-up">
       <div className="sub-hero">
-        <Building2 size={34} color="#a5b4fc" />
+        <Building2 size={34} color="#93c5fd" />
         <div>
           <div className="plate" style={{ fontSize: 22 }}>{e.enterprise_name}</div>
           <div className="sub">企业档案 · 业务子模块演示（由问数结果中的深链跳转进入）</div>

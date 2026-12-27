@@ -472,7 +472,7 @@ export default function App() {
           <ShieldAlert size={17} /> <span>写操作网关</span>
         </button>
         <button className={`nav-item ${route.startsWith('/jimu') ? 'active' : ''}`} onClick={() => navigate('/jimu')} title="报表并排（JimuReport）" aria-label="报表并排（JimuReport）">
-          <FileBarChart size={17} /> <span>报表并排（JimuReport）</span>
+          <FileBarChart size={17} /> <span>报表并排</span>
         </button>
         <div className="nav-section">方案</div>
         <button className={`nav-item ${route.startsWith('/arch') ? 'active' : ''}`} onClick={() => navigate('/arch')} title="方案架构" aria-label="方案架构">
@@ -504,7 +504,7 @@ export default function App() {
           {ssoLocked ? (
             <div className="value">{currentRole?.name || roleId}</div>
           ) : (
-            <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)}>
+            <select className="role-select" value={roleId} onChange={(e) => changeRole(e.target.value)} title="当前数据权限角色" aria-label="当前数据权限角色">
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}

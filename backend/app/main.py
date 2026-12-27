@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -25,10 +26,38 @@ async def _lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="智问 ZhiWen · 通用智能问数平台", version="1.0.0", lifespan=_lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+class SelectiveGZipMiddleware(GZipMiddleware):
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path") == "/mcp/sse":
+            scope = {**scope, "headers": [(k, v) for k, v in scope.get("headers", []) if k.lower() != b"accept-encoding"]}
+        await super().__call__(scope, receive, send)
+
+
+app = FastAPI(title="智问 ZhiWen · 通用智能问数平台", version=config.APP_VERSION, lifespan=_lifespan)
+app.add_middleware(SelectiveGZipMiddleware, minimum_size=800)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=config.CORS_ORIGINS,
+    allow_credentials=config.CORS_ORIGINS != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(auth.router)
 app.include_router(mcp_oauth.router)
+
+
+@app.middleware("http")
+async def security_and_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    path = request.url.path
+    if response.status_code == 200 and path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif response.status_code == 200 and not path.startswith("/api/") and response.headers.get("content-type", "").startswith("text/html"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 @app.middleware("http")
@@ -119,9 +148,16 @@ def _parse_message(row: dict) -> dict:
 def health() -> dict:
     p = _active()
     ds = datasources.get_datasource(p.datasource_id)
+    online = online_search.public_settings()
     return {
         "status": "ok",
+        "version": config.APP_VERSION,
         "llm": llm.public_settings(),
+        "online_search": {
+            "enabled": online["enabled"],
+            "providers_ready": sum(1 for x in online["providers"] if x["status"] == "ready"),
+            "providers_total": len(online["providers"]),
+        },
         "active_pack": {"id": p.id, "name": p.name, "version": p.version},
         "datasource": {"id": ds["id"], "name": ds["name"]} if ds else None,
         "data_as_of": config.DATA_AS_OF.isoformat(),

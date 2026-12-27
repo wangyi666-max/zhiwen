@@ -16,6 +16,27 @@ def test_health(client):
     data = r.json()
     assert data["status"] == "ok"
     assert data["active_pack"]["name"]
+    assert data["version"] == "2.8.2"
+    assert data["online_search"]["providers_total"] == 7
+    assert data["online_search"]["providers_ready"] >= 3
+
+
+def test_security_headers(client):
+    r = client.get("/api/health")
+    assert r.headers.get("x-content-type-options") == "nosniff"
+    assert r.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert "camera=()" in r.headers.get("permissions-policy", "")
+
+
+def test_gzip_large_response(client):
+    r = client.get("/api/catalog", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200
+    assert r.headers.get("content-encoding") == "gzip"
+
+
+def test_cors_default_wildcard(client):
+    r = client.get("/api/health", headers={"Origin": "https://example.com"})
+    assert r.headers.get("access-control-allow-origin") == "*"
 
 
 def test_engine_capabilities(client):

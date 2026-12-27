@@ -1353,6 +1353,7 @@ def run_browser_actions(c: Checker, browser: Browser, base: str) -> None:
     browser.eval_js("document.querySelector('[data-testid=action-request-submit]').click()")
     browser.wait_for("document.querySelector('[data-testid=action-requests-table]').innerText.includes('待审批')", 20)
     c.check("action request visible", browser.eval_js("document.querySelector('[data-testid=action-requests-table]').innerText.includes('待审批')"))
+    c.check("actions table styled", browser.eval_js("document.querySelector('[data-testid=action-requests-table]')?.classList.contains('data-table')"))
     browser.eval_js(js_click_button("批准", "document.querySelector('[data-testid=action-requests-table]')"))
     browser.wait_for("document.querySelector('[data-testid=action-requests-table]').innerText.includes('已批准')", 20)
     browser.eval_js(js_click_button("执行", "document.querySelector('[data-testid=action-requests-table]')"))
@@ -1380,6 +1381,14 @@ def run_browser_mobile(c: Checker, browser: Browser, base: str) -> None:
         c.check("mobile result table visible", browser.eval_js("(() => { const t = document.querySelector('.result-table tbody'); return !!t && t.innerText.includes('西安市'); })()"))
         c.check("mobile no console errors", not browser.errors(), str(browser.errors())[:300])
         browser.screenshot("15-mobile-chat")
+        browser.goto(base + "/#/admin")
+        browser.wait_for("document.body.innerText.includes('运营概览')", 25)
+        c.check("mobile admin subnav compact", browser.eval_js("document.querySelector('.subnav')?.getBoundingClientRect().height <= 80"))
+        c.check("mobile admin no horizontal overflow", browser.eval_js("(() => { const p = document.querySelector('.page'); return !p || p.scrollWidth <= p.clientWidth + 2; })()"))
+        browser.goto(base + "/#/submodules")
+        browser.wait_for("document.body.innerText.includes('子模块中心')", 25)
+        c.check("mobile submodule title readable", browser.eval_js("(() => { const t = document.querySelector('.card-title'); return !!t && t.getBoundingClientRect().height <= 90; })()"))
+        c.check("mobile admin no console errors", not browser.errors(), str(browser.errors())[:300])
     finally:
         browser.clear_viewport()
 

@@ -362,7 +362,7 @@ export default function ChatPage({
           {visibleSessions.map((s) => (
             <div key={s.id} className={`session-item ${activeId === s.id ? 'active' : ''}`} onClick={() => openSession(s.id)}>
               <span className="title">{s.title}</span>
-              <button className="icon-btn del" onClick={(e) => deleteSession(e, s.id)} title="删除会话">
+              <button className="icon-btn del" onClick={(e) => deleteSession(e, s.id)} title="删除会话" aria-label="删除会话">
                 <Trash2 size={13} />
               </button>
             </div>
@@ -592,7 +592,7 @@ export default function ChatPage({
               onKeyDown={onKeyDown}
               disabled={loading}
             />
-            <button className="send-btn" onClick={() => send(input)} disabled={loading || !input.trim()} title="发送">
+            <button className="send-btn" onClick={() => send(input)} disabled={loading || !input.trim()} title="发送" aria-label="发送">
               <Send size={17} />
             </button>
           </div>

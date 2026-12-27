@@ -91,7 +91,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
           <div className="sub">数据截至 {data.as_of} · 演示数据为合成数据 · 由智问引擎同源指标口径计算</div>
         </div>
         <div className="grow" />
-        <button className="btn sm" style={{ background: 'rgba(99,102,241,0.25)', borderColor: 'rgba(129,140,248,0.4)', color: '#e0e7ff' }} onClick={() => onAsk('2026年各市的报警总数')}>
+        <button className="btn sm" style={{ background: 'rgba(26,115,232,0.22)', borderColor: 'rgba(138,180,248,0.45)', color: '#e8f0fe' }} onClick={() => onAsk('2026年各市的报警总数')}>
           <Activity size={14} /> 去问数工作台 <ArrowRight size={14} />
         </button>
       </div>

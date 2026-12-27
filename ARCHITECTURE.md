@@ -222,7 +222,7 @@ zhiwen/
 │  │  ├─ online_search.py    在线搜索提供方（Wikipedia/GitHub/DuckDuckGo/SearXNG/Tavily/Brave/Serper）
 │  │  ├─ connections.py      业务系统 API 连接器（只读 GET）
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 184 个 pytest 用例（183 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 187 个 pytest 用例（186 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
@@ -265,7 +265,7 @@ zhiwen/
 
 ## 10. 当前完成度与边界
 
-**已完成并验证**：多引擎通用搜索（9 个可插拔检索引擎 + 4,337 条收录 + 36 个外部来源 + 7 个在线搜索提供方，结果直达档案/问数/外链）、`/#/engines` 检索引擎架构页、`/#/apis` API 接入窗口、业务系统 API 连接器、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（378 项全部通过）。
+**已完成并验证**：多引擎通用搜索（9 个可插拔检索引擎 + 4,337 条收录 + 36 个外部来源 + 7 个在线搜索提供方，结果直达档案/问数/外链）、`/#/engines` 检索引擎架构页、`/#/apis` API 接入窗口、业务系统 API 连接器、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（383 项全部通过）。
 
 **仍需外部环境或试点数据**：真实达梦数据库实例与 `dmPython` 驱动；真实 JimuReport Java/MySQL 部署；真实企业 IdP（Keycloak/ADFS/Azure AD）；Firefox/Safari 回归；生产 HTTPS/限流/日志平台；真实客户数据与 50–100 题闭卷评测；真实 LLM 全量基准（当前真实 LLM 已通过连接、受控 Text2SQL、交易拒答 E2E）。
 
@@ -273,7 +273,7 @@ zhiwen/
 
 ## 11. 汇报时三句话怎么讲
 
-1. **能跑**：多引擎通用搜索（含互联网搜索）+ 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 378 项全部通过（真实 LLM 另测）。
+1. **能跑**：多引擎通用搜索（含互联网搜索）+ 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 383 项全部通过（真实 LLM 另测）。
 2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；插件可安装/启停/卸载，配置包可导入导出、快照回滚。
 3. **能复制**：引擎不懂业务，换配置包、放插件或上传 CSV/JSON 就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
 
@@ -335,3 +335,12 @@ zhiwen/
 - **前端布局**：`App.tsx` 路由切换重置 `.page` / `.chat-scroll` 滚动；顶栏 `<=860px` 自动换行、隐藏面包屑/状态 pill，新增移动端角色选择（SSO 锁定角色名）；侧栏 64px 图标居中；`ChatPage.tsx` 空会话滚动回顶部；`SearchPage.tsx` 9 引擎卡 3×3、热门搜索骨架、结果标签去重；`ApiHubPage.tsx` 未配置模型显示“未设置模型”。
 - **后端**：`online_search.py` 结果标签去重并过滤空值。
 - **验收**：后端 183 passed + 1 skipped、覆盖率 88%（7940/965）；E2E 378 项全部通过（新增 6 项 UI 回归）；截图 43 张刷新。
+
+---
+
+## 17. 2.8.2 架构增补：全站 UI、配置与系统优化
+
+- **UI**：写操作网关/JimuReport 表格统一 `data-table`；移动端管理后台子导航横向滚动、内容区拉伸；修复运营概览统计卡、场景中心卡片、方案架构 7 步链路/双栏在 390px 下的横向溢出；移动端卡片标题/子模块 hero 换行；侧栏“报表并排”单行；统一剩余 indigo 强调色为品牌蓝；补充焦点环、减少动效、Toast/Modal ARIA 与关键按钮 `aria-label`；新增 React ErrorBoundary。
+- **配置**：`.env.example` 补齐在线搜索、CORS、插件目录、SSO Cookie/管理员角色；新增 `docs/24-配置与运维手册.md`；`config.py` 安全解析环境变量、`APP_VERSION=2.8.2`、`ZHIWEN_CORS_ORIGINS`。
+- **系统**：`main.py` 选择性 GZip（跳过 `/mcp/sse`）、静态资源 immutable 缓存、HTML no-cache、安全响应头、可配置 CORS 凭据策略；`/api/health` 增加 `version` 与 `online_search` 状态；前端 API 客户端增加超时与中文断网/超时错误。
+- **验收**：后端 186 passed + 1 skipped、覆盖率 88%（7983/976）；E2E 383 项全部通过（新增 5 项 UI 回归）；截图 43 张刷新；前端 `pnpm build` 通过。

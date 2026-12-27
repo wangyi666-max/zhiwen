@@ -121,7 +121,7 @@ export default function ActionsPage({ roleId }: { roleId: string }) {
         <div className="card card-pad">
           <div className="card-title">申请记录 <span className="sub">共 {requests.length} 条</span></div>
           <div className="table-wrap">
-            <table className="table" data-testid="action-requests-table">
+            <table className="data-table" data-testid="action-requests-table">
               <thead>
                 <tr><th>操作</th><th>参数</th><th>申请人 / 角色</th><th>状态</th><th>结果</th><th>操作</th></tr>
               </thead>
