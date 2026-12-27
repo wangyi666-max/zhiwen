@@ -36,7 +36,7 @@
 
 ### 测试与验收
 
-- 后端：`202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；全链路 E2E：`448 passed / 0 failed / 0 skipped`；真人验收：**Chrome 165 passed / Edge 165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI `GitHub Actions 后端/前端/真人验收均绿色`。
+- 后端：`202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；全链路 E2E：`448 passed / 0 failed / 0 skipped`；真人验收：**Chrome 165 passed / Edge 165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI [run 52083108560](https://github.com/wangyi666-max/zhiwen/actions/runs/52083108560)（提交 `4aaec6f`）后端/前端/真人验收三个 job 全部绿色。
 - 未验证项：真实 iPhone/Safari 语音与 PWA、真实 IdP/达梦/JimuReport/业务 API/客户数据 50–100 题闭卷、真实 LLM 全量 160 题基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
 
 ## [2.10.0] - 2026-12-27
