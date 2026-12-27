@@ -479,7 +479,7 @@ def run_admin_crud(c: Checker, browser: Browser, base: str, axe_source: str) -> 
     real_click_text(browser, "搜索分析")
     browser.wait_for("document.body.innerText.includes('零结果搜索词')", 10)
     c.check("搜索分析显示零结果词", browser.eval_js("document.body.innerText.includes('zzzz-真人验收-不存在')"))
-    real_click_text(browser, "补收录", "document.querySelectorAll('.data-table')[1]")
+    click_row_text(browser, "zzzz-真人验收-不存在", "补收录")
     browser.wait_for("document.body.innerText.includes('保存自定义收录')", 10)
     c.check("零结果词可一键补收录", browser.eval_js("document.querySelector('.form-grid .field:nth-child(1) input')?.value.includes('zzzz-真人验收-不存在')"))
     real_click_text(browser, "收录索引")
@@ -492,7 +492,7 @@ def run_admin_crud(c: Checker, browser: Browser, base: str, axe_source: str) -> 
 
 def click_row_text(browser: Browser, row_text: str, button_text: str) -> None:
     r = browser.eval_js(
-        "(() => { const row = Array.from(document.querySelectorAll('tbody tr')).find(tr => tr.innerText.includes(" + js_str(row_text) + ")); "
+        "(() => { const row = Array.from(document.querySelectorAll('tbody tr')).find(tr => tr.innerText.includes(" + js_str(row_text) + ") && Array.from(tr.querySelectorAll('button')).some(b => (b.innerText || '').includes(" + js_str(button_text) + "))); "
         "if (!row) return null; const btn = Array.from(row.querySelectorAll('button')).find(b => (b.innerText || '').includes(" + js_str(button_text) + ")); "
         "if (!btn) return null; btn.scrollIntoView({block:'center'}); const r = btn.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()"
     )

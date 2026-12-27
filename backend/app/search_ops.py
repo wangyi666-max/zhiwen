@@ -128,7 +128,7 @@ def analytics(days: int = 7) -> dict[str, Any]:
         ],
         "zero_result_queries": [
             {"query": q, "count": c, "last_at": zero_last.get(q, "")}
-            for q, c in sorted(query_zero.items(), key=lambda x: (-x[1], x[0]))[:12]
+            for q, c in sorted(query_zero.items(), key=lambda x: (zero_last.get(x[0], ""), x[1]), reverse=True)[:50]
         ],
         "top_clicked": [
             {"title": t, "kind": k, "link": l, "count": c}
