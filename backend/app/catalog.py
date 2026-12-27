@@ -11,8 +11,9 @@ from __future__ import annotations
 import re
 import time
 from typing import Any
+from urllib.parse import quote
 
-from . import datasources, pack as pack_mod, plugins, sql_guard, tenant as tenant_mod
+from . import datasources, documents, pack as pack_mod, plugins, search_ops, sql_guard, tenant as tenant_mod
 
 KIND_LABELS: dict[str, str] = {
     "scenario": "业务场景",
@@ -20,6 +21,7 @@ KIND_LABELS: dict[str, str] = {
     "dimension": "维度",
     "entity": "实体",
     "knowledge": "知识",
+    "document": "文档",
     "faq": "问答",
     "api": "接口",
     "module": "功能",
@@ -29,12 +31,12 @@ KIND_LABELS: dict[str, str] = {
 }
 
 KIND_ORDER: list[str] = [
-    "scenario", "metric", "entity", "knowledge", "faq", "api",
+    "scenario", "metric", "entity", "knowledge", "document", "faq", "api",
     "module", "submodule", "dimension", "example", "external",
 ]
 
 KIND_BOOST: dict[str, float] = {
-    "scenario": 8, "metric": 6, "entity": 4, "knowledge": 4, "faq": 4,
+    "scenario": 8, "metric": 6, "entity": 4, "knowledge": 4, "document": 4, "faq": 4,
     "api": 4, "module": 3, "submodule": 3, "dimension": 2, "example": 1, "external": 1,
 }
 
@@ -375,6 +377,7 @@ def _build_entries(role_id: str | None = None) -> list[dict[str, Any]]:
                 link="/#/chat", link_type="internal", action="ask", question=question,
                 meta={"path": ex.get("path"), "verified": ex.get("verified")},
             ))
+    entries.extend(documents.catalog_entries())
     for ext in EXTERNAL_SOURCES + INDUSTRY_REFS:
         entries.append(_entry(
             kind="external", title=str(ext["title"]), snippet=str(ext["description"]),
@@ -382,6 +385,14 @@ def _build_entries(role_id: str | None = None) -> list[dict[str, Any]]:
             tags=[str(t) for t in (ext.get("tags") or [])] + ["外部收录", "链接"],
             link=str(ext["url"]), link_type="external", action="external", question="",
             meta={"source_id": ext["id"], "curated": True},
+        ))
+    for ext in search_ops.list_extras(enabled_only=True):
+        entries.append(_entry(
+            kind="external", title=str(ext["title"]), snippet=str(ext.get("description") or "自定义收录来源"),
+            pack_id="", scenario=str(ext.get("category") or "自定义收录"), category=str(ext.get("category") or "自定义收录"),
+            tags=[str(t) for t in (ext.get("tags") or [])] + ["外部收录", "自定义收录", "链接"],
+            link=str(ext["url"]), link_type="external", action="external", question="",
+            meta={"source_id": ext["id"], "custom": True},
         ))
     return entries
 
@@ -456,7 +467,43 @@ def _suggestion(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def search(query: str, *, kind: str | None = None, pack_id: str | None = None, role_id: str | None = None, limit: int = 30) -> dict[str, Any]:
+def _dedupe_documents(scored: list[tuple[float, dict[str, Any]]]) -> list[tuple[float, dict[str, Any]]]:
+    out: list[tuple[float, dict[str, Any]]] = []
+    seen: set[str] = set()
+    for score, entry in scored:
+        if entry.get("kind") == "document":
+            did = str((entry.get("meta") or {}).get("document_id") or "")
+            if did and did in seen:
+                continue
+            if did:
+                seen.add(did)
+        out.append((score, entry))
+    return out
+
+
+def _pin_entries(query: str, kind: str | None = None, pack_id: str | None = None) -> list[dict[str, Any]]:
+    if pack_id:
+        return []
+    out: list[dict[str, Any]] = []
+    for pin in search_ops.pins_for_query(query):
+        entry = search_ops.pin_entry(pin)
+        if kind and entry.get("kind") != kind:
+            continue
+        out.append(entry)
+    return out
+
+
+def _document_link(item: dict[str, Any], query: str) -> None:
+    if item.get("kind") != "document":
+        return
+    meta = item.get("meta") or {}
+    did = meta.get("document_id")
+    if not did:
+        return
+    item["link"] = f"/#/doc/{did}?q={quote(str(query or '').strip())}&chunk={meta.get('chunk_no') or 1}"
+
+
+def search(query: str, *, kind: str | None = None, pack_id: str | None = None, role_id: str | None = None, limit: int = 30, record: bool = True) -> dict[str, Any]:
     started = time.perf_counter()
     entries = _get_entries(role_id)
     q = _norm(query)
@@ -465,7 +512,8 @@ def search(query: str, *, kind: str | None = None, pack_id: str | None = None, r
             "query": query, "total": 0, "results": [], "groups": {}, "suggestions": [],
             "took_ms": round((time.perf_counter() - started) * 1000, 1),
         }
-    tokens = _tokens(query)
+    extra_tokens = search_ops.expand_tokens(query)
+    tokens = _tokens(query) + [t for t in extra_tokens if t not in _tokens(query)]
     scored: list[tuple[float, dict[str, Any]]] = []
     for entry in entries:
         if kind and entry.get("kind") != kind:
@@ -476,6 +524,13 @@ def search(query: str, *, kind: str | None = None, pack_id: str | None = None, r
         if score > 0:
             scored.append((score, entry))
     scored.sort(key=_sort_key)
+    scored = _dedupe_documents(scored)
+    pins = _pin_entries(query, kind, pack_id)
+    if pins:
+        pin_links = {str(p.get("link") or "") for p in pins}
+        pin_titles = {_norm(p.get("title")) for p in pins}
+        scored = [(sc, e) for sc, e in scored if not (str(e.get("link") or "") in pin_links or _norm(e.get("title")) in pin_titles)]
+        scored = [(9999.0, p) for p in pins] + scored
     groups: dict[str, int] = {}
     for _, entry in scored:
         k = str(entry.get("kind") or "")
@@ -486,20 +541,24 @@ def search(query: str, *, kind: str | None = None, pack_id: str | None = None, r
         item["score"] = round(score, 2)
         if item.get("kind") == "metric" and item.get("title") and item["title"] in query and any(k in query for k in ("各", "按", "每")):
             item["question"] = query.strip()
+        _document_link(item, query)
         results.append(item)
     suggestions = [_suggestion(entry) for _, entry in scored[:8]]
+    took_ms = round((time.perf_counter() - started) * 1000, 1)
+    if record:
+        search_ops.record_search(query, kind=kind or "", engine="universal", result_count=len(scored), took_ms=took_ms, role_id=role_id or "")
     return {
         "query": query,
         "total": len(scored),
         "results": results,
         "groups": groups,
         "suggestions": suggestions,
-        "took_ms": round((time.perf_counter() - started) * 1000, 1),
+        "took_ms": took_ms,
     }
 
 
 def suggest(query: str, *, role_id: str | None = None, limit: int = 8) -> dict[str, Any]:
-    result = search(query, role_id=role_id, limit=limit)
+    result = search(query, role_id=role_id, limit=limit, record=False)
     return {"query": query, "suggestions": result["suggestions"]}
 
 
@@ -531,6 +590,8 @@ def catalog_overview(role_id: str | None = None) -> dict[str, Any]:
             "metrics": by_kind.get("metric", 0),
             "entities": by_kind.get("entity", 0),
             "knowledge": by_kind.get("knowledge", 0) + by_kind.get("faq", 0),
+            "documents": len({str((e.get("meta") or {}).get("document_id") or "") for e in entries if e.get("kind") == "document"}),
+            "document_chunks": by_kind.get("document", 0),
             "apis": by_kind.get("api", 0),
             "submodules": by_kind.get("submodule", 0),
             "external": by_kind.get("external", 0),

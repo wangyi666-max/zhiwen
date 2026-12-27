@@ -336,7 +336,10 @@
 | FR-SUBMODULE | 通用子模块运行时：`entity / iframe / external`；`/api/submodules*` 注册表；`/sub/<子模块>/<实体>` 通用详情页；子模块中心 | `test_plugins.py`、E2E 子模块中心/通用详情页 |
 | FR-INGEST | 上传 CSV/JSON 自动建表、推断类型、生成指标/维度/实体/子模块/示例/FAQ/角色与配置包 | `test_plugins.py`、E2E 数据接入 |
 | FR-ENERGY | 目录插件示例 `plugins/energy`：能源园区 8 指标/4 维度/2 API/3 角色/9 题基准 100% | `test_plugins.py`、E2E 能源插件 |
-| FR-ADMIN-16 | 管理后台新增“插件与子模块”“数据接入”模块，共 16 模块 | E2E 16 模块 |
+| FR-ADMIN-16 | 管理后台新增“插件与子模块”“数据接入”模块；2.9.0 新增“文档知识库”“搜索运营”，共 18 模块 | E2E 18 模块 |
+| FR-SEARCH-17 | 文档知识库：上传/粘贴 TXT/MD/HTML/CSV/JSON/DOCX/PDF，自动切片进入收录索引，搜索直达原文并高亮 | `test_search_ops.py`、E2E 文档检查 |
+| FR-SEARCH-18 | 搜索运营：搜索/点击分析、零结果词、同义词、自定义外部收录、查询置顶、收录索引管理 | `test_search_ops.py`、E2E 搜索运营检查 |
+| FR-SEARCH-19 | 搜索直达增强：`q/kind/engine` 深链、复制直达链接、最近搜索、点击追踪、置顶徽标 | E2E 浏览器检查 |
 
 
 ---

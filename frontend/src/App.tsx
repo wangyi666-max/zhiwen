@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Compass, FileBarChart, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { BarChart3, Boxes, Compass, FileBarChart, FileText, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import { api, setTenant } from './api';
 import type { CatalogResult, Role } from './types';
 import ChatPage from './pages/ChatPage';
@@ -15,6 +15,7 @@ import ApiHubPage from './pages/ApiHubPage';
 import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
+import DocumentPage from './pages/DocumentPage';
 import { ToastHost, toast } from './components/ui';
 
 function parseHash(): string {
@@ -326,7 +327,7 @@ export default function App() {
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
-    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 9 个可插拔检索引擎 · 4,337 条收录直达' };
+    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 9 个可插拔检索引擎 · 收录直达' };
     if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 9 引擎并行召回 · 融合排序 · 直达链接' };
     if (route.startsWith('/apis')) return { t: 'API 接入', c: '在线搜索 · 大模型 API · 业务系统 API · 外部窗口' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
@@ -337,10 +338,12 @@ export default function App() {
     if (route.startsWith('/scenarios')) return { t: '场景中心', c: '全部业务场景 · 插件来源 · 指标维度 · 子模块 · 闭卷基准' };
     if (route.startsWith('/submodules')) return { t: '子模块中心', c: '当前业务包的全部子模块与实体入口' };
     if (route.startsWith('/sub/')) return { t: '业务子模块', c: '由问数结果深链跳转进入' };
+    if (route.startsWith('/doc/')) return { t: '文档知识库', c: '上传文档 · 全文检索 · 直达原文' };
     return { t: '智能搜索', c: '对话式搜索 · 指标 / 实体 / 接口 / 知识 / 功能' };
   }, [route]);
 
   const subMatch = route.match(/^\/sub\/([^/]+)\/(.+)$/);
+  const docMatch = route.match(/^\/doc\/([^/?]+)/);
 
   if (!embed.enabled && (!authReady || (authRequired && !authUser))) {
     if (!authReady) {
@@ -455,13 +458,16 @@ export default function App() {
         <button className={`nav-item ${route.startsWith('/scenarios') ? 'active' : ''}`} onClick={() => navigate('/scenarios')} title="场景中心" aria-label="场景中心">
           <Compass size={17} /> <span>场景中心</span>
         </button>
+        <button className={`nav-item ${route.startsWith('/admin/documents') || route.startsWith('/doc/') ? 'active' : ''}`} onClick={() => navigate('/admin/documents')} title="文档知识库" aria-label="文档知识库">
+          <FileText size={17} /> <span>文档知识库</span>
+        </button>
         <button className={`nav-item ${route.startsWith('/submodules') ? 'active' : ''}`} onClick={() => navigate('/submodules')} title="子模块中心" aria-label="子模块中心">
           <Layers size={17} /> <span>子模块中心</span>
         </button>
         <button className={`nav-item ${route.startsWith('/dashboard') ? 'active' : ''}`} onClick={() => navigate('/dashboard')} title="示例宿主 · 监管大屏" aria-label="示例宿主 · 监管大屏">
           <LayoutDashboard size={17} /> <span>示例宿主 · 监管大屏</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/admin') ? 'active' : ''}`} onClick={() => navigate('/admin')} title="管理后台" aria-label="管理后台">
+        <button className={`nav-item ${route.startsWith('/admin') && !route.startsWith('/admin/documents') ? 'active' : ''}`} onClick={() => navigate('/admin')} title="管理后台" aria-label="管理后台">
           <Boxes size={17} /> <span>管理后台</span>
         </button>
         <div className="nav-section">企业集成</div>
@@ -593,6 +599,7 @@ export default function App() {
           {route.startsWith('/arch') && <ArchitecturePage />}
           {route.startsWith('/scenarios') && <ScenarioGalleryPage activePackId={activePackId} onOpen={openScenario} />}
           {route.startsWith('/submodules') && <SubModulesPage onNavigate={navigate} />}
+          {docMatch && <DocumentPage key={docMatch[1]} docId={docMatch[1]} onNavigate={navigate} />}
           {subMatch && (
             (subMatch[1] === 'vehicle' || subMatch[1] === 'enterprise')
               ? (isTrafficPack

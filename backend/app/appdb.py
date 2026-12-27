@@ -288,6 +288,78 @@ CREATE TABLE IF NOT EXISTS search_eval_runs (
     details TEXT DEFAULT '[]',
     tenant_id TEXT DEFAULT 'default'
 );
+CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    filename TEXT DEFAULT '',
+    content_type TEXT DEFAULT '',
+    size INTEGER DEFAULT 0,
+    category TEXT DEFAULT '',
+    tags_json TEXT DEFAULT '[]',
+    pack_id TEXT DEFAULT '',
+    text TEXT DEFAULT '',
+    char_count INTEGER DEFAULT 0,
+    chunk_count INTEGER DEFAULT 0,
+    uploaded_by TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
+);
+CREATE TABLE IF NOT EXISTS document_chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id TEXT NOT NULL,
+    chunk_no INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    char_count INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS search_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT DEFAULT 'search',
+    created_at TEXT NOT NULL,
+    query TEXT DEFAULT '',
+    kind TEXT DEFAULT '',
+    engine TEXT DEFAULT '',
+    result_count INTEGER DEFAULT 0,
+    took_ms REAL DEFAULT 0,
+    role_id TEXT DEFAULT '',
+    clicked_entry_id TEXT DEFAULT '',
+    clicked_kind TEXT DEFAULT '',
+    clicked_title TEXT DEFAULT '',
+    clicked_link TEXT DEFAULT '',
+    tenant_id TEXT DEFAULT 'default'
+);
+CREATE TABLE IF NOT EXISTS search_synonyms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    term TEXT NOT NULL,
+    synonyms_json TEXT DEFAULT '[]',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
+);
+CREATE TABLE IF NOT EXISTS catalog_extras (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    category TEXT DEFAULT '',
+    description TEXT DEFAULT '',
+    tags_json TEXT DEFAULT '[]',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
+);
+CREATE TABLE IF NOT EXISTS search_pins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    query TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    kind TEXT DEFAULT 'external',
+    position INTEGER DEFAULT 0,
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default'
+);
 """
 
 

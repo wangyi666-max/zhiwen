@@ -142,7 +142,7 @@ export default function EnginesPage({
           <div className="eng-hero-actions">
             <button className="btn primary" onClick={() => onNavigate('/search')}>去搜索 <ArrowRight size={14} /></button>
             <button className="btn" onClick={() => document.getElementById('eng-try')?.scrollIntoView({ behavior: 'smooth' })}>实时试搜</button>
-            <span className="eng-hero-meta">{stats ? `${stats.total_entries.toLocaleString('zh-CN')} 条收录 · ${overview?.external_sources?.length || 36} 个外部来源` : '4,337 条收录 · 36 个外部来源'}</span>
+            <span className="eng-hero-meta">{stats ? `${stats.total_entries.toLocaleString('zh-CN')} 条收录 · ${overview?.external_sources?.length || 36} 个外部来源` : '4,300+ 条收录 · 36 个外部来源'}</span>
           </div>
         </section>
 
@@ -282,7 +282,7 @@ export default function EnginesPage({
           <div className="eng-source-grid">
             <div className="eng-source-card">
               <div className="eng-source-title"><Database size={16} /> 内部收录</div>
-              <div className="eng-source-big">{stats ? stats.total_entries.toLocaleString('zh-CN') : '4,337'}</div>
+              <div className="eng-source-big">{stats ? stats.total_entries.toLocaleString('zh-CN') : '4,300+'}</div>
               <ul className="eng-source-list">
                 <li><span>业务场景</span><b>{stats?.scenarios ?? 13}</b></li>
                 <li><span>指标</span><b>{stats?.metrics ?? 131}</b></li>
@@ -329,7 +329,7 @@ export default function EnginesPage({
   {"id": "semantic", "name": "语义相似度",     "weight": 0.8, "kinds": ALL_KINDS},
   {"id": "metric",   "name": "指标/维度/问法", "weight": 1.1, "kinds": ["metric", "dimension", "example"]},
   {"id": "entity",   "name": "实体档案",       "weight": 1.1, "kinds": ["entity"]},
-  {"id": "knowledge","name": "知识与问答",     "weight": 1.0, "kinds": ["knowledge", "faq"]},
+  {"id": "knowledge","name": "知识与文档",     "weight": 1.0, "kinds": ["knowledge", "document", "faq"]},
   {"id": "api",      "name": "业务接口",       "weight": 1.0, "kinds": ["api"]},
   {"id": "module",   "name": "功能与场景",     "weight": 0.9, "kinds": ["module", "submodule", "scenario"]},
   {"id": "external", "name": "外部收录",       "weight": 0.7, "kinds": ["external"]},

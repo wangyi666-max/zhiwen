@@ -539,6 +539,67 @@ def run_real_llm_checks(c: Checker, client: HttpClient, local_db: Path) -> None:
         client.json("PUT", "/api/settings", {"api_key": "__clear__", "mode": "local"})
 
 
+def run_search_ops_http_checks(c: Checker, client: HttpClient) -> None:
+    c.section("HTTP: document knowledge base / search ops")
+    status, doc = client.json("POST", "/api/documents", {
+        "title": "E2E 知识文档",
+        "filename": "e2e-knowledge.md",
+        "content_type": "text/markdown",
+        "content": "# E2E 知识文档\n\nE2E 文档全文检索关键词：西安市第一医院 2026 年门诊人次持续增长。\n\n第二段：药占比口径说明与文档直达验证。",
+        "category": "E2E 测试文档",
+        "tags": "E2E,知识库",
+    })
+    c.check("document upload", status == 200 and doc.get("id", "").startswith("doc-") and doc.get("chunk_count", 0) >= 1, str(doc)[:200])
+    doc_id = doc.get("id", "")
+    status, docs = client.json("GET", "/api/documents?q=" + urllib.parse.quote("E2E 知识文档"))
+    c.check("document list", status == 200 and any(d.get("id") == doc_id for d in docs.get("documents", [])), str(docs)[:200])
+    status, detail = client.json("GET", f"/api/documents/{doc_id}")
+    c.check("document detail", status == 200 and "E2E 文档全文检索关键词" in detail.get("text", "") and len(detail.get("chunks", [])) >= 1, str(detail)[:200])
+    status, uni = client.json("GET", "/api/search/universal?q=" + urllib.parse.quote("E2E 文档全文检索关键词") + "&kind=document")
+    hit = next((x for x in uni.get("results", []) if x.get("title") == "E2E 知识文档"), {})
+    c.check("document universal search", status == 200 and hit.get("kind") == "document" and hit.get("link", "").startswith(f"/#/doc/{doc_id}?q="), str(uni)[:240])
+    status, multi = client.json("GET", "/api/search/multi?q=" + urllib.parse.quote("E2E 文档全文检索关键词") + "&engines=knowledge&kind=document")
+    c.check("document multi search", status == 200 and any(x.get("title") == "E2E 知识文档" for x in multi.get("results", [])), str(multi)[:240])
+    status, cat = client.json("GET", "/api/catalog")
+    c.check("catalog documents stats", status == 200 and cat.get("stats", {}).get("documents", 0) >= 1 and any(k.get("id") == "document" for k in cat.get("kinds", [])), str(cat.get("stats"))[:200])
+    status, tmp = client.json("POST", "/api/documents", {"title": "E2E 临时文档", "filename": "tmp.txt", "content": "临时文档删除测试"})
+    tmp_id = tmp.get("id", "")
+    status_del, _ = client.json("DELETE", f"/api/documents/{tmp_id}")
+    status_gone, _ = client.json("GET", f"/api/documents/{tmp_id}")
+    c.check("document delete", status == 200 and status_del == 200 and status_gone == 404, f"{status} {status_del} {status_gone}")
+
+    status, syn = client.json("POST", "/api/search/synonyms", {"term": "医院", "synonyms": ["医疗机构", "卫生院"]})
+    syn_id = syn.get("id")
+    status, syn_search = client.json("GET", "/api/search/universal?q=" + urllib.parse.quote("医疗机构") + "&limit=100")
+    c.check("synonym expands search", status == 200 and any(x.get("title") == "西安市第一医院" and x.get("kind") == "entity" for x in syn_search.get("results", [])), str(syn_search)[:240])
+    status_del, _ = client.json("DELETE", f"/api/search/synonyms/{syn_id}")
+    c.check("synonym delete", status == 200 and status_del == 200)
+
+    status, extra = client.json("POST", "/api/search/extras", {"title": "E2E 自定义收录", "url": "https://example.com/e2e-extra", "category": "E2E 分类", "description": "自定义收录测试", "tags": "E2E,测试"})
+    extra_id = extra.get("id", "")
+    status, extra_search = client.json("GET", "/api/search/universal?q=" + urllib.parse.quote("E2E 自定义收录") + "&kind=external")
+    c.check("custom external source searchable", status == 200 and any(x.get("title") == "E2E 自定义收录" and x.get("link") == "https://example.com/e2e-extra" for x in extra_search.get("results", [])), str(extra_search)[:240])
+    status_del, _ = client.json("DELETE", f"/api/search/extras/{extra_id}")
+    c.check("custom external source delete", status == 200 and status_del == 200)
+
+    status, pin = client.json("POST", "/api/search/pins", {"query": "E2E 置顶词", "title": "E2E 置顶结果", "url": "https://example.com/e2e-pin", "description": "置顶测试"})
+    pin_id = pin.get("id")
+    status, pinned = client.json("GET", "/api/search/multi?q=" + urllib.parse.quote("E2E 置顶词") + "&engines=keyword")
+    first = (pinned.get("results") or [{}])[0]
+    c.check("pinned result first", status == 200 and first.get("title") == "E2E 置顶结果" and first.get("pinned") is True, str(pinned)[:240])
+    status_del, _ = client.json("DELETE", f"/api/search/pins/{pin_id}")
+    c.check("pinned result delete", status == 200 and status_del == 200)
+
+    status, click = client.json("POST", "/api/search/click", {"query": "E2E 知识文档", "entry_id": f"document:{doc_id}:1", "kind": "document", "title": "E2E 知识文档", "link": f"/#/doc/{doc_id}"})
+    c.check("search click recorded", status == 200 and click.get("ok") is True)
+    status, zero = client.json("GET", "/api/search/multi?q=" + urllib.parse.quote("zzzz-no-such-e2e-query-xyz") + "&engines=keyword")
+    status, analytics = client.json("GET", "/api/search/analytics?days=7")
+    c.check("search analytics totals", status == 200 and analytics.get("total_searches", 0) >= 1 and analytics.get("clicks", 0) >= 1, str(analytics)[:240])
+    c.check("search analytics top queries", any(x.get("query") == "E2E 文档全文检索关键词" for x in analytics.get("top_queries", [])), str(analytics.get("top_queries"))[:240])
+    c.check("search analytics zero result", any(x.get("query") == "zzzz-no-such-e2e-query-xyz" for x in analytics.get("zero_result_queries", [])), str(analytics.get("zero_result_queries"))[:240])
+    c.check("search analytics top clicked", any(x.get("title") == "E2E 知识文档" for x in analytics.get("top_clicked", [])), str(analytics.get("top_clicked"))[:240])
+
+
 def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -> None:
     c.section("HTTP: health / capabilities / settings")
     status, health = client.json("GET", "/api/health")
@@ -972,6 +1033,26 @@ def run_browser_universal_search(c: Checker, browser: Browser, base: str) -> Non
     c.check("search home external no console errors", not browser.errors(), str(browser.errors())[:300])
 
 
+    c.section("Browser: document knowledge base / deep link")
+    browser.goto(base + "/#/search")
+    browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+    browser.eval_js(js_set_input(".search-box input", "E2E 知识文档"))
+    browser.eval_js("document.querySelector('.search-submit').click()")
+    browser.wait_for("document.querySelectorAll('.search-result-card[data-kind=\"document\"]').length >= 1 && !document.body.innerText.includes('正在搜索收录索引')", 30)
+    c.check("document search result renders", browser.eval_js("Array.from(document.querySelectorAll('.search-result-card[data-kind=\"document\"]')).some(x => x.innerText.includes('E2E 知识文档') && x.innerText.includes('查看文档'))"))
+    c.check("search hash deep link", browser.eval_js("location.hash.includes('/search?q=') && location.hash.includes('E2E')"))
+    browser.screenshot("44-document-search")
+    browser.eval_js("document.querySelector('.search-result-card[data-kind=\"document\"]').click()")
+    browser.wait_for("!!document.querySelector('.doc-page') && document.body.innerText.includes('E2E 知识文档') && document.querySelectorAll('.doc-chunk').length >= 1", 30)
+    c.check("document viewer renders", browser.eval_js("document.querySelector('.doc-page').innerText.includes('E2E 知识文档') && document.querySelector('.doc-page').innerText.includes('片段')"))
+    c.check("document viewer highlights query", browser.eval_js("document.querySelectorAll('.doc-chunk-text mark').length >= 1 && document.querySelectorAll('.doc-chunk.hit').length >= 1"))
+    c.check("document viewer no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("45-document-viewer")
+    browser.goto(base + "/#/search")
+    browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+    c.check("recent searches render", browser.eval_js("document.querySelectorAll('.search-recent .hot-chip').length >= 1 && document.querySelector('.search-recent').innerText.includes('E2E 知识文档')"))
+
+
 def run_browser_online_and_api_hub(c: Checker, browser: Browser, base: str) -> None:
     c.section("Browser: online search / API hub")
     st, biz = _req_json(base, "POST", "/api/connections/business", {"name": "E2E 业务 API", "base_url": "https://example.com", "path": "/api/health", "auth_type": "none", "description": "E2E 业务接口", "tags": ["E2E", "业务API"], "enabled": True})
@@ -1139,14 +1220,16 @@ def run_browser_admin(c: Checker, browser: Browser, base: str) -> None:
     browser.goto(base + "/#/admin")
     browser.wait_for("document.body.innerText.includes('累计问数')", 30)
     nav = browser.eval_js("Array.from(document.querySelectorAll('.subnav-item')).map(x => x.innerText.trim())")
-    c.eq("admin nav count 16", len(nav), 16)
+    c.eq("admin nav count 18", len(nav), 18)
     c.check("admin overview no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.screenshot("07-admin-overview")
     sections = [
+        ("搜索运营", "搜索运营"),
         ("效果评测", "效果评测（闭卷基准集）"),
         ("审计与缺口", "审计日志"),
         ("业务配置包", "业务配置包"),
         ("数据接入", "数据接入"),
+        ("文档知识库", "文档知识库"),
         ("插件与子模块", "插件与子模块"),
         ("数据字典", "数据源与数据字典"),
         ("指标管理", "指标管理（语义层）"),
@@ -1173,6 +1256,20 @@ def run_browser_admin(c: Checker, browser: Browser, base: str) -> None:
     browser.eval_js(js_click_button("数据接入", "document.querySelector('.subnav')"))
     browser.wait_for("document.body.innerText.includes('数据接入')", 20)
     browser.screenshot("33-admin-ingest")
+    browser.eval_js(js_click_button("搜索运营", "document.querySelector('.subnav')"))
+    browser.wait_for("document.body.innerText.includes('搜索分析') && document.body.innerText.includes('高频搜索词')", 25)
+    c.check("admin search ops analytics renders", browser.eval_js("document.body.innerText.includes('零结果率') && document.body.innerText.includes('高频搜索词') && document.body.innerText.includes('最近搜索')"))
+    browser.eval_js(js_click_button("自定义收录", "document.querySelector('.admin-content')"))
+    browser.wait_for("document.body.innerText.includes('保存自定义收录')", 20)
+    c.check("admin search ops extras tab", browser.eval_js("document.body.innerText.includes('保存自定义收录') && document.body.innerText.includes('自定义收录')"))
+    browser.eval_js(js_click_button("收录索引", "document.querySelector('.admin-content')"))
+    browser.wait_for("document.body.innerText.includes('重建索引')", 20)
+    c.check("admin search ops catalog tab", browser.eval_js("document.body.innerText.includes('重建索引') && document.body.innerText.includes('总收录')"))
+    browser.screenshot("46-search-ops")
+    browser.eval_js(js_click_button("文档知识库", "document.querySelector('.subnav')"))
+    browser.wait_for("document.body.innerText.includes('上传并收录') && document.body.innerText.includes('E2E 知识文档')", 25)
+    c.check("admin documents lists uploaded doc", browser.eval_js("document.body.innerText.includes('E2E 知识文档') && document.body.innerText.includes('上传并收录')"))
+    browser.screenshot("47-admin-documents")
     browser.eval_js(js_click_button("效果评测", "document.querySelector('.subnav')"))
     browser.wait_for("document.body.innerText.includes('效果评测（闭卷基准集）')", 20)
     browser.wait_for("document.body.innerText.includes('共 35 题')", 20)
@@ -1388,6 +1485,13 @@ def run_browser_mobile(c: Checker, browser: Browser, base: str) -> None:
         browser.goto(base + "/#/submodules")
         browser.wait_for("document.body.innerText.includes('子模块中心')", 25)
         c.check("mobile submodule title readable", browser.eval_js("(() => { const t = document.querySelector('.card-title'); return !!t && t.getBoundingClientRect().height <= 90; })()"))
+        st_docs, docs_data = _req_json(base, "GET", "/api/documents?q=" + urllib.parse.quote("E2E 知识文档"))
+        doc_items = docs_data.get("documents", []) if st_docs == 200 else []
+        if doc_items:
+            browser.goto(base + "/#/doc/" + doc_items[0]["id"] + "?q=" + urllib.parse.quote("E2E 知识文档"))
+            browser.wait_for("!!document.querySelector('.doc-page') && document.querySelectorAll('.doc-chunk').length >= 1", 25)
+            c.check("mobile document viewer no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+            c.check("mobile document viewer highlights", browser.eval_js("document.querySelectorAll('.doc-chunk-text mark').length >= 1"))
         c.check("mobile admin no console errors", not browser.errors(), str(browser.errors())[:300])
     finally:
         browser.clear_viewport()
@@ -1465,6 +1569,7 @@ def main() -> int:
         })
         server1 = Server(data_dir, env_extra={"ZHIWEN_JIMUREPORT_URL": jimu_server.base, "ZHIWEN_JIMUREPORT_REPORT_ID": "rpt-e2e", "ZHIWEN_ONLINE_SEARCH": "1"}).start()
         run_http_checks(c, HttpClient(server1.base), secret_mode=False)
+        run_search_ops_http_checks(c, HttpClient(server1.base))
         run_enterprise_http_checks(c, HttpClient(server1.base))
         if args.with_real_llm:
             run_real_llm_checks(c, HttpClient(server1.base), ROOT / "data" / "app.db")

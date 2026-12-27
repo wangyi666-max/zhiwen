@@ -14,7 +14,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import catalog, connections, online_search
+from . import catalog, connections, online_search, search_ops
 
 ALL_KINDS = list(catalog.KIND_ORDER)
 
@@ -36,8 +36,8 @@ ENGINE_DEFS: list[dict[str, Any]] = [
         "description": "医院、学校、景区、门店、车辆、企业等实体类型与实体值。",
     },
     {
-        "id": "knowledge", "name": "知识与问答", "weight": 1.0, "kinds": ["knowledge", "faq"],
-        "description": "业务口径、知识文档与 FAQ。",
+        "id": "knowledge", "name": "知识与文档", "weight": 1.0, "kinds": ["knowledge", "document", "faq"],
+        "description": "业务口径、FAQ 与上传文档全文（TXT/MD/HTML/CSV/JSON/DOCX/PDF）。",
     },
     {
         "id": "api", "name": "业务接口", "weight": 1.0, "kinds": ["api"],
@@ -121,9 +121,10 @@ def _metric_score(entry: dict[str, Any], query: str, tokens: list[str]) -> float
     return score
 
 
-def _engine_score(engine_id: str, entry: dict[str, Any], query: str, tokens: list[str]) -> float:
+def _engine_score(engine_id: str, entry: dict[str, Any], query: str, tokens: list[str], extra_tokens: list[str] | None = None) -> float:
     if engine_id == "semantic":
-        score = _semantic_score(entry, query) * 100.0
+        semantic_query = query + ((" " + " ".join(extra_tokens)) if extra_tokens else "")
+        score = _semantic_score(entry, semantic_query) * 100.0
         return score if score >= 12.0 else 0.0
     if engine_id == "metric":
         return _metric_score(entry, query, tokens)
@@ -192,6 +193,7 @@ def _run_engine(
     tokens: list[str],
     kind: str | None,
     pack_id: str | None,
+    extra_tokens: list[str] | None = None,
 ) -> tuple[str, list[tuple[dict[str, Any], float]], dict[str, Any]]:
     if eid == "web":
         if kind and kind != "web":
@@ -210,7 +212,7 @@ def _run_engine(
             continue
         if entry.get("kind") not in allowed_kinds:
             continue
-        score = _engine_score(eid, entry, query, tokens)
+        score = _engine_score(eid, entry, query, tokens, extra_tokens)
         if score <= 0:
             continue
         hits.append((entry, score))
@@ -225,6 +227,7 @@ def multi_search(
     pack_id: str | None = None,
     role_id: str | None = None,
     limit: int = 30,
+    record: bool = True,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     selected = _resolve_engines(engines)
@@ -236,11 +239,12 @@ def multi_search(
             "engine_stats": {eid: {"matched": 0, "weight": ENGINE_BY_ID[eid]["weight"]} for eid in selected},
             "took_ms": round((time.perf_counter() - started) * 1000, 1),
         }
-    tokens = catalog._tokens(query)
+    extra_tokens = search_ops.expand_tokens(query)
+    tokens = catalog._tokens(query) + [t for t in extra_tokens if t not in catalog._tokens(query)]
     fused: dict[str, dict[str, Any]] = {}
     engine_stats: dict[str, dict[str, Any]] = {}
     with ThreadPoolExecutor(max_workers=min(8, len(selected))) as pool:
-        futures = [pool.submit(_run_engine, eid, entries, query, tokens, kind, pack_id) for eid in selected]
+        futures = [pool.submit(_run_engine, eid, entries, query, tokens, kind, pack_id, extra_tokens) for eid in selected]
         outcomes = [f.result() for f in futures]
     for eid, hits, meta in outcomes:
         defn = ENGINE_BY_ID[eid]
@@ -266,14 +270,35 @@ def multi_search(
             str(x.get("title") or ""),
         ),
     )
+    deduped: list[dict[str, Any]] = []
+    seen_docs: set[str] = set()
+    for item in results:
+        if item.get("kind") == "document":
+            did = str((item.get("meta") or {}).get("document_id") or "")
+            if did and did in seen_docs:
+                continue
+            if did:
+                seen_docs.add(did)
+        deduped.append(item)
+    results = deduped
+    pins = catalog._pin_entries(query, kind, pack_id)
+    if pins:
+        pin_links = {str(p.get("link") or "") for p in pins}
+        pin_titles = {catalog._norm(p.get("title")) for p in pins}
+        results = [r for r in results if not (str(r.get("link") or "") in pin_links or catalog._norm(r.get("title")) in pin_titles)]
+        results = [dict(p) for p in pins] + results
     groups: dict[str, int] = {}
     for item in results:
         item["score"] = round(float(item.get("score") or 0), 2)
         if item.get("kind") == "metric" and item.get("title") and item["title"] in query and any(k in query for k in ("各", "按", "每")):
             item["question"] = query.strip()
+        catalog._document_link(item, query)
         k = str(item.get("kind") or "")
         groups[k] = groups.get(k, 0) + 1
     limit = max(1, min(int(limit or 30), 100))
+    took_ms = round((time.perf_counter() - started) * 1000, 1)
+    if record:
+        search_ops.record_search(query, kind=kind or "", engine=",".join(selected), result_count=len(results), took_ms=took_ms, role_id=role_id or "")
     return {
         "query": query,
         "engines": selected,
@@ -281,5 +306,5 @@ def multi_search(
         "results": results[:limit],
         "groups": groups,
         "engine_stats": engine_stats,
-        "took_ms": round((time.perf_counter() - started) * 1000, 1),
+        "took_ms": took_ms,
     }

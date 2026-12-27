@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import csv
 import io
 import json
@@ -18,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, documents, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -494,6 +495,180 @@ def multi_engine_search(
         raise HTTPException(400, str(exc))
 
 
+class DocumentIn(BaseModel):
+    title: str | None = None
+    filename: str | None = None
+    content_type: str | None = None
+    content: str | None = None
+    content_base64: str | None = None
+    category: str | None = None
+    tags: list[str] | str | None = None
+    pack_id: str | None = None
+
+
+@app.get("/api/documents")
+def list_documents(q: str = "", category: str = "", limit: int = 100) -> dict:
+    return documents.list_documents(query=q, category=category, limit=limit)
+
+
+@app.post("/api/documents")
+def upload_document(body: DocumentIn, request: Request) -> dict:
+    data: bytes | None = None
+    if body.content_base64:
+        raw = body.content_base64.strip()
+        if raw.startswith("data:") and "," in raw:
+            raw = raw.split(",", 1)[1]
+        try:
+            data = base64.b64decode(raw)
+        except Exception:
+            raise HTTPException(400, "文件内容不是有效的 Base64")
+    try:
+        doc = documents.create_document(
+            title=body.title or "", filename=body.filename or "", content_type=body.content_type or "",
+            data=data, content=body.content, category=body.category or "", tags=body.tags,
+            pack_id=body.pack_id or "", uploaded_by=_user_name(request),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    catalog.invalidate_catalog()
+    return doc
+
+
+@app.get("/api/documents/{doc_id}")
+def get_document(doc_id: str) -> dict:
+    try:
+        return documents.get_document(doc_id)
+    except KeyError:
+        raise HTTPException(404, "文档不存在")
+
+
+@app.delete("/api/documents/{doc_id}")
+def delete_document(doc_id: str) -> dict:
+    if not documents.delete_document(doc_id):
+        raise HTTPException(404, "文档不存在")
+    catalog.invalidate_catalog()
+    return {"ok": True}
+
+
+class SearchClickIn(BaseModel):
+    query: str = ""
+    entry_id: str = ""
+    kind: str = ""
+    title: str = ""
+    link: str = ""
+
+
+@app.post("/api/search/click")
+def search_click(body: SearchClickIn) -> dict:
+    search_ops.record_click(body.query, entry_id=body.entry_id, kind=body.kind, title=body.title, link=body.link)
+    return {"ok": True}
+
+
+@app.get("/api/search/analytics")
+def search_analytics(days: int = 7) -> dict:
+    return search_ops.analytics(days=days)
+
+
+class SynonymIn(BaseModel):
+    id: int | None = None
+    term: str
+    synonyms: list[str] | str
+    enabled: bool = True
+
+
+@app.get("/api/search/synonyms")
+def list_synonyms() -> dict:
+    return {"synonyms": search_ops.list_synonyms()}
+
+
+@app.post("/api/search/synonyms")
+def save_synonym(body: SynonymIn) -> dict:
+    try:
+        saved = search_ops.save_synonym(body.term, body.synonyms, enabled=body.enabled, synonym_id=body.id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    catalog.invalidate_catalog()
+    return saved
+
+
+@app.delete("/api/search/synonyms/{sid}")
+def delete_synonym(sid: int) -> dict:
+    if not search_ops.delete_synonym(sid):
+        raise HTTPException(404, "同义词不存在")
+    catalog.invalidate_catalog()
+    return {"ok": True}
+
+
+class ExtraIn(BaseModel):
+    id: str | None = None
+    title: str
+    url: str
+    category: str | None = None
+    description: str | None = None
+    tags: list[str] | str | None = None
+    enabled: bool = True
+
+
+@app.get("/api/search/extras")
+def list_extras() -> dict:
+    return {"extras": search_ops.list_extras()}
+
+
+@app.post("/api/search/extras")
+def save_extra(body: ExtraIn) -> dict:
+    try:
+        saved = search_ops.save_extra(body.title, body.url, category=body.category or "", description=body.description or "", tags=body.tags, enabled=body.enabled, extra_id=body.id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    catalog.invalidate_catalog()
+    return saved
+
+
+@app.delete("/api/search/extras/{eid}")
+def delete_extra(eid: str) -> dict:
+    if not search_ops.delete_extra(eid):
+        raise HTTPException(404, "自定义收录不存在")
+    catalog.invalidate_catalog()
+    return {"ok": True}
+
+
+class PinIn(BaseModel):
+    id: int | None = None
+    query: str
+    title: str
+    url: str
+    description: str | None = None
+    kind: str | None = None
+    position: int = 0
+    enabled: bool = True
+
+
+@app.get("/api/search/pins")
+def list_pins() -> dict:
+    return {"pins": search_ops.list_pins()}
+
+
+@app.post("/api/search/pins")
+def save_pin(body: PinIn) -> dict:
+    try:
+        return search_ops.save_pin(body.query, body.title, body.url, description=body.description or "", kind=body.kind or "external", position=body.position, enabled=body.enabled, pin_id=body.id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@app.delete("/api/search/pins/{pid}")
+def delete_pin(pid: int) -> dict:
+    if not search_ops.delete_pin(pid):
+        raise HTTPException(404, "置顶结果不存在")
+    return {"ok": True}
+
+
 @app.get("/api/sessions")
 def list_sessions() -> list[dict]:
     with appdb.db() as conn:
@@ -741,6 +916,8 @@ def engine_capabilities() -> dict:
             {"name": "子模块中心", "route": "/submodules", "mode": "内置", "desc": "当前业务包的全部子模块与实体入口，支持通用详情页"},
             {"name": "插件中心", "route": "/admin/plugins", "mode": "内置", "desc": "插件安装、启停、卸载与子模块清单"},
             {"name": "场景中心", "route": "/scenarios", "mode": "内置", "desc": "全部业务场景、插件来源、指标维度、子模块与闭卷基准一览"},
+            {"name": "文档知识库", "route": "/admin/documents", "mode": "内置", "desc": "上传 TXT/MD/HTML/CSV/JSON/DOCX/PDF，自动切片进入收录索引并直达原文"},
+            {"name": "搜索运营", "route": "/admin/searchops", "mode": "内置", "desc": "搜索分析、零结果词、同义词、自定义收录、置顶结果与索引管理"},
         ],
         "integration_modes": [
             {"name": "业务配置包", "desc": "JSON 导入/导出/校验/快照/回滚，换包即换业务"},
@@ -750,6 +927,7 @@ def engine_capabilities() -> dict:
             {"name": "MCP（只读）", "desc": "对外暴露搜索、问数、指标与配置包元信息；写操作走独立 Action 网关"},
             {"name": "插件包", "desc": "plugins/ 目录插件或后台安装声明式插件；pack + seed + submodules + api_handlers 一次接入"},
             {"name": "数据接入", "desc": "CSV/JSON 上传后自动生成业务配置包与数据源，无需改代码"},
+            {"name": "文档知识库", "desc": "上传文档自动切片进入收录索引，通用搜索/知识引擎可检索并直达原文"},
         ],
         "pack": pack_stats,
         "packs": packs,
@@ -759,6 +937,7 @@ def engine_capabilities() -> dict:
         "catalog": {
             "total_entries": catalog.catalog_overview(role_id="province")["stats"]["total_entries"],
             "by_kind": catalog.catalog_overview(role_id="province")["stats"]["by_kind"],
+            "documents": catalog.catalog_overview(role_id="province")["stats"].get("documents", 0),
             "hot_queries": catalog.catalog_overview(role_id="province")["hot_queries"],
         },
         "search_engines": [

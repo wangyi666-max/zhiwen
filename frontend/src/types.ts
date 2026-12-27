@@ -64,6 +64,8 @@ export type Trace = {
     dimensions: number;
     entities: string[];
     knowledge: number;
+    documents?: number;
+    document_chunks?: number;
     apis: number;
     modules: string[];
     examples: string[];
@@ -266,6 +268,9 @@ export type CatalogResult = {
   question: string;
   meta?: Record<string, any>;
   score?: number;
+  pinned?: boolean;
+  matched_engines?: string[];
+  engine_scores?: Record<string, number>;
 };
 
 export type CatalogOverview = {
@@ -276,6 +281,8 @@ export type CatalogOverview = {
     metrics: number;
     entities: number;
     knowledge: number;
+    documents?: number;
+    document_chunks?: number;
     apis: number;
     submodules: number;
     external: number;

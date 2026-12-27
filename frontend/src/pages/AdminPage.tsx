@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, BookOpen, Boxes, Cpu, Database, FileQuestion, GitBranch, History, Layers, ListChecks, Package, Puzzle, Ruler, ShieldCheck, Table2, Tags, Wrench } from 'lucide-react';
+import { Activity, BookOpen, Boxes, Cpu, Database, FileQuestion, FileText, GitBranch, History, Layers, ListChecks, Package, Puzzle, Ruler, Search, ShieldCheck, Table2, Tags, Wrench } from 'lucide-react';
 import { api } from '../api';
 import Overview from '../admin/Overview';
 import Packs from '../admin/Packs';
@@ -8,16 +8,20 @@ import { Apis, Dimensions, Examples, Faqs, Metrics, Roles, Routing, Terms } from
 import { Eval, Logs, Settings } from '../admin/OpsSections';
 import Plugins from '../admin/Plugins';
 import Ingest from '../admin/Ingest';
+import Documents from '../admin/Documents';
+import SearchOps from '../admin/SearchOps';
 
 const NAV = [
   { group: '运营', items: [
     { key: 'overview', label: '运营概览', icon: Activity },
+    { key: 'searchops', label: '搜索运营', icon: Search },
     { key: 'eval', label: '效果评测', icon: ListChecks },
     { key: 'logs', label: '审计与缺口', icon: History },
   ]},
   { group: '业务配置', items: [
     { key: 'packs', label: '业务配置包', icon: Package },
     { key: 'ingest', label: '数据接入', icon: Database },
+    { key: 'documents', label: '文档知识库', icon: FileText },
     { key: 'plugins', label: '插件与子模块', icon: Puzzle },
     { key: 'schema', label: '数据字典', icon: Table2 },
     { key: 'metrics', label: '指标管理', icon: Ruler },
@@ -50,11 +54,13 @@ export default function AdminPage({ initialSection }: { initialSection?: string 
   }, [section === 'packs']);
 
   const render = () => {
-    if (!packId && !['overview', 'eval', 'logs', 'packs', 'settings', 'plugins', 'ingest'].includes(section)) return <div className="card card-pad">加载配置包…</div>;
+    if (!packId && !['overview', 'searchops', 'eval', 'logs', 'packs', 'settings', 'plugins', 'ingest', 'documents'].includes(section)) return <div className="card card-pad">加载配置包…</div>;
     switch (section) {
       case 'overview': return <Overview onJump={setSection} />;
+      case 'searchops': return <SearchOps />;
       case 'packs': return <Packs />;
       case 'ingest': return <Ingest onJump={setSection} />;
+      case 'documents': return <Documents />;
       case 'plugins': return <Plugins />;
       case 'schema': return <Schema packId={packId} />;
       case 'metrics': return <Metrics packId={packId} />;

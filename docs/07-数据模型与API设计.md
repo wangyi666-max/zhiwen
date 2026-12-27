@@ -858,6 +858,13 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 |---|---|---|
 | GET | `/api/search/engines` | 9 个可插拔检索引擎：`id`、`name`、`description`、`weight`、`kinds`、`entries`、`status`；`web` 带 `providers` |
 | GET | `/api/search/multi` | 多引擎检索：`q`、`engines`（逗号分隔，可省略）、`kind`、`pack_id`、`role_id`、`limit` |
+| GET/POST | `/api/documents` | 文档列表 / 上传或粘贴文档（TXT/MD/HTML/CSV/JSON/DOCX/PDF） |
+| GET/DELETE | `/api/documents/{id}` | 文档详情（含切片）/ 删除文档 |
+| POST | `/api/search/click` | 记录结果点击 |
+| GET | `/api/search/analytics` | 搜索分析（`days` 默认 7） |
+| GET/POST/DELETE | `/api/search/synonyms` | 同义词管理 |
+| GET/POST/DELETE | `/api/search/extras` | 自定义外部收录管理 |
+| GET/POST/DELETE | `/api/search/pins` | 查询置顶结果管理 |
 | GET | `/api/search/online` | 在线搜索：`q`、`providers`、`limit`、`timeout`、`rewrite`、`summarize` |
 | GET | `/api/connections/overview` | API 接入总览：在线搜索、业务连接、大模型设置、接入端点 |
 | PUT | `/api/connections/online` | 全局启用/关闭在线搜索：`{enabled}` |
@@ -869,4 +876,6 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | DELETE | `/api/connections/business/{cid}` | 删除业务 API 连接 |
 | POST | `/api/connections/business/{cid}/test` | 只读 GET 测试业务 API 连接 |
 
-`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`。`/api/engine/capabilities` 增加 `search_engines` 摘要、`online_search` 与 `business_connections`。`/api/catalog` 外部来源扩到 36 个，收录总数 4,337 条；在线搜索结果不进入本地收录索引，按 `kind=web` 实时返回。
+`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`；2.9.0 增加 `pinned` 与 `kind=document` 结果（链接带 `q`/`chunk`）。`/api/engine/capabilities` 增加 `search_engines` 摘要、`online_search`、`business_connections` 与文档数。`/api/catalog` 外部来源 36 个 + 自定义收录，基础收录 4,337 条 + 文档切片；在线搜索结果不进入本地收录索引，按 `kind=web` 实时返回。
+
+2.9.0 新增表：`documents`、`document_chunks`、`search_events`、`search_synonyms`、`catalog_extras`、`search_pins`；均带 `tenant_id`（`document_chunks` 通过 `document_id` 归属文档）。

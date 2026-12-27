@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = BACKEND_DIR.parent
 DATA_DIR = Path(os.environ.get("ZHIWEN_DATA_DIR", ROOT_DIR / "data"))
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
-APP_VERSION = "2.8.3"
+APP_VERSION = "2.9.0"
 
 
 def _env_int(name: str, default: int) -> int:
@@ -60,6 +60,10 @@ SEARCH_BENCHMARK_PATH = BACKEND_DIR / "app" / "search_benchmark.json"
 PLUGINS_DIR = Path(os.environ.get("ZHIWEN_PLUGINS_DIR", ROOT_DIR / "plugins"))
 UPLOADS_DIR = DATA_DIR / "uploads"
 PLUGIN_DATA_DIR = DATA_DIR / "plugins"
+DOC_MAX_MB = _env_int("ZHIWEN_DOC_MAX_MB", 5)
+DOC_MAX_CHARS = _env_int("ZHIWEN_DOC_MAX_CHARS", 200000)
+DOC_CHUNK_SIZE = _env_int("ZHIWEN_DOC_CHUNK_SIZE", 600)
+DOC_CHUNK_OVERLAP = _env_int("ZHIWEN_DOC_CHUNK_OVERLAP", 80)
 
 # ---- enterprise auth / SSO ----
 AUTH_REQUIRED = _env_bool("ZHIWEN_AUTH_REQUIRED")

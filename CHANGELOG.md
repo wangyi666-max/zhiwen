@@ -2,6 +2,43 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.9.0] - 2026-12-27
+
+本轮回应“继续扩大范围、全方面扩大升级，核心是老师和工程师的对话内容”的要求：围绕最初“通用搜索 + 后台收录 + 结果直达”三条主线，新增文档知识库、搜索运营中心与搜索直达增强。
+
+### 文档知识库
+
+- 新增 `backend/app/documents.py`：支持 TXT / Markdown / HTML / CSV / JSON / DOCX / PDF 上传与粘贴文本；自动提取文本、按 600 字/片（重叠 80 字）切片，写入 `documents` / `document_chunks`。
+- 新增 `kind=document` 收录类型；`knowledge` 引擎扩展为 `knowledge / document / faq`；通用搜索与多引擎检索均可命中文档，同一文档多切片按 `document_id` 去重。
+- 新增文档阅读页 `/#/doc/:id?q=...&chunk=...`：展示元信息、标签、片段、命中高亮与自动定位；结果卡显示「文档」徽标与「查看文档」。
+- 新增 API：`GET/POST /api/documents`、`GET/DELETE /api/documents/{id}`；按租户隔离，删除文档同步删除切片并失效收录缓存。
+- 新增后台「文档知识库」模块 `/#/admin/documents`：上传/粘贴、文档列表、查看/删除、文档数/片段数/总字数统计。
+- 新增依赖 `pypdf>=4.0`；新增配置 `ZHIWEN_DOC_MAX_MB`、`ZHIWEN_DOC_MAX_CHARS`、`ZHIWEN_DOC_CHUNK_SIZE`、`ZHIWEN_DOC_CHUNK_OVERLAP`。
+
+### 搜索运营中心
+
+- 新增 `backend/app/search_ops.py` 与 `search_events` / `search_synonyms` / `catalog_extras` / `search_pins` 表；搜索与点击事件按租户记录。
+- 新增 `GET /api/search/analytics?days=7`：搜索次数、独立查询词、零结果率、点击/CTR、平均耗时、高频搜索词、零结果搜索词、热门点击、按日趋势与最近搜索。
+- 新增同义词管理：`GET/POST /api/search/synonyms`、`DELETE /api/search/synonyms/{id}`；搜索自动扩展召回 token，语义引擎使用扩展查询。
+- 新增自定义外部收录：`GET/POST /api/search/extras`、`DELETE /api/search/extras/{id}`；保存后自动进入 `external` 收录与引擎。
+- 新增查询置顶：`GET/POST /api/search/pins`、`DELETE /api/search/pins/{id}`；命中查询词时置顶结果排在第一位并显示「置顶」徽标。
+- 新增后台「搜索运营」模块 `/#/admin/searchops`：搜索分析 / 同义词 / 自定义收录 / 置顶结果 / 收录索引（按类型/关键词浏览、重建索引）；零结果词支持一键「补收录」。
+- 新增 `POST /api/search/click` 点击追踪；`/api/search/universal` 与 `/api/search/multi` 自动记录搜索事件。
+
+### 搜索直达增强
+
+- 搜索页将 `q / kind / engine` 写入 hash（`/#/search?q=...&kind=...&engine=...`），刷新/分享/前进后退可还原。
+- 结果卡新增「复制直达链接」；结果页新增「复制搜索链接」；首页新增最近搜索（localStorage，最多 8 条，可清除）。
+- 零结果状态新增「去搜索运营补充收录」入口；置顶结果显示「置顶」徽标。
+- 管理后台模块由 16 个扩展为 18 个；`/api/engine/capabilities` 增加文档数、文档知识库与搜索运营入口。
+
+### 测试与验收
+
+- 后端新增 `tests/test_search_ops.py` 9 例；全量 **199 passed + 1 skipped**，覆盖率 **88%（8640 statements / 1030 missed）**。
+- 全链路 E2E **417 项全部通过**（0 failed / 0 skipped）；新增文档上传/搜索/多引擎/删除、同义词、自定义收录、置顶、点击与搜索分析、浏览器文档搜索/阅读/高亮/最近搜索、后台搜索运营/文档知识库、移动端文档页检查；截图新增 `44-document-search.png`、`45-document-viewer.png`、`46-search-ops.png`、`47-admin-documents.png`，共 47 张。
+- 前端 `pnpm build` 通过；GitHub Actions CI 绿色。
+- 未验证项沿用 2.8.3 边界，并新增：扫描 PDF/OCR、超大文档与并发写入、文档级角色权限、搜索分析隐私脱敏与保留期策略。
+
 ## [2.8.3] - 2026-12-27
 
 本轮回应“前后端接口是否完成、UI 怎么样、是否可以企业级交付、是否全方面测试通过”的要求：完成接口契约核对、企业级安全加固、部署与备份能力补齐，并给出交付检查清单。

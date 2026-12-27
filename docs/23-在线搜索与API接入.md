@@ -207,3 +207,12 @@ backend/.venv/Scripts/python.exe scripts/e2e_verify.py
 - 业务 API 连接器 SSRF 防护：默认拦截 localhost/RFC1918/链路本地/CGNAT/IPv6 回环与 ULA；重定向逐跳校验；`ZHIWEN_CONNECTOR_ALLOW_PRIVATE` / `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 显式放行。
 - 新增 `X-Request-ID`；Dockerfile/docker-compose/备份脚本/企业级交付检查清单。
 - 验收：后端 190 passed + 1 skipped、覆盖率 88%（8035/986）；E2E 383 项全部通过；截图 43 张刷新。
+
+---
+
+## 12. 2.9.0 增补：文档知识库与搜索运营 API
+
+- 新增文档知识库 API：`GET/POST /api/documents`、`GET/DELETE /api/documents/{id}`；支持 TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传与粘贴文本，自动切片进入收录索引，按租户隔离。
+- 新增搜索运营 API：`POST /api/search/click`、`GET /api/search/analytics`、`GET/POST/DELETE /api/search/synonyms`、`GET/POST/DELETE /api/search/extras`、`GET/POST/DELETE /api/search/pins`。
+- 搜索页与 API 接入窗口保持独立：在线搜索提供方仍由 `/#/apis` 管理；文档知识库与搜索运营由 `/#/admin/documents`、`/#/admin/searchops` 管理。
+- 验收：后端 199 passed + 1 skipped、覆盖率 88%（8640/1030）；E2E 417 项全部通过；截图新增 `44-document-search.png`、`45-document-viewer.png`、`46-search-ops.png`、`47-admin-documents.png`，共 47 张；详见 [26-文档知识库与搜索运营](26-文档知识库与搜索运营.md)。

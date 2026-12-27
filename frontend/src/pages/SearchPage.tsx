@@ -1,22 +1,49 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, BarChart3, BookOpen, Building2, Code2, Compass, Cpu, Database, ExternalLink, Factory,
-  Globe, GraduationCap, HeartPulse, HelpCircle, Home, Landmark, Layers, Leaf, MapPin, Plug,
+  ArrowRight, BarChart3, BookOpen, Building2, Clock, Code2, Compass, Cpu, Database, ExternalLink, Factory,
+  FileText, Globe, GraduationCap, HeartPulse, HelpCircle, Home, Landmark, Layers, Leaf, Link2, MapPin, Pin, Plug,
   Search, Settings2, ShieldCheck, ShoppingBag, Store, Truck, Utensils, Wrench, X, Zap,
 } from 'lucide-react';
 import { api } from '../api';
+import { toast } from '../components/ui';
 import type { CatalogOverview, CatalogResult, Role, SearchEngine } from '../types';
 
-function readHashQuery(): string {
+function readHashState(): { q: string; kind: string; engine: string } {
   const h = window.location.hash.replace(/^#/, '');
   const idx = h.indexOf('?');
-  if (idx < 0) return '';
-  return new URLSearchParams(h.slice(idx + 1)).get('q') || '';
+  if (idx < 0) return { q: '', kind: '', engine: '' };
+  const p = new URLSearchParams(h.slice(idx + 1));
+  return { q: p.get('q') || '', kind: p.get('kind') || '', engine: p.get('engine') || '' };
 }
 
-function writeHashQuery(q: string) {
-  const next = q ? `#/search?q=${encodeURIComponent(q)}` : '#/search';
-  window.history.replaceState(null, '', next);
+function writeHashState(q: string, kind: string, engine: string) {
+  if (!q) {
+    window.history.replaceState(null, '', '#/search');
+    return;
+  }
+  const p = new URLSearchParams({ q });
+  if (kind) p.set('kind', kind);
+  if (engine) p.set('engine', engine);
+  window.history.replaceState(null, '', `#/search?${p.toString()}`);
+}
+
+const RECENT_KEY = 'zw_recent_searches';
+
+function loadRecent(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(q: string): string[] {
+  const clean = q.trim();
+  if (!clean) return loadRecent();
+  const next = [clean, ...loadRecent().filter((x) => x !== clean)].slice(0, 8);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  return next;
 }
 
 function kindIcon(kind: string) {
@@ -26,6 +53,7 @@ function kindIcon(kind: string) {
     case 'dimension': return <Layers size={16} />;
     case 'entity': return <Building2 size={16} />;
     case 'knowledge': return <BookOpen size={16} />;
+    case 'document': return <FileText size={16} />;
     case 'faq': return <HelpCircle size={16} />;
     case 'api': return <Wrench size={16} />;
     case 'module': return <BarChart3 size={16} />;
@@ -56,6 +84,7 @@ function scenarioIcon(category: string) {
 
 function actionLabel(item: CatalogResult): string {
   if (item.kind === 'web') return '打开网页';
+  if (item.kind === 'document') return '查看文档';
   if (item.link_type === 'external') return '打开外链';
   if (item.action === 'ask') return '去问数';
   if (item.action === 'open') return '打开档案';
@@ -65,14 +94,14 @@ function actionLabel(item: CatalogResult): string {
 
 function kindLabel(kind: string) {
   const map: Record<string, string> = {
-    scenario: '场景', metric: '指标', dimension: '维度', entity: '实体', knowledge: '知识',
+    scenario: '场景', metric: '指标', dimension: '维度', entity: '实体', knowledge: '知识', document: '文档',
     faq: 'FAQ', api: '接口', module: '功能', submodule: '子模块', example: '问法', external: '外部', web: '互联网',
   };
   return map[kind] || kind;
 }
 
-function ResultCard({ item, onOpen, engineNames }: { item: CatalogResult; onOpen: () => void; engineNames: Record<string, string> }) {
-  const matched = (item as any).matched_engines as string[] | undefined;
+function ResultCard({ item, onOpen, onCopy, engineNames }: { item: CatalogResult; onOpen: () => void; onCopy: () => void; engineNames: Record<string, string> }) {
+  const matched = item.matched_engines;
   const seenTags = new Set<string>();
   const tags = (item.tags || []).filter((t) => {
     if (!t || t === item.kind_label || t === item.scenario || t === item.category) return false;
@@ -82,7 +111,7 @@ function ResultCard({ item, onOpen, engineNames }: { item: CatalogResult; onOpen
     return true;
   }).slice(0, 4);
   return (
-    <div className={`search-result-card kind-${item.kind}`} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
+    <div className={`search-result-card kind-${item.kind}`} data-kind={item.kind} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
       <div className="search-result-icon">{kindIcon(item.kind)}</div>
       <div className="search-result-body">
         <div className="search-result-top">
@@ -94,13 +123,19 @@ function ResultCard({ item, onOpen, engineNames }: { item: CatalogResult; onOpen
         <div className="search-result-snippet">{item.snippet}</div>
         <div className="search-result-meta">
           <span className={`search-kind-badge kind-${item.kind}`}>{item.kind_label}</span>
+          {item.pinned && <span className="search-pin-badge"><Pin size={11} /> 置顶</span>}
           {matched?.map((id) => <span className="search-engine-badge" key={id}>{engineNames[id] || id}</span>)}
           {tags.map((t) => <span className="tag gray" key={t}>{t}</span>)}
         </div>
       </div>
-      <button className="search-result-action" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
-        {actionLabel(item)} {item.link_type === 'external' ? <ExternalLink size={13} /> : <ArrowRight size={13} />}
-      </button>
+      <div className="search-result-actions">
+        <button className="search-result-copy" title="复制直达链接" aria-label="复制直达链接" onClick={(e) => { e.stopPropagation(); onCopy(); }}>
+          <Link2 size={14} />
+        </button>
+        <button className="search-result-action" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+          {actionLabel(item)} {item.link_type === 'external' ? <ExternalLink size={13} /> : <ArrowRight size={13} />}
+        </button>
+      </div>
     </div>
   );
 }
@@ -122,11 +157,12 @@ export default function SearchPage({
   onNavigate: (path: string) => void;
   llmReady?: boolean;
 }) {
-  const initialQ = useMemo(readHashQuery, []);
-  const [query, setQuery] = useState(initialQ);
-  const [submitted, setSubmitted] = useState(initialQ);
-  const [kind, setKind] = useState('');
-  const [engine, setEngine] = useState('');
+  const initial = useMemo(readHashState, []);
+  const [query, setQuery] = useState(initial.q);
+  const [submitted, setSubmitted] = useState(initial.q);
+  const [kind, setKind] = useState(initial.kind);
+  const [engine, setEngine] = useState(initial.engine);
+  const [recent, setRecent] = useState<string[]>(() => loadRecent());
   const [engines, setEngines] = useState<SearchEngine[]>([]);
   const [results, setResults] = useState<CatalogResult[]>([]);
   const [total, setTotal] = useState(0);
@@ -139,6 +175,10 @@ export default function SearchPage({
   const [showSuggest, setShowSuggest] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    writeHashState(submitted, kind, engine);
+  }, [submitted, kind, engine]);
 
   useEffect(() => {
     api.get<CatalogOverview>('/api/catalog').then(setOverview).catch(() => {});
@@ -202,13 +242,41 @@ export default function SearchPage({
     setSubmitted(q);
     setKind('');
     setShowSuggest(false);
-    writeHashQuery(q);
+    if (q) setRecent(saveRecent(q));
   };
 
   const reset = () => {
     setQuery(''); setSubmitted(''); setKind(''); setEngine(''); setResults([]); setTotal(0); setGroups({}); setEngineStats({});
-    writeHashQuery('');
     inputRef.current?.focus();
+  };
+
+  const openItem = (item: CatalogResult) => {
+    if (submitted.trim()) {
+      api.post('/api/search/click', {
+        query: submitted.trim(), entry_id: item.id, kind: item.kind, title: item.title, link: item.link,
+      }).catch(() => {});
+    }
+    onOpenResult(item);
+  };
+
+  const copyLink = async (item: CatalogResult) => {
+    const raw = item.link || '';
+    const url = raw.startsWith('http') ? raw : window.location.origin + (raw.startsWith('/') ? raw : '/' + raw);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('已复制直达链接');
+    } catch {
+      toast('复制失败，请手动复制链接', 'error');
+    }
+  };
+
+  const copySearchLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast('已复制搜索链接');
+    } catch {
+      toast('复制失败，请手动复制地址栏链接', 'error');
+    }
   };
 
   const engineNames = useMemo(() => Object.fromEntries(engines.map((e) => [e.id, e.name])), [engines]);
@@ -218,8 +286,8 @@ export default function SearchPage({
     { label: '业务场景', value: stats.scenarios, hint: '4 内置 + 9 目录插件' },
     { label: '指标', value: stats.metrics, hint: '语义层指标' },
     { label: '实体档案', value: stats.entities, hint: '医院/学校/景区/门店等' },
-    { label: '知识问答', value: stats.knowledge, hint: '知识 + FAQ' },
-    { label: '检索引擎', value: engines.length || 8, hint: '可插拔、并行召回' },
+    { label: '知识文档', value: stats.knowledge + Math.max(stats.documents || 0, stats.by_kind?.document || 0), hint: '知识 + FAQ + 文档' },
+    { label: '检索引擎', value: engines.length || 9, hint: '可插拔、并行召回' },
     { label: '收录条目', value: stats.total_entries, hint: '全部可搜索、可跳转' },
   ] : [];
 
@@ -305,7 +373,7 @@ export default function SearchPage({
           <>
             <section className="search-hero">
               <h1>智问搜索</h1>
-              <p>一个搜索框，背后是 {engines.length || 9} 个可插拔检索引擎与 {stats ? stats.total_entries.toLocaleString('zh-CN') : '4,337'} 条收录，并实时连接互联网搜索。指标、档案、知识、接口、外部来源和网页结果，搜到即直达。</p>
+              <p>一个搜索框，背后是 {engines.length || 9} 个可插拔检索引擎与 {stats ? stats.total_entries.toLocaleString('zh-CN') : '4,300+'} 条收录，并实时连接互联网搜索。指标、档案、知识、文档、接口、外部来源和网页结果，搜到即直达。</p>
               {searchBox}
               {engineChips}
               <div className="search-hot">
@@ -314,6 +382,15 @@ export default function SearchPage({
                   <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
                 )) : [0, 1, 2, 3, 4].map((i) => <span key={i} className="hot-chip hot-skeleton" aria-hidden="true" />)}
               </div>
+              {recent.length > 0 && (
+                <div className="search-hot search-recent">
+                  <span className="hot-label"><Clock size={12} /> 最近搜索</span>
+                  {recent.map((q) => (
+                    <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
+                  ))}
+                  <button className="search-recent-clear" onClick={() => { localStorage.removeItem(RECENT_KEY); setRecent([]); }}>清除</button>
+                </div>
+              )}
             </section>
 
             <section className="search-stats">
@@ -382,7 +459,7 @@ export default function SearchPage({
               </div>
               <div className="search-external-grid">
                 {(overview?.external_sources || []).map((ext) => (
-                  <button className="search-external-card" key={ext.id} onClick={() => onOpenResult(ext)}>
+                  <button className="search-external-card" key={ext.id} onClick={() => openItem(ext)}>
                     <div className="search-external-top">
                       <span className="search-external-icon"><Globe size={15} /></span>
                       <span className="search-external-cat">{ext.category}</span>
@@ -433,7 +510,10 @@ export default function SearchPage({
                 <strong>“{submitted}”</strong> 的搜索结果
                 <span className="muted"> 共 {total} 条 · {tookMs} ms</span>
               </div>
-              <button className="btn sm ghost" onClick={reset}>返回首页</button>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn sm ghost" onClick={copySearchLink}><Link2 size={13} /> 复制搜索链接</button>
+                <button className="btn sm ghost" onClick={reset}>返回首页</button>
+              </div>
             </div>
             {engineChips}
             <div className="search-kind-tabs">
@@ -464,11 +544,14 @@ export default function SearchPage({
             {loading && <div className="empty">正在搜索收录索引…</div>}
             {error && <div className="refused-card">{error}</div>}
             {!loading && !error && results.length === 0 && (
-              <div className="empty">没有找到匹配结果。试试更短的关键词，或切回融合全部引擎。</div>
+              <div className="empty search-zero">
+                <div>没有找到匹配结果。试试更短的关键词，或切回融合全部引擎。</div>
+                <button className="btn sm" onClick={() => onNavigate('/admin/searchops')}>去搜索运营补充收录</button>
+              </div>
             )}
             <div className="search-result-list">
               {results.map((item, i) => (
-                <ResultCard key={`${item.id}-${i}`} item={item} onOpen={() => onOpenResult(item)} engineNames={engineNames} />
+                <ResultCard key={`${item.id}-${i}`} item={item} onOpen={() => openItem(item)} onCopy={() => copyLink(item)} engineNames={engineNames} />
               ))}
             </div>
           </section>

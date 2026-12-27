@@ -1,6 +1,6 @@
-# E2E 截图索引（2.8.3）
+# E2E 截图索引（2.9.0）
 
-> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 43 张。2.8.3 企业级交付加固未改 UI，截图沿用 2.8.2 全站 UI 优化后的版本：搜索首页 3×3 引擎网格与热门搜索、API 接入窗口未配置模型提示、移动端顶栏角色选择、管理后台移动端导航、写操作/JimuReport 表格样式等均按新 UI 刷新。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
+> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 47 张。2.9.0 新增文档搜索/文档阅读、搜索运营、文档知识库 4 张截图，并刷新搜索首页/结果页/后台等既有截图：搜索首页 3×3 引擎网格与热门搜索、API 接入窗口、移动端顶栏角色选择、管理后台 18 模块导航、写操作/JimuReport 表格样式等均按新 UI 刷新。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
 > 运行产物输出到 `data/e2e-screenshots/`（不入库），本目录为归档副本。
 
 ## 01-chat-home
@@ -41,7 +41,7 @@
 
 ## 07-admin-overview
 
-管理后台总览（16 个模块）
+管理后台总览（18 个模块）
 
 ![07-admin-overview](07-admin-overview.png)
 
@@ -263,3 +263,27 @@ API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大�
 在线搜索「互联网」tab：Wikipedia / GitHub 实时结果，展示来源提供方、摘要与「打开网页」链接。
 
 ![43-online-web-results](43-online-web-results.png)
+
+## 44-document-search
+
+文档知识库搜索结果：搜索「E2E 知识文档」命中 `kind=document` 条目，结果卡显示「文档」徽标、「查看文档」与复制直达链接按钮。
+
+![44-document-search](44-document-search.png)
+
+## 45-document-viewer
+
+文档阅读页 `/#/doc/:id?q=...&chunk=...`：展示文档元信息、标签、片段与命中高亮，支持复制链接与返回搜索。
+
+![45-document-viewer](45-document-viewer.png)
+
+## 46-search-ops
+
+管理后台「搜索运营」：搜索分析 / 同义词 / 自定义收录 / 置顶结果 / 收录索引五个页签；截图展示收录索引浏览、类型筛选、关键词查询与重建索引。
+
+![46-search-ops](46-search-ops.png)
+
+## 47-admin-documents
+
+管理后台「文档知识库」：上传/粘贴文档、文档数/片段数/总字数统计与已收录文档列表（查看/删除）。
+
+![47-admin-documents](47-admin-documents.png)

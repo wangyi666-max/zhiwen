@@ -25,12 +25,13 @@ flowchart TB
   subgraph Access["① 接入与交互层"]
     A1["智能搜索工作台 /chat"]
     A2["场景中心 /scenarios（13 场景）"]
-    A3["管理后台 /admin（16 模块）"]
+    A3["管理后台 /admin（18 模块）"]
     A4["示例宿主：监管大屏 / 子模块"]
     A5["企业嵌入 SDK + iframe + postMessage"]
     A6["开放 REST API /api/ask /api/search"]
     A7["只读 MCP /mcp（HTTP / SSE / stdio）"]
     A8["写操作 Action 网关 /actions"]
+    A9["文档知识库 /doc/:id · 搜索运营 /admin/searchops"]
   end
 
   subgraph Dialog["② 对话与综合搜索层（确定性规则）"]
@@ -222,14 +223,14 @@ zhiwen/
 │  │  ├─ online_search.py    在线搜索提供方（Wikipedia/GitHub/DuckDuckGo/SearXNG/Tavily/Brave/Serper）
 │  │  ├─ connections.py      业务系统 API 连接器（只读 GET）
 │  │  └─ report.py           Markdown 报告导出
-│  └─ tests/                 191 个 pytest 用例（190 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
+│  └─ tests/                 200 个 pytest 用例（199 passed + 1 skipped；含真实 PostgreSQL/MySQL 条件用例）
 ├─ frontend/
 │  ├─ src/pages/             工作台 / 大屏 / 后台 / 子模块 / 架构 / Action / JimuReport
 │  ├─ src/admin/             后台配置与运营模块
 │  └─ public/                zhiwen-embed.js、embed-demo.html
 ├─ plugins/                  目录插件（9 个：energy / healthcare / education / tourism / agriculture / logistics / community / restaurant / ecommerce）
 ├─ scripts/                  启动/重置、E2E、压测、mock OIDC/SAML/JimuReport、MCP stdio
-├─ docs/                     00–23 文档 + 30 张历史截图 + 43 张 E2E 截图
+├─ docs/                     00–26 文档 + 30 张历史截图 + 47 张 E2E 截图
 ├─ data/                     运行时数据库（*.db 不入库）
 └─ .github/                  CI、Issue/PR 模板
 ```
@@ -265,7 +266,7 @@ zhiwen/
 
 ## 10. 当前完成度与边界
 
-**已完成并验证**：多引擎通用搜索（9 个可插拔检索引擎 + 4,337 条收录 + 36 个外部来源 + 7 个在线搜索提供方，结果直达档案/问数/外链）、`/#/engines` 检索引擎架构页、`/#/apis` API 接入窗口、业务系统 API 连接器、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、综合搜索/对话层、五条回答路径、管理后台 16 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（383 项全部通过）。
+**已完成并验证**：多引擎通用搜索（9 个可插拔检索引擎 + 4,337 条基础收录 + 文档知识库 + 36 个外部来源 + 7 个在线搜索提供方，结果直达档案/问数/文档/外链）、`/#/engines` 检索引擎架构页、`/#/apis` API 接入窗口、业务系统 API 连接器、13 个业务场景（4 内置 + 9 目录插件）、场景中心、插件安装/启停/卸载/重载、通用子模块运行时与子模块中心、CSV/JSON 数据接入自动建模、文档知识库、搜索运营中心、综合搜索/对话层、五条回答路径、管理后台 18 模块、配置包生命周期、评测体系（160 题场景基准 + 搜索 16 题）、嵌入 SDK/令牌/跨域 iframe、SSO OIDC/SAML、多租户、MCP OAuth/SSE/stdio、Action 网关、真实 PostgreSQL/MariaDB、真实 HTTP 业务 API、JimuReport 并排（模拟报表服务）、200 请求/20 并发压测、390×844 移动端、Chrome/Edge E2E（417 项全部通过）。
 
 **仍需外部环境或试点数据**：真实达梦数据库实例与 `dmPython` 驱动；真实 JimuReport Java/MySQL 部署；真实企业 IdP（Keycloak/ADFS/Azure AD）；Firefox/Safari 回归；生产 HTTPS/限流/日志平台；真实客户数据与 50–100 题闭卷评测；真实 LLM 全量基准（当前真实 LLM 已通过连接、受控 Text2SQL、交易拒答 E2E）。
 
@@ -273,7 +274,7 @@ zhiwen/
 
 ## 11. 汇报时三句话怎么讲
 
-1. **能跑**：多引擎通用搜索（含互联网搜索）+ 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 383 项全部通过（真实 LLM 另测）。
+1. **能跑**：多引擎通用搜索（含互联网搜索）+ 文档知识库 + 13 个业务场景（4 内置 + 9 目录插件）、160 题闭卷基准全部 100%，全链路 E2E 417 项全部通过（真实 LLM 另测）。
 2. **能管**：独立后台管配置、权限、评测、审计、缺口闭环；插件可安装/启停/卸载，配置包可导入导出、快照回滚。
 3. **能复制**：引擎不懂业务，换配置包、放插件或上传 CSV/JSON 就换行业；可嵌入宿主、开放 API、只读 MCP，写操作走独立 Action 网关。
 
@@ -289,7 +290,8 @@ zhiwen/
 - [docs/09-评测与验收方案.md](docs/09-评测与验收方案.md)：基准、E2E 与现场闭卷评测流程
 - [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)：插件清单、目录插件、通用子模块与数据接入
 - [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)：同行竞品研究、能力对标与后续路线
-- [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)：通用搜索首页、4,337 条收录索引与结果直达链接
+- [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)：通用搜索首页、4,337 条基础收录 + 文档知识库与结果直达链接
+- [docs/26-文档知识库与搜索运营.md](docs/26-文档知识库与搜索运营.md)：文档上传/切片/全文检索/原文高亮、搜索分析/零结果词/同义词/自定义收录/置顶/索引管理
 - [docs/22-多引擎检索架构.md](docs/22-多引擎检索架构.md)：9 个可插拔检索引擎、融合排序、`/#/engines` 架构页与 36 个外部来源
 - [docs/23-在线搜索与API接入.md](docs/23-在线搜索与API接入.md)：7 个在线搜索提供方、`/#/apis` API 接入窗口、业务系统 API 连接器与外部窗口/iframe/OpenAPI/MCP/嵌入 SDK
 
@@ -355,3 +357,14 @@ zhiwen/
 - **可观测性**：`X-Request-ID` 响应头（透传或自动生成）。
 - **部署与备份**：新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`scripts/backup_data.py`、`docs/25-企业级交付与部署检查清单.md`。
 - **验收**：后端 190 passed + 1 skipped、覆盖率 88%（8035/986）；E2E 383 项全部通过；前端 `pnpm build` 通过；`docker compose config` 校验通过。
+
+---
+
+## 19. 2.9.0 架构增补：文档知识库、搜索运营与直达增强
+
+- **文档知识库**：新增 `documents.py` 与 `documents` / `document_chunks` 表；支持 TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传与粘贴文本；提取文本、切片（600 字/片、重叠 80 字）后由 `catalog.py` 生成 `kind=document` 收录条目；`knowledge` 引擎扩展为 `knowledge / document / faq`；同一文档多切片按 `document_id` 去重；结果链接带 `q` 与 `chunk` 直达 `/#/doc/:id` 高亮原文。
+- **搜索运营**：新增 `search_ops.py` 与 `search_events` / `search_synonyms` / `catalog_extras` / `search_pins` 表；`/api/search/analytics` 聚合搜索/点击指标；同义词扩展召回 token；自定义外部收录进入 `external` 引擎；查询置顶以 `pinned=true` 排在融合结果第一位；`/api/search/click` 记录点击。
+- **直达增强**：`SearchPage.tsx` 将 `q/kind/engine` 写入 hash，新增复制直达链接、复制搜索链接、最近搜索、置顶徽标与零结果补收录入口；新增 `DocumentPage.tsx` 文档阅读页。
+- **后台**：新增 `admin/Documents.tsx` 与 `admin/SearchOps.tsx`，管理后台 16 → 18 模块；`/api/engine/capabilities` 增加文档数、文档知识库与搜索运营入口。
+- **配置**：`config.py` 增加 `ZHIWEN_DOC_MAX_MB`、`ZHIWEN_DOC_MAX_CHARS`、`ZHIWEN_DOC_CHUNK_SIZE`、`ZHIWEN_DOC_CHUNK_OVERLAP`；`requirements.txt` 增加 `pypdf>=4.0`。
+- **验收**：后端 199 passed + 1 skipped、覆盖率 88%（8640/1030）；E2E 417 项全部通过；前端 `pnpm build` 通过；截图新增 `44-document-search.png`、`45-document-viewer.png`、`46-search-ops.png`、`47-admin-documents.png`，共 47 张。
