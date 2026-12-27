@@ -88,6 +88,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const page = document.querySelector('.page') as HTMLElement | null;
+    if (page) page.scrollTop = 0;
+    const chat = document.querySelector('.chat-scroll') as HTMLElement | null;
+    if (chat) chat.scrollTop = 0;
+  }, [route]);
+
+  useEffect(() => {
     if (!embed.enabled) {
       setEmbedAuth('ok');
       return;
@@ -436,39 +443,39 @@ export default function App() {
           </div>
         </div>
         <div className="nav-section">工作区</div>
-        <button className={`nav-item ${route.startsWith('/search') ? 'active' : ''}`} onClick={() => navigate('/search')}>
+        <button className={`nav-item ${route.startsWith('/search') ? 'active' : ''}`} onClick={() => navigate('/search')} title="通用搜索" aria-label="通用搜索">
           <Search size={17} /> <span>通用搜索</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/engines') ? 'active' : ''}`} onClick={() => navigate('/engines')}>
+        <button className={`nav-item ${route.startsWith('/engines') ? 'active' : ''}`} onClick={() => navigate('/engines')} title="检索引擎" aria-label="检索引擎">
           <Layers size={17} /> <span>检索引擎</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')}>
+        <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')} title="智能搜索" aria-label="智能搜索">
           <Search size={17} /> <span>智能搜索</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/scenarios') ? 'active' : ''}`} onClick={() => navigate('/scenarios')}>
+        <button className={`nav-item ${route.startsWith('/scenarios') ? 'active' : ''}`} onClick={() => navigate('/scenarios')} title="场景中心" aria-label="场景中心">
           <Compass size={17} /> <span>场景中心</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/submodules') ? 'active' : ''}`} onClick={() => navigate('/submodules')}>
+        <button className={`nav-item ${route.startsWith('/submodules') ? 'active' : ''}`} onClick={() => navigate('/submodules')} title="子模块中心" aria-label="子模块中心">
           <Layers size={17} /> <span>子模块中心</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/dashboard') ? 'active' : ''}`} onClick={() => navigate('/dashboard')}>
+        <button className={`nav-item ${route.startsWith('/dashboard') ? 'active' : ''}`} onClick={() => navigate('/dashboard')} title="示例宿主 · 监管大屏" aria-label="示例宿主 · 监管大屏">
           <LayoutDashboard size={17} /> <span>示例宿主 · 监管大屏</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/admin') ? 'active' : ''}`} onClick={() => navigate('/admin')}>
+        <button className={`nav-item ${route.startsWith('/admin') ? 'active' : ''}`} onClick={() => navigate('/admin')} title="管理后台" aria-label="管理后台">
           <Boxes size={17} /> <span>管理后台</span>
         </button>
         <div className="nav-section">企业集成</div>
-        <button className={`nav-item ${route.startsWith('/apis') ? 'active' : ''}`} onClick={() => navigate('/apis')}>
+        <button className={`nav-item ${route.startsWith('/apis') ? 'active' : ''}`} onClick={() => navigate('/apis')} title="API 接入" aria-label="API 接入">
           <Plug size={17} /> <span>API 接入</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/actions') ? 'active' : ''}`} onClick={() => navigate('/actions')}>
+        <button className={`nav-item ${route.startsWith('/actions') ? 'active' : ''}`} onClick={() => navigate('/actions')} title="写操作网关" aria-label="写操作网关">
           <ShieldAlert size={17} /> <span>写操作网关</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/jimu') ? 'active' : ''}`} onClick={() => navigate('/jimu')}>
+        <button className={`nav-item ${route.startsWith('/jimu') ? 'active' : ''}`} onClick={() => navigate('/jimu')} title="报表并排（JimuReport）" aria-label="报表并排（JimuReport）">
           <FileBarChart size={17} /> <span>报表并排（JimuReport）</span>
         </button>
         <div className="nav-section">方案</div>
-        <button className={`nav-item ${route.startsWith('/arch') ? 'active' : ''}`} onClick={() => navigate('/arch')}>
+        <button className={`nav-item ${route.startsWith('/arch') ? 'active' : ''}`} onClick={() => navigate('/arch')} title="方案架构" aria-label="方案架构">
           <BarChart3 size={17} /> <span>方案架构</span>
         </button>
         <div className="sidebar-spacer" />
@@ -543,6 +550,15 @@ export default function App() {
               ))}
               {!packs.length && <option value={activePackId}>{activePackName}</option>}
             </select>
+            {ssoLocked ? (
+              <span className="topbar-role-static">{currentRole?.name || roleId}</span>
+            ) : (
+              <select className="role-select topbar-role-select" value={roleId} onChange={(e) => changeRole(e.target.value)} title="当前数据权限角色">
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            )}
             <span className="pill">{currentRole?.name || roleId}</span>
             <span className={`pill ${llmReady ? 'ok' : 'warn'}`}>{llmReady ? 'LLM 已配置' : '离线模式'}</span>
             <button className="btn sm ghost" onClick={() => navigate('/admin/settings')} title="模型设置"><Settings2 size={15} /></button>

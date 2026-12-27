@@ -274,7 +274,7 @@ export default function ApiHubPage({
         <section className="api-hub-status-strip">
           <div className="api-hub-status"><div className="label">在线搜索</div><div className={`value ${overview?.online.enabled ? 'ok' : 'warn'}`}>{overview?.online.enabled ? '已启用' : '未启用'}</div><div className="hint">Wikipedia / GitHub / DuckDuckGo 默认可用</div></div>
           <div className="api-hub-status"><div className="label">可用提供方</div><div className="value">{readyCount}<span> / {webProviders.length}</span></div><div className="hint">SearXNG 可自建，Tavily / Brave / Serper 填 Key 即用</div></div>
-          <div className="api-hub-status"><div className="label">大模型 API</div><div className={`value ${overview?.llm.available ? 'ok' : 'warn'}`}>{overview?.llm.available ? '已配置' : '未配置'}</div><div className="hint">{overview?.llm.model || '未设置模型'}</div></div>
+          <div className="api-hub-status"><div className="label">大模型 API</div><div className={`value ${overview?.llm.available ? 'ok' : 'warn'}`}>{overview?.llm.available ? '已配置' : '未配置'}</div><div className="hint">{overview?.llm.available ? overview.llm.model : '未设置模型'}</div></div>
           <div className="api-hub-status"><div className="label">业务系统 API</div><div className="value">{overview?.business.total ?? 0}<span> 个</span></div><div className="hint">已启用 {overview?.business.enabled ?? 0} 个 · 只读 GET 测试</div></div>
         </section>
 

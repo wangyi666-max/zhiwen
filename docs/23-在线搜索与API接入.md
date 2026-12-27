@@ -143,7 +143,7 @@
 - **后端测试**：`183 passed + 1 skipped`；覆盖率 `88%（7940 statements / 965 missed）`。新增 `tests/test_online_search.py` 9 例（提供方列表与 Key 脱敏、在线搜索关闭、结果交错与去重、在线搜索 API 与 `web` 引擎、业务连接 CRUD 与 `api` 引擎、连接总览与提供方更新）；`tests/test_retrieval_engines.py` 更新为 9 引擎（`web` 离线/条目 0、capabilities 9）。
 - **真实联网验证**：本地调用 `online_search.search_web('西安 人工智能')` 约 1.8 秒，Wikipedia 3 条、GitHub 2 条保留；`西安市第一医院` Wikipedia 5 条、GitHub 跳过；`2026年各年级的平均分` Wikipedia 2 条弱相关保留。本地 API `/api/search/online?q=西安 人工智能&limit=4` 返回 4 条、约 1.8 秒；`/api/search/multi?q=西安市第一医院` 返回 21 条且实体第一；`/api/search/multi?q=2026年各年级的平均分` 返回 35 条且指标第一、示例在 web 前。
 - **大模型 API**：本地 `data/app.db` 的 OpenAI 兼容配置 `test_connection` 成功（延迟约 20 秒）；本轮未做真实 LLM 改写/摘要与全量基准，`rewrite` / `summarize` 为可选能力，失败自动回退。
-- **全链路 E2E**：`372 项全部通过`（隔离临时库 + 真实 HTTP + 无头 Chrome；`ZHIWEN_ONLINE_SEARCH=1`）。新增在线搜索 API、连接总览、业务 API 创建/搜索/删除、浏览器在线搜索结果、API 接入窗口 7 个提供方卡与状态条检查；截图新增 `41-online-search.png`、`42-api-hub.png`、`43-online-web-results.png`，E2E 截图共 `43` 张。
+- **全链路 E2E**：`378 项全部通过`（隔离临时库 + 真实 HTTP + 无头 Chrome；`ZHIWEN_ONLINE_SEARCH=1`；2.8.1 新增 6 项 UI 回归）。新增在线搜索 API、连接总览、业务 API 创建/搜索/删除、浏览器在线搜索结果、API 接入窗口 7 个提供方卡与状态条检查；截图新增 `41-online-search.png`、`42-api-hub.png`、`43-online-web-results.png`，E2E 截图共 `43` 张。
 - **前端**：`pnpm build` 通过；搜索页 9 张引擎卡、10 个 chips、在线搜索状态 pill；API 接入窗口 7 个提供方卡、状态条与 4 个接入方式卡，无 console error。
 - **CI**：推送后 GitHub Actions 后端测试 + 基准 + 前端构建通过。
 
@@ -182,3 +182,11 @@ backend/.venv/Scripts/python.exe scripts/e2e_verify.py
 ```
 
 浏览器入口：`http://127.0.0.1:8000/#/search`（通用搜索）、`http://127.0.0.1:8000/#/engines`（9 引擎架构）、`http://127.0.0.1:8000/#/apis`（API 接入窗口）。
+
+---
+
+## 9. 2.8.1 增补：API 接入窗口 UI 优化
+
+- 大模型未配置时状态条显示“未设置模型”，不再显示默认模型名。
+- 移动端顶栏紧凑排列（窄屏自动换行）、隐藏状态 pill、显示角色选择；API 接入窗口在 390px 下无横向溢出。
+- 验收：后端 183 passed + 1 skipped、覆盖率 88%（7940/965）；E2E 378 项全部通过；截图 43 张刷新。

@@ -220,6 +220,10 @@ export default function ChatPage({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if (!messages.length && !pendingQuestion) {
+      el.scrollTo({ top: 0 });
+      return;
+    }
     const nodes = el.querySelectorAll('.msg-ai');
     const last = nodes[nodes.length - 1] as HTMLElement | undefined;
     if (last && last.offsetHeight > el.clientHeight - 120) {

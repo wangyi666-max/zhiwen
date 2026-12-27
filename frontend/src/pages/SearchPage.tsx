@@ -73,6 +73,14 @@ function kindLabel(kind: string) {
 
 function ResultCard({ item, onOpen, engineNames }: { item: CatalogResult; onOpen: () => void; engineNames: Record<string, string> }) {
   const matched = (item as any).matched_engines as string[] | undefined;
+  const seenTags = new Set<string>();
+  const tags = (item.tags || []).filter((t) => {
+    if (!t || t === item.kind_label || t === item.scenario || t === item.category) return false;
+    if (matched?.some((id) => (engineNames[id] || id) === t)) return false;
+    if (seenTags.has(t)) return false;
+    seenTags.add(t);
+    return true;
+  }).slice(0, 4);
   return (
     <div className={`search-result-card kind-${item.kind}`} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
       <div className="search-result-icon">{kindIcon(item.kind)}</div>
@@ -87,7 +95,7 @@ function ResultCard({ item, onOpen, engineNames }: { item: CatalogResult; onOpen
         <div className="search-result-meta">
           <span className={`search-kind-badge kind-${item.kind}`}>{item.kind_label}</span>
           {matched?.map((id) => <span className="search-engine-badge" key={id}>{engineNames[id] || id}</span>)}
-          {(item.tags || []).slice(0, 4).map((t) => <span className="tag gray" key={t}>{t}</span>)}
+          {tags.map((t) => <span className="tag gray" key={t}>{t}</span>)}
         </div>
       </div>
       <button className="search-result-action" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
@@ -302,9 +310,9 @@ export default function SearchPage({
               {engineChips}
               <div className="search-hot">
                 <span className="hot-label">热门搜索</span>
-                {(overview?.hot_queries || []).slice(0, 10).map((q) => (
+                {overview ? (overview.hot_queries || []).slice(0, 10).map((q) => (
                   <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
-                ))}
+                )) : [0, 1, 2, 3, 4].map((i) => <span key={i} className="hot-chip hot-skeleton" aria-hidden="true" />)}
               </div>
             </section>
 
