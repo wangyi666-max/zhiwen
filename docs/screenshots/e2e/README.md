@@ -1,6 +1,6 @@
-# E2E 截图索引（2.9.0）
+# E2E 截图索引（2.10.0）
 
-> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 47 张。2.9.0 新增文档搜索/文档阅读、搜索运营、文档知识库 4 张截图，并刷新搜索首页/结果页/后台等既有截图：搜索首页 3×3 引擎网格与热门搜索、API 接入窗口、移动端顶栏角色选择、管理后台 18 模块导航、写操作/JimuReport 表格样式等均按新 UI 刷新。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
+> 由 `scripts/e2e_verify.py` 在隔离临时库 + 真实 HTTP + 无头 Chrome 下生成；共 54 张。2.10.0 新增极简首页、语音搜索结果、更多功能页、交付中心、移动端搜索/交付/问数 7 张截图，并刷新搜索首页/结果页/后台/移动端等既有截图：极简首页、底部导航、PWA 安装入口、交付中心五步法等均按新 UI 刷新。其中 `06-architecture.png` 与 `23-scenarios.png` 为整页长图，分别完整展示方案架构与 13 个场景。
 > 运行产物输出到 `data/e2e-screenshots/`（不入库），本目录为归档副本。
 
 ## 01-chat-home
@@ -287,3 +287,46 @@ API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大�
 管理后台「文档知识库」：上传/粘贴文档、文档数/片段数/总字数统计与已收录文档列表（查看/删除）。
 
 ![47-admin-documents](47-admin-documents.png)
+
+
+## 48-simple-search-home
+
+2.10.0 极简首页：搜索框（含语音按钮）、热门搜索、30 秒上手、4 个常用入口与能力概览一行；高级能力默认折叠。
+
+![48-simple-search-home](48-simple-search-home.png)
+
+## 49-voice-search
+
+语音搜索：模拟浏览器语音识别「西安市第一医院」后自动填入并搜索，结果直达医院档案。
+
+![49-voice-search](49-voice-search.png)
+
+## 50-more-page
+
+更多功能页 `/#/more`：安装到手机/电脑、30 秒上手、搜索与知识 / 管理与运营 / 集成与交付三组入口。
+
+![50-more-page](50-more-page.png)
+
+## 51-delivery-center
+
+交付中心 `/#/delivery`：项目式开发五步法、阶段负责人/交付物/验收标准、验收清单与一键下载交付包。
+
+![51-delivery-center](51-delivery-center.png)
+
+## 52-mobile-search
+
+390×844 移动端极简搜索：底部 5 项导航、语音按钮、单列布局无横向溢出。
+
+![52-mobile-search](52-mobile-search.png)
+
+## 53-mobile-delivery
+
+390×844 移动端交付中心：底部导航「交付」高亮，阶段与验收卡片单列展示。
+
+![53-mobile-delivery](53-mobile-delivery.png)
+
+## 54-mobile-chat
+
+390×844 移动端问数：底部导航与输入框（含语音）不重叠，输入框位于导航上方。
+
+![54-mobile-chat](54-mobile-chat.png)

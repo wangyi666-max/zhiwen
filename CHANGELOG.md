@@ -2,6 +2,49 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.10.0] - 2026-12-27
+
+本轮回应“太困难、不是简单上手；手机、电脑都可以操作；语音识别搜索；全方面看同行系统、顶级期刊、老师与工程师对话；不是好的项目式开发以及对应向南科技的企业交付”的反馈：把首页收敛为极简入口，新增语音搜索、移动端底部导航与 PWA、更多功能页、交付中心与一键交付包，并沉淀同行/顶刊研究。
+
+### 极简首页与渐进披露
+
+- 首页第一屏只保留搜索框（含语音按钮）、热门搜索、最近搜索、30 秒上手与 4 个常用入口（智能问数、文档知识库、交付中心、更多功能）。
+- 9 张引擎卡、13 张场景卡、44 个外部收录、4 个接入卡收进“展开更多能力”，默认折叠；能力概览一行显示场景/收录/引擎/外部数量。
+- 搜索结果页引擎筛选收进“高级筛选”，默认融合全部引擎；类型筛选保留。
+- 新增 `/#/more` 更多功能页：搜索与知识（6）、管理与运营（8）、集成与交付（6）共 20 个入口；安装卡片、30 秒上手与帮助说明。
+- 桌面侧栏从 12 项收敛为 5 项；顶栏统一为 5 项主导航（通用搜索/智能问数/文档知识库/交付中心/更多）。
+
+### 语音识别搜索
+
+- 新增 `frontend/src/components/VoiceButton.tsx`：使用浏览器原生 `SpeechRecognition / webkitSpeechRecognition`（zh-CN），支持实时识别文本、再次点击停止、权限/无声音/网络/启动失败中文提示。
+- 搜索页识别完成后自动填入并搜索；问数页识别后填入输入框；浏览器不支持时提示使用 Chrome/Edge/Safari 或直接输入文字。
+- 服务端不接收、不保存音频；搜索词仍按既有搜索分析记录。
+
+### 手机 / 电脑与 PWA
+
+- 新增 `frontend/src/components/MobileTabbar.tsx`：移动端底部 5 项导航（搜索/问数/文档/交付/更多）；搜索页、更多页、交付页与主壳统一显示。
+- 新增 `frontend/public/manifest.webmanifest`、`sw.js`、`icon-192.png`、`icon-512.png`、`apple-touch-icon.png`；`index.html` 增加 manifest/theme-color/apple-touch-icon；`main.tsx` 注册 service worker。
+- 新增 `frontend/src/pwa.ts` 与安装入口（顶栏“安装”按钮、更多页“安装到手机 / 电脑”卡片）；支持 `beforeinstallprompt` 时直接拉起安装，否则提示浏览器菜单安装。
+- 修复移动端问数输入框被底部导航遮挡（`.page.chat-page` 预留底部安全区）；390×844 搜索/交付/更多/问数无横向溢出。
+
+### 项目式交付中心
+
+- 新增 `backend/app/delivery.py`、`GET /api/delivery/overview`、`GET /api/delivery/package`。
+- 新增 `/#/delivery` 交付中心：项目信息、当前基线、五步法（启动与范围确认、数据与接口接入、场景配置与评测、试点上线与培训、复盘与推广）、阶段负责人/交付物/验收标准、交付物清单、验收清单、五分钟演示脚本、快速入口。
+- 交付包 zip（`zhiwen-delivery-2.10.0.zip`）包含 `README.md`、`01-项目计划.md`、`02-验收清单.md`、`03-演示脚本.md`、`04-上线检查清单.md`、`config-pack.json`、`manifest.json`（文件清单、字节数、SHA-256）；不包含 API Key、密码或 `.env`；按租户隔离当前业务包。
+
+### 同行与顶刊研究
+
+- 新增 `docs/27-极简体验与项目式交付.md`、`docs/28-同行系统与顶刊研究2026.md`：老师与工程师对话再梳理、Glean/Algolia/夸克/钉钉/飞书/ChatBI 同行研究、ACM TOIS/SIGIR/CHI/ACL/VLDB 等顶刊顶会研究、2.10.0 差距矩阵与参考链接。
+- 外部收录新增 8 个研究来源：Glean Enterprise Search、Algolia Voice Search、夸克 AI 搜索、钉钉 AI 搜问、飞书知识问答、SIGIR 2026、ACM TOIS、ACM CHI 2026；外部收录 36 → 44，收录总数 4,337 → 4,345。
+
+### 测试与验收
+
+- 新增 `backend/tests/test_delivery.py`（交付概览、zip/manifest、无密钥、租户隔离）。
+- E2E 新增交付 HTTP/zip、极简首页折叠/展开、30 秒上手、4 个常用入口、PWA manifest/service worker、模拟语音识别自动搜索、更多页、交付中心、移动端搜索/交付/问数无横向溢出与输入框不被遮挡。
+- 后端 **202 passed + 1 skipped**，覆盖率 **88%（8704 statements / 1029 missed）**；全链路 E2E **447 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；GitHub Actions CI 绿色；E2E 截图 54 张。
+- 未验证项：真实手机 Safari/iOS 语音识别与 PWA 安装、真实企业 IdP、真实达梦、真实 JimuReport Java/MySQL、真实业务 API、真实客户数据 50–100 题闭卷、真实 LLM 全量 160 题基准、生产压测与监控告警、备份恢复演练、扫描 PDF/OCR、文档级角色权限、搜索分析隐私脱敏与保留期策略。
+
 ## [2.9.0] - 2026-12-27
 
 本轮回应“继续扩大范围、全方面扩大升级，核心是老师和工程师的对话内容”的要求：围绕最初“通用搜索 + 后台收录 + 结果直达”三条主线，新增文档知识库、搜索运营中心与搜索直达增强。

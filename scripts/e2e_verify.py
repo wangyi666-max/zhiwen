@@ -16,6 +16,7 @@ import base64
 import hashlib
 import hmac
 import http.client
+import io
 import json
 import os
 import shutil
@@ -28,6 +29,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -598,6 +600,29 @@ def run_search_ops_http_checks(c: Checker, client: HttpClient) -> None:
     c.check("search analytics top queries", any(x.get("query") == "E2E 文档全文检索关键词" for x in analytics.get("top_queries", [])), str(analytics.get("top_queries"))[:240])
     c.check("search analytics zero result", any(x.get("query") == "zzzz-no-such-e2e-query-xyz" for x in analytics.get("zero_result_queries", [])), str(analytics.get("zero_result_queries"))[:240])
     c.check("search analytics top clicked", any(x.get("title") == "E2E 知识文档" for x in analytics.get("top_clicked", [])), str(analytics.get("top_clicked"))[:240])
+
+
+def run_delivery_http_checks(c: Checker, client: HttpClient) -> None:
+    c.section("HTTP: project delivery center")
+    st, ov = client.json("GET", "/api/delivery/overview")
+    c.check("delivery overview api", st == 200 and "向南科技" in ov.get("project", {}).get("name", "") and len(ov.get("stages", [])) == 5 and len(ov.get("deliverables", [])) >= 8, str(ov)[:240])
+    c.check("delivery overview metrics", st == 200 and ov.get("metrics", {}).get("engines") == 9 and ov.get("metrics", {}).get("scenarios") == 13 and ov.get("metrics", {}).get("admin_modules") == 18, str(ov.get("metrics"))[:200])
+    c.check("delivery overview quick start and demo", st == 200 and len(ov.get("quick_start", [])) == 3 and len(ov.get("demo_script", [])) == 5)
+    st, headers, raw = client.request("GET", "/api/delivery/package")
+    content_type = headers.get("Content-Type") or headers.get("content-type") or ""
+    disposition = headers.get("Content-Disposition") or headers.get("content-disposition") or ""
+    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.10.0.zip" in disposition, str(headers)[:200])
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            names = set(zf.namelist())
+            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "config-pack.json", "manifest.json"}
+            c.check("delivery package contents", expected.issubset(names), str(names))
+            manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+            c.check("delivery package manifest", manifest.get("version") == "2.10.0" and len(manifest.get("files", [])) == 6, str(manifest)[:200])
+            all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
+            c.check("delivery package no secrets", "sk-" not in all_text and "api_key" not in all_text and "password=" not in all_text)
+    except Exception as exc:
+        c.check("delivery package zip readable", False, repr(exc))
 
 
 def run_http_checks(c: Checker, client: HttpClient, secret_mode: bool = False) -> None:
@@ -1463,6 +1488,86 @@ def run_browser_actions(c: Checker, browser: Browser, base: str) -> None:
     browser.screenshot("14-actions-gateway")
 
 
+def run_browser_simple_and_delivery(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: simple entry / voice / PWA / more / delivery")
+    browser.goto(base + "/#/search")
+    browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+    browser.wait_for("document.querySelectorAll('.search-engine-card').length === 9", 30)
+    c.check("simple home voice button", browser.eval_js("!!document.querySelector('[data-testid=voice-search-btn]')"))
+    c.check("simple home onboarding", browser.eval_js("!!document.querySelector('[data-testid=search-onboarding]') && document.body.innerText.includes('30 秒上手')"))
+    c.check("simple home quick links", browser.eval_js("document.querySelectorAll('.quick-link-card').length === 4"))
+    c.check("simple home advanced collapsed", browser.eval_js("document.querySelector('.search-advanced').getBoundingClientRect().height <= 2"))
+    c.check("pwa manifest linked", browser.eval_js("!!document.querySelector('link[rel=manifest]') && document.querySelector('link[rel=manifest]').getAttribute('href').includes('manifest.webmanifest')"))
+    browser.wait_for("!!navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)", 12)
+    c.check("pwa service worker registered", browser.eval_js("navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)"))
+    browser.eval_js("document.querySelector('.search-advanced-toggle').click()")
+    browser.wait_for("document.querySelector('.search-advanced').getBoundingClientRect().height > 100", 10)
+    c.check("simple home advanced expands", browser.eval_js("document.querySelector('.search-advanced').getBoundingClientRect().height > 100 && document.querySelectorAll('.search-engine-card').length === 9"))
+    browser.eval_js("document.querySelector('.search-advanced-toggle').click()")
+    browser.wait_for("document.querySelector('.search-advanced').getBoundingClientRect().height <= 2", 10)
+    c.check("simple home no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("48-simple-search-home")
+
+    browser.eval_js("""(() => {
+      window.SpeechRecognition = class {
+        constructor() { this.lang = ''; this.interimResults = false; this.continuous = false; this.maxAlternatives = 1; }
+        start() {
+          setTimeout(() => { this.onstart && this.onstart(); }, 5);
+          setTimeout(() => {
+            const results = [[{ transcript: '西安市第一医院' }]];
+            results[0].isFinal = true;
+            this.onresult && this.onresult({ resultIndex: 0, results });
+            this.onend && this.onend();
+          }, 30);
+        }
+        stop() {}
+        abort() {}
+      };
+      return true;
+    })()""")
+    browser.eval_js("document.querySelector('[data-testid=voice-search-btn]').click()")
+    browser.wait_for("document.querySelectorAll('.search-result-card').length >= 1", 30)
+    c.check("voice search fills query and searches", browser.eval_js("document.querySelector('.search-box input').value === '西安市第一医院' && Array.from(document.querySelectorAll('.search-result-card')).some(x => x.innerText.includes('西安市第一医院'))"))
+    c.check("voice search no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("49-voice-search")
+
+    browser.goto(base + "/#/more")
+    browser.wait_for("!!document.querySelector('[data-testid=more-page]')", 30)
+    c.check("more page renders grouped entries", browser.eval_js("document.querySelectorAll('.more-card').length >= 15 && document.body.innerText.includes('安装到手机 / 电脑') && document.body.innerText.includes('30 秒上手')"))
+    c.check("more page no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("50-more-page")
+
+    browser.goto(base + "/#/delivery")
+    browser.wait_for("!!document.querySelector('[data-testid=delivery-page]') && document.body.innerText.includes('项目式开发')", 30)
+    browser.wait_for("document.querySelectorAll('.delivery-stage').length === 5 && document.querySelectorAll('.delivery-check-row').length >= 6", 30)
+    c.check("delivery page renders stages and checklist", browser.eval_js("document.querySelectorAll('.delivery-stage').length === 5 && document.querySelectorAll('.delivery-check-row').length >= 6 && document.body.innerText.includes('向南科技')"))
+    c.check("delivery page download button", browser.eval_js("!!document.querySelector('[data-testid=delivery-download]') && document.body.innerText.includes('下载项目交付包')"))
+    c.check("delivery page no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("51-delivery-center")
+
+    browser.set_viewport(390, 844, mobile=True, scale=2)
+    try:
+        browser.goto(base + "/#/search")
+        browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+        c.check("mobile search no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        c.check("mobile search bottom tabbar", browser.eval_js("getComputedStyle(document.querySelector('.mobile-tabbar')).display === 'flex' && document.querySelectorAll('.mobile-tabbar button').length === 5"))
+        c.check("mobile search voice and quick links", browser.eval_js("!!document.querySelector('[data-testid=voice-search-btn]') && document.querySelectorAll('.quick-link-card').length === 4"))
+        c.check("mobile search no console errors", not browser.errors(), str(browser.errors())[:300])
+        browser.screenshot("52-mobile-search")
+        browser.goto(base + "/#/delivery")
+        browser.wait_for("!!document.querySelector('[data-testid=delivery-page]')", 30)
+        c.check("mobile delivery no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        c.check("mobile delivery tabbar active", browser.eval_js("document.querySelector('.mobile-tabbar button.active')?.innerText.includes('交付')"))
+        browser.screenshot("53-mobile-delivery")
+        browser.goto(base + "/#/chat")
+        browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 30)
+        c.check("mobile chat composer above tabbar", browser.eval_js("(() => { const c = document.querySelector('.composer'); const t = document.querySelector('.mobile-tabbar'); return !!c && !!t && c.getBoundingClientRect().bottom <= t.getBoundingClientRect().top + 2; })()"))
+        c.check("mobile chat no horizontal overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        browser.screenshot("54-mobile-chat")
+    finally:
+        browser.clear_viewport()
+
+
 def run_browser_mobile(c: Checker, browser: Browser, base: str) -> None:
     c.section("Browser: mobile viewport (390x844)")
     browser.set_viewport(390, 844, mobile=True, scale=2)
@@ -1570,6 +1675,7 @@ def main() -> int:
         server1 = Server(data_dir, env_extra={"ZHIWEN_JIMUREPORT_URL": jimu_server.base, "ZHIWEN_JIMUREPORT_REPORT_ID": "rpt-e2e", "ZHIWEN_ONLINE_SEARCH": "1"}).start()
         run_http_checks(c, HttpClient(server1.base), secret_mode=False)
         run_search_ops_http_checks(c, HttpClient(server1.base))
+        run_delivery_http_checks(c, HttpClient(server1.base))
         run_enterprise_http_checks(c, HttpClient(server1.base))
         if args.with_real_llm:
             run_real_llm_checks(c, HttpClient(server1.base), ROOT / "data" / "app.db")
@@ -1580,6 +1686,7 @@ def main() -> int:
                 c.skip("browser checks", str(exc))
         if browser:
             run_browser_universal_search(c, browser, server1.base)
+            run_browser_simple_and_delivery(c, browser, server1.base)
             run_browser_online_and_api_hub(c, browser, server1.base)
             run_browser_demo_chat(c, browser, server1.base)
             run_browser_scenarios(c, browser, server1.base)

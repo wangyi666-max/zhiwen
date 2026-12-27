@@ -4,6 +4,8 @@ import {
   Globe, Layers, Link2, Search, ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api';
+import SearchTopbar from '../components/SearchTopbar';
+import MobileTabbar from '../components/MobileTabbar';
 import type { CatalogOverview, CatalogResult, Role, SearchEngine } from '../types';
 
 const ENGINE_ICONS: Record<string, any> = {
@@ -109,30 +111,16 @@ export default function EnginesPage({
 
   return (
     <div className="search-page engines-page">
-      <header className="search-topbar">
-        <button className="search-brand" onClick={() => onNavigate('/search')}>
-          <div className="brand-logo">智</div>
-          <div>
-            <div className="brand-name">智问 ZhiWen</div>
-            <div className="brand-sub">通用搜索 · 多引擎 · 直达</div>
-          </div>
-        </button>
-        <nav className="search-nav">
-          <button onClick={() => onNavigate('/search')}>通用搜索</button>
-          <button className="active" onClick={() => onNavigate('/engines')}>检索引擎</button>
-          <button onClick={() => onNavigate('/apis')}>API 接入</button>
-          <button onClick={() => onNavigate('/scenarios')}>场景中心</button>
-          <button onClick={() => onNavigate('/chat')}>智能搜索工作台</button>
-          <button onClick={() => onNavigate('/admin')}>管理后台</button>
-          <button onClick={() => onNavigate('/arch')}>方案架构</button>
-        </nav>
-        <div className="search-top-right">
-          <select className="search-role-select" value={roleId} onChange={(e) => onChangeRole(e.target.value)} title="当前数据权限角色">
-            {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          <span className={`pill ${llmReady ? 'ok' : 'warn'}`}>{llmReady ? 'LLM 已配置' : '离线模式'}</span>
-        </div>
-      </header>
+      <SearchTopbar
+        active="engines"
+        roleId={roleId}
+        roles={roles}
+        onChangeRole={onChangeRole}
+        onNavigate={onNavigate}
+        llmReady={llmReady}
+        onlineEnabled={engines.some((e) => e.id === 'web' && e.status === 'online')}
+        showOnlinePill={engines.some((e) => e.id === 'web')}
+      />
 
       <main className="search-main engines-main">
         <section className="eng-hero">
@@ -337,6 +325,7 @@ export default function EnginesPage({
 ]`}</div>
         </section>
       </main>
+      <MobileTabbar active="more" onNavigate={onNavigate} />
     </div>
   );
 }

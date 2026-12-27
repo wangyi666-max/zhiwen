@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, Compass, FileBarChart, FileText, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardCheck, Compass, FileBarChart, FileText, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, MoreHorizontal, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import { api, setTenant } from './api';
 import type { CatalogResult, Role } from './types';
 import ChatPage from './pages/ChatPage';
@@ -16,6 +16,9 @@ import ArchitecturePage from './pages/ArchitecturePage';
 import ActionsPage from './pages/ActionsPage';
 import JimuReportPage from './pages/JimuReportPage';
 import DocumentPage from './pages/DocumentPage';
+import MorePage from './pages/MorePage';
+import DeliveryPage from './pages/DeliveryPage';
+import MobileTabbar from './components/MobileTabbar';
 import { ToastHost, toast } from './components/ui';
 
 function parseHash(): string {
@@ -327,7 +330,9 @@ export default function App() {
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
-    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 9 个可插拔检索引擎 · 收录直达' };
+    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 手机电脑都能用 · 语音搜索' };
+    if (route.startsWith('/more')) return { t: '更多功能', c: '常用功能放前面，高级能力放这里' };
+    if (route.startsWith('/delivery')) return { t: '交付中心', c: '项目式开发 · 验收清单 · 一键交付包' };
     if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 9 引擎并行召回 · 融合排序 · 直达链接' };
     if (route.startsWith('/apis')) return { t: 'API 接入', c: '在线搜索 · 大模型 API · 业务系统 API · 外部窗口' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
@@ -399,7 +404,7 @@ export default function App() {
     );
   }
 
-  if ((route.startsWith('/search') || route.startsWith('/engines') || route.startsWith('/apis')) && !embed.enabled) {
+  if ((route.startsWith('/search') || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/more') || route.startsWith('/delivery')) && !embed.enabled) {
     return (
       <div className="search-shell">
         {route.startsWith('/apis') ? (
@@ -416,6 +421,22 @@ export default function App() {
             roles={roles}
             onChangeRole={changeRole}
             onOpenResult={openSearchResult}
+            onNavigate={navigate}
+            llmReady={llmReady}
+          />
+        ) : route.startsWith('/more') ? (
+          <MorePage
+            roleId={roleId}
+            roles={roles}
+            onChangeRole={changeRole}
+            onNavigate={navigate}
+            llmReady={llmReady}
+          />
+        ) : route.startsWith('/delivery') ? (
+          <DeliveryPage
+            roleId={roleId}
+            roles={roles}
+            onChangeRole={changeRole}
             onNavigate={navigate}
             llmReady={llmReady}
           />
@@ -449,40 +470,17 @@ export default function App() {
         <button className={`nav-item ${route.startsWith('/search') ? 'active' : ''}`} onClick={() => navigate('/search')} title="通用搜索" aria-label="通用搜索">
           <Search size={17} /> <span>通用搜索</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/engines') ? 'active' : ''}`} onClick={() => navigate('/engines')} title="检索引擎" aria-label="检索引擎">
-          <Layers size={17} /> <span>检索引擎</span>
-        </button>
-        <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')} title="智能搜索" aria-label="智能搜索">
-          <Search size={17} /> <span>智能搜索</span>
-        </button>
-        <button className={`nav-item ${route.startsWith('/scenarios') ? 'active' : ''}`} onClick={() => navigate('/scenarios')} title="场景中心" aria-label="场景中心">
-          <Compass size={17} /> <span>场景中心</span>
+        <button className={`nav-item ${route.startsWith('/chat') ? 'active' : ''}`} onClick={() => navigate('/chat')} title="智能问数" aria-label="智能问数">
+          <MessageSquareText size={17} /> <span>智能问数</span>
         </button>
         <button className={`nav-item ${route.startsWith('/admin/documents') || route.startsWith('/doc/') ? 'active' : ''}`} onClick={() => navigate('/admin/documents')} title="文档知识库" aria-label="文档知识库">
           <FileText size={17} /> <span>文档知识库</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/submodules') ? 'active' : ''}`} onClick={() => navigate('/submodules')} title="子模块中心" aria-label="子模块中心">
-          <Layers size={17} /> <span>子模块中心</span>
+        <button className={`nav-item ${route.startsWith('/delivery') ? 'active' : ''}`} onClick={() => navigate('/delivery')} title="交付中心" aria-label="交付中心">
+          <ClipboardCheck size={17} /> <span>交付中心</span>
         </button>
-        <button className={`nav-item ${route.startsWith('/dashboard') ? 'active' : ''}`} onClick={() => navigate('/dashboard')} title="示例宿主 · 监管大屏" aria-label="示例宿主 · 监管大屏">
-          <LayoutDashboard size={17} /> <span>示例宿主 · 监管大屏</span>
-        </button>
-        <button className={`nav-item ${route.startsWith('/admin') && !route.startsWith('/admin/documents') ? 'active' : ''}`} onClick={() => navigate('/admin')} title="管理后台" aria-label="管理后台">
-          <Boxes size={17} /> <span>管理后台</span>
-        </button>
-        <div className="nav-section">企业集成</div>
-        <button className={`nav-item ${route.startsWith('/apis') ? 'active' : ''}`} onClick={() => navigate('/apis')} title="API 接入" aria-label="API 接入">
-          <Plug size={17} /> <span>API 接入</span>
-        </button>
-        <button className={`nav-item ${route.startsWith('/actions') ? 'active' : ''}`} onClick={() => navigate('/actions')} title="写操作网关" aria-label="写操作网关">
-          <ShieldAlert size={17} /> <span>写操作网关</span>
-        </button>
-        <button className={`nav-item ${route.startsWith('/jimu') ? 'active' : ''}`} onClick={() => navigate('/jimu')} title="报表并排（JimuReport）" aria-label="报表并排（JimuReport）">
-          <FileBarChart size={17} /> <span>报表并排</span>
-        </button>
-        <div className="nav-section">方案</div>
-        <button className={`nav-item ${route.startsWith('/arch') ? 'active' : ''}`} onClick={() => navigate('/arch')} title="方案架构" aria-label="方案架构">
-          <BarChart3 size={17} /> <span>方案架构</span>
+        <button className={`nav-item ${(route.startsWith('/more') || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/scenarios') || route.startsWith('/submodules') || route.startsWith('/dashboard') || route.startsWith('/actions') || route.startsWith('/jimu') || route.startsWith('/arch') || (route.startsWith('/admin') && !route.startsWith('/admin/documents'))) ? 'active' : ''}`} onClick={() => navigate('/more')} title="更多功能" aria-label="更多功能">
+          <MoreHorizontal size={17} /> <span>更多功能</span>
         </button>
         <div className="sidebar-spacer" />
         {authUser && (
@@ -570,7 +568,7 @@ export default function App() {
             <button className="btn sm ghost" onClick={() => navigate('/admin/settings')} title="模型设置"><Settings2 size={15} /></button>
           </div>
         </header>}
-        <div className="page" style={route.startsWith('/chat') ? { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' } : undefined}>
+        <div className={`page ${route.startsWith('/chat') ? 'chat-page' : ''}`}>
           {route.startsWith('/chat') && (
             <div style={{ flex: 1, minHeight: 0 }}>
               <ChatPage
@@ -609,6 +607,7 @@ export default function App() {
           )}
         </div>
       </div>
+      {!embed.enabled && <MobileTabbar active={route.startsWith('/search') ? 'search' : route.startsWith('/chat') ? 'chat' : (route.startsWith('/admin/documents') || route.startsWith('/doc/')) ? 'documents' : route.startsWith('/delivery') ? 'delivery' : 'more'} onNavigate={navigate} />}
       <ToastHost />
     </div>
   );

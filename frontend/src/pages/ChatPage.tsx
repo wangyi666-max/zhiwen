@@ -6,6 +6,7 @@ import {
 import { askQuestion, exportCsvUrl, fetchSession, fetchSessions, formatTime, removeSession, reportUrl, runSql, sendFeedback } from '../api';
 import type { Message, Role, Session } from '../types';
 import ResultView from '../components/ResultView';
+import VoiceButton from '../components/VoiceButton';
 import { EngineTag, Modal, PathTag, toast } from '../components/ui';
 
 const DEFAULT_EXAMPLES = [
@@ -591,6 +592,11 @@ export default function ChatPage({
               }}
               onKeyDown={onKeyDown}
               disabled={loading}
+            />
+            <VoiceButton
+              onTranscript={(text) => { setInput(text); window.setTimeout(() => inputRef.current?.focus(), 0); }}
+              disabled={loading}
+              label="语音输入"
             />
             <button className="send-btn" onClick={() => send(input)} disabled={loading || !input.trim()} title="发送" aria-label="发送">
               <Send size={17} />

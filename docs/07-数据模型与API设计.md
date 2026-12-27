@@ -876,6 +876,8 @@ Base URL：`http://127.0.0.1:8000`；请求/响应均为 JSON（CSV 导出除外
 | DELETE | `/api/connections/business/{cid}` | 删除业务 API 连接 |
 | POST | `/api/connections/business/{cid}/test` | 只读 GET 测试业务 API 连接 |
 
-`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`；2.9.0 增加 `pinned` 与 `kind=document` 结果（链接带 `q`/`chunk`）。`/api/engine/capabilities` 增加 `search_engines` 摘要、`online_search`、`business_connections` 与文档数。`/api/catalog` 外部来源 36 个 + 自定义收录，基础收录 4,337 条 + 文档切片；在线搜索结果不进入本地收录索引，按 `kind=web` 实时返回。
+`/api/search/multi` 返回字段：`query`、`engines`、`total`、`results`、`groups`、`engine_stats`、`took_ms`；每条结果在原有字段基础上增加 `matched_engines`、`engine_scores`、`score`；2.9.0 增加 `pinned` 与 `kind=document` 结果（链接带 `q`/`chunk`）。`/api/engine/capabilities` 增加 `search_engines` 摘要、`online_search`、`business_connections` 与文档数。`/api/catalog` 外部来源 44 个 + 自定义收录，基础收录 4,345 条 + 文档切片；在线搜索结果不进入本地收录索引，按 `kind=web` 实时返回。
 
 2.9.0 新增表：`documents`、`document_chunks`、`search_events`、`search_synonyms`、`catalog_extras`、`search_pins`；均带 `tenant_id`（`document_chunks` 通过 `document_id` 归属文档）。
+
+2.10.0 新增接口：`GET /api/delivery/overview`（项目式交付概览：阶段/交付物/验收/演示脚本）与 `GET /api/delivery/package`（zip 交付包：项目计划、验收清单、演示脚本、上线检查、配置包、manifest；不包含密钥）。

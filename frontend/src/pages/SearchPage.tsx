@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, BarChart3, BookOpen, Building2, Clock, Code2, Compass, Cpu, Database, ExternalLink, Factory,
-  FileText, Globe, GraduationCap, HeartPulse, HelpCircle, Home, Landmark, Layers, Leaf, Link2, MapPin, Pin, Plug,
-  Search, Settings2, ShieldCheck, ShoppingBag, Store, Truck, Utensils, Wrench, X, Zap,
+  ArrowRight, BarChart3, BookOpen, Building2, ChevronDown, ChevronUp, ClipboardCheck, Clock, Code2, Compass, Cpu, Database, ExternalLink, Factory,
+  FileText, Globe, GraduationCap, HeartPulse, HelpCircle, Home, Landmark, Layers, Leaf, Link2, MapPin, MessageSquareText, Pin, Plug,
+  Rocket, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Truck, Utensils, Wrench, X, Zap,
 } from 'lucide-react';
 import { api } from '../api';
 import { toast } from '../components/ui';
+import SearchTopbar from '../components/SearchTopbar';
+import MobileTabbar from '../components/MobileTabbar';
+import VoiceButton from '../components/VoiceButton';
 import type { CatalogOverview, CatalogResult, Role, SearchEngine } from '../types';
 
 function readHashState(): { q: string; kind: string; engine: string } {
@@ -174,6 +177,10 @@ export default function SearchPage({
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [showSuggest, setShowSuggest] = useState(false);
   const [error, setError] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(() => localStorage.getItem('zw_onboarding_dismissed') !== '1');
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceInterim, setVoiceInterim] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -305,9 +312,21 @@ export default function SearchPage({
           placeholder="搜索指标、医院、学校、景区、门店、知识、接口或系统…"
           autoFocus
         />
+        <VoiceButton
+          onInterim={(text) => { setQuery(text); setVoiceInterim(text); setShowSuggest(false); }}
+          onTranscript={(text) => { setQuery(text); setVoiceInterim(''); submit(text); }}
+          onListeningChange={(on) => { setVoiceListening(on); if (!on) setVoiceInterim(''); }}
+          disabled={loading}
+        />
         {query && <button className="search-clear" onClick={() => { setQuery(''); setShowSuggest(false); }} title="清空"><X size={15} /></button>}
         <button className="search-submit" onClick={() => submit()}>搜索</button>
       </div>
+      {voiceListening && (
+        <div className="voice-listening" role="status" data-testid="voice-listening">
+          <span className="voice-wave"><i /><i /><i /><i /></span>
+          <span>正在听… 请说出你要搜索的内容{voiceInterim ? `：「${voiceInterim}」` : ''}</span>
+        </div>
+      )}
       {showSuggest && suggestions.length > 0 && (
         <div className="search-suggest">
           {suggestions.map((s, i) => (
@@ -342,43 +361,28 @@ export default function SearchPage({
 
   return (
     <div className="search-page">
-      <header className="search-topbar">
-        <button className="search-brand" onClick={() => onNavigate('/search')}>
-          <div className="brand-logo">智</div>
-          <div>
-            <div className="brand-name">智问 ZhiWen</div>
-            <div className="brand-sub">通用搜索 · 多引擎 · 直达</div>
-          </div>
-        </button>
-        <nav className="search-nav">
-          <button className="active" onClick={() => onNavigate('/search')}>通用搜索</button>
-          <button onClick={() => onNavigate('/engines')}>检索引擎</button>
-          <button onClick={() => onNavigate('/apis')}>API 接入</button>
-          <button onClick={() => onNavigate('/scenarios')}>场景中心</button>
-          <button onClick={() => onNavigate('/chat')}>智能搜索工作台</button>
-          <button onClick={() => onNavigate('/admin')}>管理后台</button>
-          <button onClick={() => onNavigate('/arch')}>方案架构</button>
-        </nav>
-        <div className="search-top-right">
-          <select className="search-role-select" value={roleId} onChange={(e) => onChangeRole(e.target.value)} title="当前数据权限角色">
-            {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          {engines.some((e) => e.id === 'web') && <span className={`pill ${engines.find((e) => e.id === 'web')?.status === 'online' ? 'ok' : 'warn'}`}>{engines.find((e) => e.id === 'web')?.status === 'online' ? '在线搜索已启用' : '在线搜索未启用'}</span>}
-          <span className={`pill ${llmReady ? 'ok' : 'warn'}`}>{llmReady ? 'LLM 已配置' : '离线模式'}</span>
-        </div>
-      </header>
+      <SearchTopbar
+        active="search"
+        roleId={roleId}
+        roles={roles}
+        onChangeRole={onChangeRole}
+        onNavigate={onNavigate}
+        llmReady={llmReady}
+        onlineEnabled={engines.some((e) => e.id === 'web' && e.status === 'online')}
+        showOnlinePill={engines.some((e) => e.id === 'web')}
+      />
 
       <main className={`search-main ${submitted ? 'with-results' : ''}`}>
         {!submitted ? (
           <>
             <section className="search-hero">
+              <div className="search-hero-kicker"><Sparkles size={14} /> 通用搜索 · 手机电脑都能用</div>
               <h1>智问搜索</h1>
-              <p>一个搜索框，背后是 {engines.length || 9} 个可插拔检索引擎与 {stats ? stats.total_entries.toLocaleString('zh-CN') : '4,300+'} 条收录，并实时连接互联网搜索。指标、档案、知识、文档、接口、外部来源和网页结果，搜到即直达。</p>
+              <p>输入一句话，搜遍业务数据、文档与互联网；也可以点搜索框右侧麦克风直接说。</p>
               {searchBox}
-              {engineChips}
               <div className="search-hot">
-                <span className="hot-label">热门搜索</span>
-                {overview ? (overview.hot_queries || []).slice(0, 10).map((q) => (
+                <span className="hot-label">试试这些</span>
+                {overview ? (overview.hot_queries || []).slice(0, 8).map((q) => (
                   <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
                 )) : [0, 1, 2, 3, 4].map((i) => <span key={i} className="hot-chip hot-skeleton" aria-hidden="true" />)}
               </div>
@@ -393,114 +397,164 @@ export default function SearchPage({
               )}
             </section>
 
-            <section className="search-stats">
-              {statCards.map((s) => (
-                <div className="search-stat" key={s.label}>
-                  <div className="search-stat-value">{s.value.toLocaleString('zh-CN')}</div>
-                  <div className="search-stat-label">{s.label}</div>
-                  <div className="search-stat-hint">{s.hint}</div>
+            {showOnboarding && (
+              <section className="search-onboarding" data-testid="search-onboarding">
+                <div className="onboarding-head">
+                  <strong><Rocket size={15} /> 30 秒上手</strong>
+                  <button className="onboarding-dismiss" onClick={() => { localStorage.setItem('zw_onboarding_dismissed', '1'); setShowOnboarding(false); }}>知道了</button>
                 </div>
-              ))}
+                <div className="onboarding-steps">
+                  <div><span>1</span><b>输入或说话</b><p>输入问题，或点搜索框右侧麦克风</p></div>
+                  <div><span>2</span><b>看结果</b><p>指标、档案、文档、网页统一排序</p></div>
+                  <div><span>3</span><b>点直达</b><p>点结果去问数、档案、原文或外链</p></div>
+                </div>
+              </section>
+            )}
+
+            <section className="search-quick-links" aria-label="常用入口">
+              <button className="quick-link-card" onClick={() => onNavigate('/chat')}>
+                <span className="quick-link-icon"><MessageSquareText size={18} /></span>
+                <span className="quick-link-body"><strong>智能问数</strong><span>直接问指标，看图表与结论</span></span>
+                <ArrowRight size={15} />
+              </button>
+              <button className="quick-link-card" onClick={() => onNavigate('/admin/documents')}>
+                <span className="quick-link-icon"><FileText size={18} /></span>
+                <span className="quick-link-body"><strong>文档知识库</strong><span>上传制度、口径、手册，搜原文</span></span>
+                <ArrowRight size={15} />
+              </button>
+              <button className="quick-link-card" onClick={() => onNavigate('/delivery')}>
+                <span className="quick-link-icon"><ClipboardCheck size={18} /></span>
+                <span className="quick-link-body"><strong>交付中心</strong><span>项目计划、验收清单与交付包</span></span>
+                <ArrowRight size={15} />
+              </button>
+              <button className="quick-link-card" onClick={() => onNavigate('/more')}>
+                <span className="quick-link-icon"><Layers size={18} /></span>
+                <span className="quick-link-body"><strong>更多功能</strong><span>引擎、场景、后台、API 与集成</span></span>
+                <ArrowRight size={15} />
+              </button>
             </section>
 
-            <section className="search-section">
-              <div className="search-section-head">
-                <h2>检索引擎</h2>
-                <span>{engines.length || 9} 个引擎并行召回、按权重融合排序；点选引擎可限定检索范围</span>
-                <button className="search-link-btn" onClick={() => onNavigate('/engines')}>查看检索架构 <ArrowRight size={13} /></button>
-              </div>
-              <div className="search-engine-grid">
-                {engines.map((e) => (
-                  <button
-                    key={e.id}
-                    data-engine-id={e.id}
-                    className={`search-engine-card ${engine === e.id ? 'active' : ''}`}
-                    onClick={() => { setEngine(e.id); inputRef.current?.focus(); }}
-                  >
-                    <div className="search-engine-card-top">
-                      <span className="search-engine-card-name">{e.name}</span>
-                      <span className="search-engine-card-count">{e.id === 'web' ? '实时联网' : `${e.entries.toLocaleString('zh-CN')} 条`}</span>
-                    </div>
-                    <div className="search-engine-card-desc">{e.description}</div>
-                    <div className="search-engine-card-meta">权重 {e.weight} · {e.kinds.length >= 10 ? '全部类型' : e.kinds.map(kindLabel).join(' / ')}</div>
-                  </button>
+            <div className="search-capability-line">
+              <span><b>{stats?.scenarios ?? 13}</b> 个业务场景</span>
+              <span><b>{stats ? stats.total_entries.toLocaleString('zh-CN') : '4,300+'}</b> 条收录条目</span>
+              <span><b>{engines.length || 9}</b> 个检索引擎</span>
+              <span><b>{overview?.external_sources?.length || 44}</b> 个外部收录</span>
+              <button className="search-advanced-toggle" onClick={() => setShowAdvanced((v) => !v)} aria-expanded={showAdvanced}>
+                {showAdvanced ? '收起更多能力' : '展开更多能力'} {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            </div>
+
+            <div className={`search-advanced ${showAdvanced ? 'open' : ''}`} data-testid="search-advanced">
+              {engineChips}
+              <section className="search-stats">
+                {statCards.map((s) => (
+                  <div className="search-stat" key={s.label}>
+                    <div className="search-stat-value">{s.value.toLocaleString('zh-CN')}</div>
+                    <div className="search-stat-label">{s.label}</div>
+                    <div className="search-stat-hint">{s.hint}</div>
+                  </div>
                 ))}
-              </div>
-            </section>
+              </section>
 
-            <section className="search-section">
-              <div className="search-section-head">
-                <h2>按场景浏览</h2>
-                <span>13 个业务场景 · 点击进入场景并带入示例问题</span>
-              </div>
-              <div className="search-scenario-grid">
-                {(overview?.scenarios || []).map((s) => (
-                  <button className="search-scenario-card" key={s.id} onClick={() => onOpenScenario(s.id, s.home_examples?.[0]?.q)}>
-                    <div className="search-scenario-top">
-                      <span className="search-scenario-icon">{scenarioIcon(s.category)}</span>
-                      <span className="search-scenario-cat">{s.category}</span>
-                      <span className={`tag ${s.source === 'directory' ? 'cyan' : 'indigo'}`}>{s.source === 'directory' ? '目录插件' : '内置包'}</span>
-                    </div>
-                    <div className="search-scenario-name">{s.name}</div>
-                    <div className="search-scenario-desc">{s.description}</div>
-                    <div className="search-scenario-meta">
-                      <span>{s.metrics} 指标</span><span>{s.dimensions} 维度</span><span>{s.benchmark_total} 题基准</span>
-                    </div>
-                    {s.home_examples?.[0]?.q && <div className="search-scenario-example">示例：{s.home_examples[0].q}</div>}
+              <section className="search-section">
+                <div className="search-section-head">
+                  <h2>检索引擎</h2>
+                  <span>{engines.length || 9} 个引擎并行召回、按权重融合排序；点选引擎可限定检索范围</span>
+                  <button className="search-link-btn" onClick={() => onNavigate('/engines')}>查看检索架构 <ArrowRight size={13} /></button>
+                </div>
+                <div className="search-engine-grid">
+                  {engines.map((e) => (
+                    <button
+                      key={e.id}
+                      data-engine-id={e.id}
+                      className={`search-engine-card ${engine === e.id ? 'active' : ''}`}
+                      onClick={() => { setEngine(e.id); inputRef.current?.focus(); }}
+                    >
+                      <div className="search-engine-card-top">
+                        <span className="search-engine-card-name">{e.name}</span>
+                        <span className="search-engine-card-count">{e.id === 'web' ? '实时联网' : `${e.entries.toLocaleString('zh-CN')} 条`}</span>
+                      </div>
+                      <div className="search-engine-card-desc">{e.description}</div>
+                      <div className="search-engine-card-meta">权重 {e.weight} · {e.kinds.length >= 10 ? '全部类型' : e.kinds.map(kindLabel).join(' / ')}</div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="search-section">
+                <div className="search-section-head">
+                  <h2>按场景浏览</h2>
+                  <span>13 个业务场景 · 点击进入场景并带入示例问题</span>
+                </div>
+                <div className="search-scenario-grid">
+                  {(overview?.scenarios || []).map((s) => (
+                    <button className="search-scenario-card" key={s.id} onClick={() => onOpenScenario(s.id, s.home_examples?.[0]?.q)}>
+                      <div className="search-scenario-top">
+                        <span className="search-scenario-icon">{scenarioIcon(s.category)}</span>
+                        <span className="search-scenario-cat">{s.category}</span>
+                        <span className={`tag ${s.source === 'directory' ? 'cyan' : 'indigo'}`}>{s.source === 'directory' ? '目录插件' : '内置包'}</span>
+                      </div>
+                      <div className="search-scenario-name">{s.name}</div>
+                      <div className="search-scenario-desc">{s.description}</div>
+                      <div className="search-scenario-meta">
+                        <span>{s.metrics} 指标</span><span>{s.dimensions} 维度</span><span>{s.benchmark_total} 题基准</span>
+                      </div>
+                      {s.home_examples?.[0]?.q && <div className="search-scenario-example">示例：{s.home_examples[0].q}</div>}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="search-section">
+                <div className="search-section-head">
+                  <h2>外部收录 · 权威来源与同行参考</h2>
+                  <span>{overview?.external_sources?.length || 44} 个外部来源 · 人工收录，点击跳转外链</span>
+                </div>
+                <div className="search-external-grid">
+                  {(overview?.external_sources || []).map((ext) => (
+                    <button className="search-external-card" key={ext.id} onClick={() => openItem(ext)}>
+                      <div className="search-external-top">
+                        <span className="search-external-icon"><Globe size={15} /></span>
+                        <span className="search-external-cat">{ext.category}</span>
+                        <ExternalLink size={13} />
+                      </div>
+                      <div className="search-external-title">{ext.title}</div>
+                      <div className="search-external-desc">{ext.snippet}</div>
+                      <div className="search-external-url">{ext.link}</div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="search-section">
+                <div className="search-section-head">
+                  <h2>把智问接入你的系统</h2>
+                  <span>开放 API / MCP / 嵌入 SDK / 插件与数据接入</span>
+                </div>
+                <div className="search-integration-grid">
+                  <button className="search-integration-card" onClick={() => onNavigate('/arch')}>
+                    <span className="search-integration-icon"><Code2 size={17} /></span>
+                    <div><strong>开放 API</strong><p>POST /api/ask、GET /api/search/universal 与 /api/search/multi，可被 IM、门户、第三方系统与 Agent 调用。</p></div>
+                    <ArrowRight size={15} />
                   </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="search-section">
-              <div className="search-section-head">
-                <h2>外部收录 · 权威来源与同行参考</h2>
-                <span>{overview?.external_sources?.length || 36} 个外部来源 · 人工收录，点击跳转外链</span>
-              </div>
-              <div className="search-external-grid">
-                {(overview?.external_sources || []).map((ext) => (
-                  <button className="search-external-card" key={ext.id} onClick={() => openItem(ext)}>
-                    <div className="search-external-top">
-                      <span className="search-external-icon"><Globe size={15} /></span>
-                      <span className="search-external-cat">{ext.category}</span>
-                      <ExternalLink size={13} />
-                    </div>
-                    <div className="search-external-title">{ext.title}</div>
-                    <div className="search-external-desc">{ext.snippet}</div>
-                    <div className="search-external-url">{ext.link}</div>
+                  <button className="search-integration-card" onClick={() => onNavigate('/arch')}>
+                    <span className="search-integration-icon"><ShieldCheck size={17} /></span>
+                    <div><strong>只读 MCP</strong><p>/mcp 提供搜索、问数、指标与配置包元信息，不暴露交易或写操作。</p></div>
+                    <ArrowRight size={15} />
                   </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="search-section">
-              <div className="search-section-head">
-                <h2>把智问接入你的系统</h2>
-                <span>开放 API / MCP / 嵌入 SDK / 插件与数据接入</span>
-              </div>
-              <div className="search-integration-grid">
-                <button className="search-integration-card" onClick={() => onNavigate('/arch')}>
-                  <span className="search-integration-icon"><Code2 size={17} /></span>
-                  <div><strong>开放 API</strong><p>POST /api/ask、GET /api/search/universal 与 /api/search/multi，可被 IM、门户、第三方系统与 Agent 调用。</p></div>
-                  <ArrowRight size={15} />
-                </button>
-                <button className="search-integration-card" onClick={() => onNavigate('/arch')}>
-                  <span className="search-integration-icon"><ShieldCheck size={17} /></span>
-                  <div><strong>只读 MCP</strong><p>/mcp 提供搜索、问数、指标与配置包元信息，不暴露交易或写操作。</p></div>
-                  <ArrowRight size={15} />
-                </button>
-                <button className="search-integration-card" onClick={() => { window.open('/embed-demo.html', '_blank', 'noopener'); }}>
-                  <span className="search-integration-icon"><Plug size={17} /></span>
-                  <div><strong>嵌入 SDK</strong><p>zhiwen-embed.js + iframe + HMAC 签名令牌，宿主系统内嵌工作台。</p></div>
-                  <ArrowRight size={15} />
-                </button>
-                <button className="search-integration-card" onClick={() => onNavigate('/admin/plugins')}>
-                  <span className="search-integration-icon"><Settings2 size={17} /></span>
-                  <div><strong>插件与数据接入</strong><p>放 plugins/&lt;id&gt;/plugin.json，或后台上传 CSV/JSON 自动生成业务配置包。</p></div>
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-            </section>
+                  <button className="search-integration-card" onClick={() => { window.open('/embed-demo.html', '_blank', 'noopener'); }}>
+                    <span className="search-integration-icon"><Plug size={17} /></span>
+                    <div><strong>嵌入 SDK</strong><p>zhiwen-embed.js + iframe + HMAC 签名令牌，宿主系统内嵌工作台。</p></div>
+                    <ArrowRight size={15} />
+                  </button>
+                  <button className="search-integration-card" onClick={() => onNavigate('/admin/plugins')}>
+                    <span className="search-integration-icon"><Settings2 size={17} /></span>
+                    <div><strong>插件与数据接入</strong><p>放 plugins/&lt;id&gt;/plugin.json，或后台上传 CSV/JSON 自动生成业务配置包。</p></div>
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              </section>
+            </div>
           </>
         ) : (
           <section className="search-results-section">
@@ -515,7 +569,15 @@ export default function SearchPage({
                 <button className="btn sm ghost" onClick={reset}>返回首页</button>
               </div>
             </div>
-            {engineChips}
+            <div className="search-filter-bar">
+              <button className="btn sm ghost" onClick={() => setShowAdvanced((v) => !v)} aria-expanded={showAdvanced}>
+                {showAdvanced ? '收起高级筛选' : '高级筛选'} {showAdvanced ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+              </button>
+              <span className="muted small">默认融合全部引擎；需要时再按引擎筛选</span>
+            </div>
+            <div className={`search-advanced ${showAdvanced ? 'open' : ''}`} data-testid="search-advanced-filter">
+              {engineChips}
+            </div>
             <div className="search-kind-tabs">
               <button className={kind === '' ? 'active' : ''} onClick={() => setKind('')}>全部 <span>{total}</span></button>
               {(overview?.kinds || []).map((k) => (
@@ -557,6 +619,7 @@ export default function SearchPage({
           </section>
         )}
       </main>
+      <MobileTabbar active="search" onNavigate={onNavigate} />
     </div>
   );
 }

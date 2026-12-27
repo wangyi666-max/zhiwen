@@ -32,6 +32,8 @@ flowchart TB
     A7["只读 MCP /mcp（HTTP / SSE / stdio）"]
     A8["写操作 Action 网关 /actions"]
     A9["文档知识库 /doc/:id · 搜索运营 /admin/searchops"]
+    A10["极简首页 /search · 语音搜索 · PWA 安装"]
+    A11["更多功能 /more · 交付中心 /delivery"]
   end
 
   subgraph Dialog["② 对话与综合搜索层（确定性规则）"]
@@ -368,3 +370,15 @@ zhiwen/
 - **后台**：新增 `admin/Documents.tsx` 与 `admin/SearchOps.tsx`，管理后台 16 → 18 模块；`/api/engine/capabilities` 增加文档数、文档知识库与搜索运营入口。
 - **配置**：`config.py` 增加 `ZHIWEN_DOC_MAX_MB`、`ZHIWEN_DOC_MAX_CHARS`、`ZHIWEN_DOC_CHUNK_SIZE`、`ZHIWEN_DOC_CHUNK_OVERLAP`；`requirements.txt` 增加 `pypdf>=4.0`。
 - **验收**：后端 199 passed + 1 skipped、覆盖率 88%（8640/1030）；E2E 417 项全部通过；前端 `pnpm build` 通过；截图新增 `44-document-search.png`、`45-document-viewer.png`、`46-search-ops.png`、`47-admin-documents.png`，共 47 张。
+
+
+---
+
+## 10. 2.10.0 极简入口、语音搜索与交付中心
+
+- **极简首页**：`/#/search` 第一屏只保留搜索框（含麦克风）、热门搜索、30 秒上手、4 个常用入口；9 引擎/13 场景/44 外部收录收进“展开更多能力”，默认折叠。
+- **语音搜索**：`frontend/src/components/VoiceButton.tsx` 使用浏览器 `SpeechRecognition / webkitSpeechRecognition`（zh-CN）；搜索页识别后自动搜索，问数页填入输入框；不支持/权限/网络错误有中文提示，文字输入始终可用。
+- **手机 / 电脑**：移动端底部 5 项导航（搜索/问数/文档/交付/更多）；桌面侧栏收敛为 5 项；PWA manifest + service worker + 192/512/180 图标；顶栏与更多页提供安装入口。
+- **更多功能页**：`/#/more` 分组收纳 20 个高级入口（搜索与知识 / 管理与运营 / 集成与交付）。
+- **交付中心**：`backend/app/delivery.py` + `/#/delivery`；`GET /api/delivery/overview` 返回五步法、阶段负责人、交付物、验收清单、演示脚本；`GET /api/delivery/package` 返回 zip（项目计划、验收清单、演示脚本、上线检查、配置包、manifest），不包含密钥。
+- **研究来源**：外部收录新增 Glean、Algolia Voice、夸克、钉钉 AI 搜问、飞书知识问答、SIGIR 2026、ACM TOIS、CHI 2026；详见 [docs/28-同行系统与顶刊研究2026.md](docs/28-同行系统与顶刊研究2026.md)。

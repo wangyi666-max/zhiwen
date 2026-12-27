@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { Field, toast } from '../components/ui';
+import SearchTopbar from '../components/SearchTopbar';
+import MobileTabbar from '../components/MobileTabbar';
 import type { BusinessConnection, ConnectionsOverview, OnlineProvider, Role } from '../types';
 
 const PROVIDER_ICONS: Record<string, any> = {
@@ -230,30 +232,16 @@ export default function ApiHubPage({
   return (
     <div className={`search-page api-hub-page ${embedded ? 'embedded' : ''}`}>
       {!embedded && (
-        <header className="search-topbar">
-          <button className="search-brand" onClick={() => onNavigate('/search')}>
-            <div className="brand-logo">智</div>
-            <div>
-              <div className="brand-name">智问 ZhiWen</div>
-              <div className="brand-sub">通用搜索 · 多引擎 · 直达</div>
-            </div>
-          </button>
-          <nav className="search-nav">
-            <button onClick={() => onNavigate('/search')}>通用搜索</button>
-            <button onClick={() => onNavigate('/engines')}>检索引擎</button>
-            <button className="active" onClick={() => onNavigate('/apis')}>API 接入</button>
-            <button onClick={() => onNavigate('/scenarios')}>场景中心</button>
-            <button onClick={() => onNavigate('/chat')}>智能搜索工作台</button>
-            <button onClick={() => onNavigate('/admin')}>管理后台</button>
-            <button onClick={() => onNavigate('/arch')}>方案架构</button>
-          </nav>
-          <div className="search-top-right">
-            <select className="search-role-select" value={roleId} onChange={(e) => onChangeRole(e.target.value)} title="当前数据权限角色">
-              {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-            <span className={`pill ${llmReady ? 'ok' : 'warn'}`}>{llmReady ? 'LLM 已配置' : '离线模式'}</span>
-          </div>
-        </header>
+        <SearchTopbar
+          active="apis"
+          roleId={roleId}
+          roles={roles}
+          onChangeRole={onChangeRole}
+          onNavigate={onNavigate}
+          llmReady={llmReady}
+          onlineEnabled={!!overview?.online?.enabled}
+          showOnlinePill={!!overview?.online}
+        />
       )}
 
       <main className="search-main api-hub-main">
@@ -483,6 +471,7 @@ export default function ApiHubPage({
           <div className="code light api-embed-code">{`<iframe src="${window.location.origin}/?embed=1#/apis" width="100%" height="720" frameborder="0"></iframe>`}</div>
         </section>
       </main>
+      {!embedded && <MobileTabbar active="more" onNavigate={onNavigate} />}
     </div>
   );
 }

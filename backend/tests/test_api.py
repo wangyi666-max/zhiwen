@@ -16,7 +16,7 @@ def test_health(client):
     data = r.json()
     assert data["status"] == "ok"
     assert data["active_pack"]["name"]
-    assert data["version"] == "2.9.0"
+    assert data["version"] == "2.10.0"
     assert data["online_search"]["providers_total"] == 7
     assert data["online_search"]["providers_ready"] >= 3
 

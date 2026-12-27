@@ -1,0 +1,389 @@
+"""Project-based delivery center for ZhiWen.
+
+This module turns the implementation into a concrete, downloadable delivery
+package for enterprise pilots (especially 向南科技): project stages,
+deliverables, acceptance checklist, demo script and the active business pack.
+It never includes API keys, passwords or .env files.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import zipfile
+from datetime import datetime, timezone
+from typing import Any
+
+from . import catalog, config, pack as pack_mod, retrieval_engines, tenant as tenant_mod
+
+PROJECT: dict[str, Any] = {
+    "name": "向南科技 · 智问企业搜索与问数项目",
+    "client": "西安向南物联科技股份有限公司",
+    "short_name": "智问 ZhiWen",
+    "positioning": "一个搜索框 + 一个独立后台 + 一套项目式交付",
+    "goal": "让业务人员用一句话搜到数据、档案、文档和系统入口，手机和电脑都能用。",
+    "stage": "试点准备",
+    "owner": "智问项目组",
+}
+
+STAGES: list[dict[str, Any]] = [
+    {
+        "id": "s1", "name": "启动与范围确认", "week": "第 1 周", "status": "ready", "status_label": "可立即启动",
+        "owner": "项目经理 + 甲方业务负责人",
+        "goal": "选定 1 个业务域（建议两客一危一重）和 1 个试点部门，确认验收指标。",
+        "deliverables": ["试点范围确认单", "角色与权限清单", "验收指标确认单"],
+        "acceptance": "试点范围、角色、指标三方确认",
+    },
+    {
+        "id": "s2", "name": "数据与接口接入", "week": "第 2–3 周", "status": "env", "status_label": "待甲方环境",
+        "owner": "后端 + 甲方数据/运维",
+        "goal": "接入只读数据源与业务 API，形成首批 10–15 个指标口径。",
+        "deliverables": ["只读数据源接入", "数据字典与口径清单", "业务 API 连接器"],
+        "acceptance": "至少 10 个指标可问数；只读账号与网络连通",
+    },
+    {
+        "id": "s3", "name": "场景配置与评测", "week": "第 3–5 周", "status": "ready", "status_label": "工具已就绪",
+        "owner": "实施 + 业务方 + 数据方",
+        "goal": "共建业务配置包与 50–100 题闭卷评测集，跑通缺口闭环。",
+        "deliverables": ["业务配置包 v1", "50–100 题闭卷评测集", "缺口闭环清单"],
+        "acceptance": "执行准确率 ≥ 85%、路由 ≥ 90%、越权拦截 100%",
+    },
+    {
+        "id": "s4", "name": "试点上线与培训", "week": "第 6–7 周", "status": "env", "status_label": "待环境联调",
+        "owner": "运维 + 产品 + 甲方安全",
+        "goal": "完成部署、SSO/权限、移动端走查与试点用户培训。",
+        "deliverables": ["部署与上线检查清单", "培训材料", "运营周报模板"],
+        "acceptance": "试点用户 ≥ 20 人；SSO/权限/审计生效",
+    },
+    {
+        "id": "s5", "name": "复盘与推广", "week": "第 8 周起", "status": "planned", "status_label": "试点后启动",
+        "owner": "项目经理 + 甲方业务/数据",
+        "goal": "复盘试点效果，形成可复制到宁夏、青海、贵州的交付模板。",
+        "deliverables": ["试点复盘报告", "多场景复制方案", "交付包与运维手册"],
+        "acceptance": "形成可复制的交付模板与下一批场景清单",
+    },
+]
+
+DELIVERABLES: list[dict[str, Any]] = [
+    {"name": "可运行系统", "desc": "搜索、问数、文档、后台、交付中心；手机与电脑一致体验", "status": "ready", "where": "/#/search"},
+    {"name": "业务配置包", "desc": "交通、零售、设备维保、政务热线 4 个内置包 + 9 个目录插件", "status": "ready", "where": "/#/admin/packs"},
+    {"name": "文档知识库", "desc": "TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传、切片、全文检索、原文高亮", "status": "ready", "where": "/#/admin/documents"},
+    {"name": "搜索运营", "desc": "搜索分析、零结果词、同义词、自定义收录、查询置顶、索引管理", "status": "ready", "where": "/#/admin/searchops"},
+    {"name": "项目交付包", "desc": "项目计划、验收清单、演示脚本、上线检查、配置包与 manifest", "status": "ready", "where": "/api/delivery/package"},
+    {"name": "部署与运维", "desc": "Dockerfile/docker-compose、备份脚本、配置与运维手册", "status": "ready", "where": "docs/25"},
+    {"name": "企业集成", "desc": "嵌入 SDK、HMAC 令牌、只读 MCP、SSO、多租户、Action 网关", "status": "ready", "where": "/#/apis"},
+    {"name": "真实环境联调", "desc": "真实 IdP、达梦、JimuReport、业务 API、客户数据闭卷评测", "status": "env", "where": "docs/25"},
+]
+
+ACCEPTANCE: list[dict[str, Any]] = [
+    {"label": "后端自动化测试与覆盖率", "status": "passed", "detail": "pytest 全量通过，覆盖率 ≥ 85%（以最新测试报告为准）"},
+    {"label": "全链路 E2E", "status": "passed", "detail": "隔离临时库 + 真实 HTTP + 无头 Chrome；桌面与 390×844 移动端"},
+    {"label": "13 个业务场景闭卷基准", "status": "passed", "detail": "160 / 160 = 100%（合成演示数据）"},
+    {"label": "搜索 / 边界基准", "status": "passed", "detail": "16 / 16 = 100%；交易与写操作明确拒答"},
+    {"label": "前端构建与 CI", "status": "passed", "detail": "pnpm build 通过；GitHub Actions 后端与前端均绿色"},
+    {"label": "手机 / 电脑 / 语音入口", "status": "passed", "detail": "响应式布局、底部导航、PWA 安装、浏览器语音识别与降级提示"},
+    {"label": "真实客户数据与真实环境", "status": "env", "detail": "真实 IdP、达梦、JimuReport、业务 API、50–100 题闭卷需试点环境验收"},
+]
+
+QUICK_START: list[dict[str, Any]] = [
+    {"step": 1, "title": "打开搜索，输入一句话", "desc": "例如「2026年各市的报警总数」；手机点底部「搜索」，电脑打开 /#/search。", "action": "/#/search"},
+    {"step": 2, "title": "也可以点麦克风说话", "desc": "点击搜索框右侧麦克风，说出问题；识别完成后自动搜索。", "action": "/#/search"},
+    {"step": 3, "title": "点结果直达，或去交付中心", "desc": "结果可直达档案、问数、文档或外链；交付中心可下载项目交付包。", "action": "/#/delivery"},
+]
+
+DEMO_SCRIPT: list[dict[str, Any]] = [
+    {"step": 1, "title": "一句话搜索", "question": "2026年各市的报警总数", "expect": "指标结果 + 去问数；点击后直接出图与结论。"},
+    {"step": 2, "title": "语音搜索", "question": "西安市第一医院", "expect": "点击麦克风说出名称，自动搜索并直达医院档案。"},
+    {"step": 3, "title": "文档知识库", "question": "药占比口径", "expect": "命中上传文档并高亮原文片段。"},
+    {"step": 4, "title": "手机体验", "question": "手机浏览器打开 / 安装到主屏幕", "expect": "底部导航、语音搜索、单列结果无横向溢出。"},
+    {"step": 5, "title": "交付中心", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
+]
+
+LINKS: list[dict[str, str]] = [
+    {"label": "极简搜索", "path": "/#/search"},
+    {"label": "交付中心", "path": "/#/delivery"},
+    {"label": "更多功能", "path": "/#/more"},
+    {"label": "文档知识库", "path": "/#/admin/documents"},
+    {"label": "搜索运营", "path": "/#/admin/searchops"},
+    {"label": "API 接入", "path": "/#/apis"},
+]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def overview() -> dict[str, Any]:
+    pack = pack_mod.active_pack()
+    stats = catalog.catalog_overview().get("stats", {})
+    engines = retrieval_engines.list_engines()
+    return {
+        "project": {
+            **PROJECT,
+            "version": config.APP_VERSION,
+            "active_pack": {"id": pack.id, "name": pack.name, "version": pack.version},
+            "generated_at": _now(),
+        },
+        "metrics": {
+            "version": config.APP_VERSION,
+            "scenarios": stats.get("scenarios", 0),
+            "entries": stats.get("total_entries", 0),
+            "engines": len(engines),
+            "documents": stats.get("documents", 0),
+            "external": stats.get("external", 0),
+            "admin_modules": 18,
+        },
+        "stages": STAGES,
+        "deliverables": DELIVERABLES,
+        "acceptance": ACCEPTANCE,
+        "quick_start": QUICK_START,
+        "demo_script": DEMO_SCRIPT,
+        "links": LINKS,
+    }
+
+
+def _md_table(headers: list[str], rows: list[list[Any]]) -> str:
+    def cell(value: Any) -> str:
+        return str(value if value is not None else "").replace("|", "\\|").replace("\n", "<br>")
+    lines = ["| " + " | ".join(cell(h) for h in headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"]
+    for row in rows:
+        lines.append("| " + " | ".join(cell(v) for v in row) + " |")
+    return "\n".join(lines)
+
+
+def _plan_md(ov: dict[str, Any]) -> str:
+    p = ov["project"]
+    m = ov["metrics"]
+    stages = _md_table(
+        ["阶段", "时间", "状态", "负责", "目标", "交付物", "验收标准"],
+        [[s["name"], s["week"], s["status_label"], s["owner"], s["goal"], "、".join(s["deliverables"]), s["acceptance"]] for s in ov["stages"]],
+    )
+    deliverables = _md_table(
+        ["交付物", "说明", "状态", "入口"],
+        [[d["name"], d["desc"], "已具备" if d["status"] == "ready" else "待环境", d["where"]] for d in ov["deliverables"]],
+    )
+    quick = "\n".join(f"{q['step']}. **{q['title']}**：{q['desc']}" for q in ov["quick_start"])
+    risks = _md_table(
+        ["风险", "影响", "应对"],
+        [
+            ["真实数据质量差（空值、口径不一）", "高", "先做数据质量摸底；口径写入配置包；必要时建视图"],
+            ["业务 API 无文档/无测试环境", "中", "先 mock 联调；提前确认接口清单与只读账号"],
+            ["SSO 对接排期长", "中", "试点期临时账号 + 角色映射，SSO 并行推进"],
+            ["用户期望过高（当成万能）", "中", "培训明确边界；展示拒答/澄清与缺口闭环"],
+            ["性能不达标（大表全扫）", "中", "预聚合/物化视图/索引；SQL 超时；缓存热点问题"],
+        ],
+    )
+    return f"""# 01 · 项目计划
+
+> 项目：{p['name']}  
+> 客户：{p['client']}  
+> 版本：{p['version']} · 生成时间：{p['generated_at']}
+
+## 1. 项目定位
+
+{p['positioning']}。{p['goal']}
+
+当前基线：{m['scenarios']} 个业务场景、{m['entries']} 条收录、{m['engines']} 个检索引擎、{m['documents']} 篇文档、{m['admin_modules']} 个后台模块。
+
+## 2. 项目式开发五步法
+
+1. **定范围**：选 1 个业务域 + 1 个试点部门，确认验收指标。
+2. **接数据**：只读数据源 + 业务 API + 数据字典/口径清单。
+3. **建配置**：业务配置包 v1 + 文档知识库 + 搜索运营规则。
+4. **跑评测**：50–100 题闭卷评测 + 缺口闭环 + 权限/越权检查。
+5. **上线复盘**：部署、SSO、培训、运营周报、复制推广。
+
+## 3. 阶段与里程碑
+
+{stages}
+
+## 4. 交付物清单
+
+{deliverables}
+
+## 5. 快速开始
+
+{quick}
+
+## 6. 风险与应对
+
+{risks}
+
+## 7. 角色分工（RACI）
+
+| 角色 | 职责 |
+|---|---|
+| 项目经理 | 范围、计划、里程碑、验收组织 |
+| 后端工程师 | 数据源、API、权限、部署、性能 |
+| 前端工程师 | 搜索/问数/移动端/后台/交付中心体验 |
+| 产品/实施 | 口径梳理、配置包共建、培训、运营 |
+| 甲方数据方 | 只读账号、数据字典、标准 SQL/评测题 |
+| 甲方安全/运维 | SSO、网络、证书、等保、监控 |
+"""
+
+
+def _acceptance_md(ov: dict[str, Any]) -> str:
+    rows = _md_table(
+        ["验收项", "状态", "说明"],
+        [[a["label"], "已通过" if a["status"] == "passed" else "待试点环境", a["detail"]] for a in ov["acceptance"]],
+    )
+    checklist = """- [ ] `.env` 已配置且未入库；`ZHIWEN_AUTH_SECRET`、`ZHIWEN_EMBED_SECRET` 使用强随机值并由密钥管理托管。
+- [ ] `ZHIWEN_AUTH_REQUIRED=1`，接入真实 OIDC/SAML IdP 并完成登录/登出/角色映射验收。
+- [ ] `ZHIWEN_CORS_ORIGINS` 填具体域名；`ZHIWEN_COOKIE_SECURE=1`。
+- [ ] 业务 API 连接器默认禁止内网；确需内网时使用 `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 精确白名单。
+- [ ] 在线搜索/LLM Key 由密钥管理注入；在 `/#/apis` 测试提供方与模型连接。
+- [ ] 执行 `python scripts/backup_data.py` 并做一次恢复演练。
+- [ ] 配置 `/api/health` 监控与告警；接入日志/APM；确认 `X-Request-ID` 可追踪。
+- [ ] 用真实业务数据跑 50–100 题闭卷评测与真实 LLM 全量基准。
+- [ ] 在目标浏览器矩阵（Chrome/Edge/Firefox/Safari）回归；移动端 390px 走查。
+- [ ] 真实达梦/JimuReport/业务系统联调；确认只读账号、网络策略与证书。
+- [ ] 压测与容量评估；多副本部署先完成数据库/会话/存储外置化设计。"""
+    return f"""# 02 · 验收清单
+
+> 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
+
+## 1. 自动化与功能验收
+
+{rows}
+
+## 2. 上线前检查清单
+
+{checklist}
+
+## 3. 验收口径说明
+
+- 13 个业务场景 160 题与搜索 16 题均为**合成演示数据**上的回归验证，不等于真实客户库准确率。
+- 真实客户数据 50–100 题闭卷、真实 IdP、真实达梦/JimuReport、真实业务 API 需在试点环境完成。
+- 交易/写操作（订票、支付、下单、退款、审批等）不在搜索/问数范围内；写操作走独立 Action 网关。
+"""
+
+
+def _demo_md(ov: dict[str, Any]) -> str:
+    rows = _md_table(
+        ["步骤", "演示", "输入/操作", "预期"],
+        [[d["step"], d["title"], d["question"], d["expect"]] for d in ov["demo_script"]],
+    )
+    return f"""# 03 · 演示脚本
+
+> 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
+
+## 1. 五分钟演示脚本
+
+{rows}
+
+## 2. 三分钟电梯版
+
+1. **一句话**：智问是一个通用搜索与问数入口，前面一个搜索框，后面是配置化引擎和独立后台。
+2. **搜一下**：输入「2026年各市的报警总数」，直接出图与结论；点结果可直达档案/文档/外链。
+3. **说一句**：点麦克风说「西安市第一医院」，自动识别并搜索；手机浏览器也能用，可安装到主屏幕。
+4. **后台放**：上传文档、导入配置包、接业务 API，新业务不用改引擎。
+5. **交付**：交付中心一键下载项目计划、验收清单、演示脚本、上线检查与配置包。
+
+## 3. 常见问答
+
+- **和 ChatBI 有什么区别？** 智问同时做通用搜索、问数与直达跳转；不绑定某一家 BI，也不让模型直接裸写 SQL。
+- **手机能用吗？** 可以；响应式布局 + 底部导航 + PWA 安装；语音搜索使用浏览器原生识别，不支持时给出降级提示。
+- **准确率怎么保证？** 语义层确定性编译优先，受控 Text2SQL 兜底；行级/列级权限、SQL 护栏、审计与评测闭环。
+- **能接向南科技现有系统吗？** 可以；支持嵌入 SDK、iframe、REST API、只读 MCP、业务 API 连接器与 SSO。
+- **写操作怎么处理？** 搜索/问数/MCP 不执行写操作；写操作走独立 Action 网关（申请→审批→执行→回滚→审计）。
+"""
+
+
+def _checklist_md(ov: dict[str, Any]) -> str:
+    return f"""# 04 · 上线检查清单
+
+> 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
+
+## 1. 部署
+
+- [ ] 选择 Docker Compose 或裸机部署；确认数据目录持久化与备份策略。
+- [ ] 配置 `ZHIWEN_PUBLIC_URL`、`ZHIWEN_CORS_ORIGINS`、`ZHIWEN_COOKIE_SECURE=1`。
+- [ ] 反向代理终止 TLS，透传 `X-Request-ID` / `X-Tenant-Id` / `X-Role-Id`；不缓存 `/api/*`。
+- [ ] 为 `/api/ask`、`/api/eval/run`、`/api/connections/online/test-all` 设置足够读超时。
+
+## 2. 安全
+
+- [ ] 设置强随机 `ZHIWEN_AUTH_SECRET`、`ZHIWEN_EMBED_SECRET`，由密钥管理托管。
+- [ ] 开启 `ZHIWEN_AUTH_REQUIRED=1` 并接入真实 OIDC/SAML IdP。
+- [ ] 业务连接器默认禁止内网；确需内网时配置 `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 白名单。
+- [ ] 在线搜索/LLM Key 只在服务端保存，接口脱敏返回；确认日志不打印 Key。
+- [ ] 完成一次备份与恢复演练；确认备份包不含 `.env` 与密钥。
+
+## 3. 数据与评测
+
+- [ ] 只读账号、网络策略、数据字典与指标口径确认。
+- [ ] 50–100 题真实业务闭卷评测；记录执行准确率、路由准确率、越权拦截率。
+- [ ] 真实 LLM 全量基准与失败样本复盘；确认超时/回退策略。
+- [ ] 文档知识库抽样检查：切片、命中高亮、删除与租户隔离。
+
+## 4. 体验与终端
+
+- [ ] Chrome / Edge / Firefox / Safari 桌面回归。
+- [ ] 手机 390×844 走查：底部导航、语音搜索、单列结果、无横向溢出。
+- [ ] 检查 PWA 安装（manifest + service worker）与离线壳可用性。
+- [ ] 语音识别不可用时显示降级提示，不阻塞文字搜索。
+
+## 5. 运维与监控
+
+- [ ] `/api/health` 监控与告警；接入日志/APM；确认 `X-Request-ID` 可追踪。
+- [ ] 压测与容量评估；多副本部署先完成数据库/会话/存储外置化设计。
+- [ ] 制定搜索运营周报：零结果词、热门搜索、点击率、缺口闭环。
+"""
+
+
+def build_package() -> tuple[bytes, str]:
+    ov = overview()
+    pack_data = pack_mod.export_pack(pack_mod.active_pack_id(), tenant_id=tenant_mod.current_tenant())
+    files: dict[str, bytes] = {
+        "README.md": f"""# {ov['project']['name']}
+
+> 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
+
+{ov['project']['positioning']}。{ov['project']['goal']}
+
+## 当前基线
+
+- 业务场景：{ov['metrics']['scenarios']} 个
+- 收录条目：{ov['metrics']['entries']} 条
+- 检索引擎：{ov['metrics']['engines']} 个
+- 文档：{ov['metrics']['documents']} 篇
+- 后台模块：{ov['metrics']['admin_modules']} 个
+- 当前业务包：{ov['project']['active_pack']['name']}（{ov['project']['active_pack']['id']}）
+
+## 包内文件
+
+- `01-项目计划.md`：五步法、阶段、里程碑、交付物、风险与 RACI
+- `02-验收清单.md`：自动化验收、上线前检查、验收口径
+- `03-演示脚本.md`：五分钟/三分钟演示与常见问答
+- `04-上线检查清单.md`：部署、安全、数据、体验、运维
+- `config-pack.json`：当前业务配置包导出
+- `manifest.json`：文件清单与 SHA-256
+
+## 说明
+
+本交付包不包含任何 API Key、密码或 `.env` 文件。真实客户数据评测与真实环境联调需在试点环境完成。
+""".encode("utf-8"),
+        "01-项目计划.md": _plan_md(ov).encode("utf-8"),
+        "02-验收清单.md": _acceptance_md(ov).encode("utf-8"),
+        "03-演示脚本.md": _demo_md(ov).encode("utf-8"),
+        "04-上线检查清单.md": _checklist_md(ov).encode("utf-8"),
+        "config-pack.json": json.dumps(pack_data, ensure_ascii=False, indent=2).encode("utf-8"),
+    }
+    manifest = {
+        "project": ov["project"]["name"],
+        "version": ov["project"]["version"],
+        "generated_at": ov["project"]["generated_at"],
+        "active_pack": ov["project"]["active_pack"],
+        "metrics": ov["metrics"],
+        "files": [
+            {"path": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            for name, data in sorted(files.items())
+        ],
+        "note": "本交付包不包含任何 API Key、密码或 .env 文件。",
+    }
+    files["manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in sorted(files.items()):
+            zf.writestr(name, data)
+    return buf.getvalue(), f"zhiwen-delivery-{config.APP_VERSION}.zip"

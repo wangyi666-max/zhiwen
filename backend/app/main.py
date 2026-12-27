@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, documents, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, delivery, documents, embed, engine, evaluation, ingest, insights, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -2138,6 +2138,25 @@ def jimu_config() -> dict:
         "report_id": config.JIMUREPORT_REPORT_ID, "view_url": view_url,
         "mode": "side-by-side iframe", "license_note": "JimuReport 以独立服务并排集成，不修改其源码；遵循 GPLv3 及补充条款。",
     }
+
+
+# ---------------------------------------------------------------------------
+# project-based delivery center
+# ---------------------------------------------------------------------------
+
+@app.get("/api/delivery/overview")
+def delivery_overview() -> dict:
+    return delivery.overview()
+
+
+@app.get("/api/delivery/package")
+def delivery_package() -> Response:
+    data, filename = delivery.build_package()
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 # ---------------------------------------------------------------------------

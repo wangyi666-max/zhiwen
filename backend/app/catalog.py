@@ -80,6 +80,14 @@ INDUSTRY_REFS: list[dict[str, Any]] = [
     {"id": "ref-metabase", "title": "Metabase", "url": "https://github.com/metabase/metabase", "category": "开源参考", "description": "开源 BI 与自助分析工具，提供自然语言查询与嵌入式分析实践。", "tags": ["Metabase", "开源", "BI", "自助分析"]},
     {"id": "ref-dbt-semantic", "title": "dbt Semantic Layer", "url": "https://www.getdbt.com/product/semantic-layer", "category": "开源参考", "description": "dbt 语义层产品，强调指标定义一次、多处复用与受控查询。", "tags": ["dbt", "语义层", "指标", "治理"]},
     {"id": "ref-cube", "title": "Cube 语义层", "url": "https://github.com/cube-js/cube", "category": "开源参考", "description": "开源语义层与指标 API，支持多数据源、缓存与 AI/BI 接入。", "tags": ["Cube", "开源", "语义层", "指标 API"]},
+    {"id": "ref-glean", "title": "Glean Enterprise Search", "url": "https://www.glean.com/enterprise-search", "category": "同行竞品", "description": "企业搜索与 AI 助手：权限感知、上下文质量、移动端与实时语音交互参考。", "tags": ["Glean", "企业搜索", "移动端", "语音"]},
+    {"id": "ref-algolia-voice", "title": "Algolia Voice Search", "url": "https://www.algolia.com/use-cases/voice-search", "category": "同行竞品", "description": "搜索产品语音入口与移动端搜索体验参考：搜索框旁麦克风、即时建议与无结果引导。", "tags": ["Algolia", "语音搜索", "移动端", "搜索体验"]},
+    {"id": "ref-quark", "title": "夸克 AI 搜索", "url": "https://www.quark.cn/", "category": "同行竞品", "description": "国内 AI 搜索产品参考：极简首页、搜索框旁语音/拍照入口、多端一致体验。", "tags": ["夸克", "AI 搜索", "语音", "极简"]},
+    {"id": "ref-dingtalk", "title": "钉钉 AI 搜问", "url": "https://www.dingtalk.com/qidian/page-1m72vmSH.html", "category": "同行竞品", "description": "企业办公入口中的 AI 搜问与语音交互参考：开口即问、知识问答与工作流结合。", "tags": ["钉钉", "AI 搜问", "语音", "企业办公"]},
+    {"id": "ref-feishu-qa", "title": "飞书知识问答", "url": "https://www.feishu.cn/hc/zh-CN/articles/493631677073", "category": "同行竞品", "description": "企业知识问答参考：按权限检索消息、文档与知识库，桌面端支持语音输入。", "tags": ["飞书", "知识问答", "语音输入", "权限"]},
+    {"id": "ref-sigir2026", "title": "SIGIR 2026", "url": "https://sigir2026.org/", "category": "顶会顶刊", "description": "ACM SIGIR 2026 信息检索顶会：对话搜索、查询改写、排序与 RAG 评估前沿。", "tags": ["SIGIR", "信息检索", "顶会", "对话搜索"]},
+    {"id": "ref-tois", "title": "ACM TOIS", "url": "https://dl.acm.org/journal/tois", "category": "顶会顶刊", "description": "ACM Transactions on Information Systems：信息检索、RAG 评估与个性化综述来源。", "tags": ["ACM TOIS", "期刊", "信息检索", "RAG"]},
+    {"id": "ref-chi2026", "title": "ACM CHI 2026", "url": "https://chi2026.acm.org/", "category": "顶会顶刊", "description": "ACM CHI 2026 人机交互顶会：语音助手体验、移动端可用性与表达性设计研究。", "tags": ["CHI", "人机交互", "语音", "移动端"]},
 ]
 
 _CACHE: dict[str, Any] = {"key": None, "entries": [], "built_at": 0.0, "build_ms": 0.0}
