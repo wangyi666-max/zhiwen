@@ -2,6 +2,35 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.14.0] - 2026-12-28
+
+本轮回应“同学反馈还没达到这种效果”“把电脑端和手机端都做到 App 级体验，按真人测试标准验收并清理”；同时按既有要求做真实 Android 模拟器验证。
+
+### 双端体验升级
+
+- 搜索：`SearchPage.tsx` 新增 `escapeRegExp` + `Highlight`，标题/摘要按查询词 `<mark class="zw-hl">` 高亮；`ResultCard` 接收 `query`；结果头改 `.search-result-summary` + `.search-result-head-actions`。
+- 决策引擎 `/#/engine`：新增“接入代码”区（`[data-testid=engine-snippets]`），cURL / JavaScript / Python / MCP 四个 tab（`buildSnippets(origin, query)`）、复制按钮 + Toast（已复制接入代码 / 复制失败）、`pre.engine-code` 深色代码块与 foot 说明（只读检索与决策 / decision / results / links / trace / role_id / X-Tenant-Id）；查询框包 `.engine-query-field`。
+- 管理后台：新增 `.admin-mobile-picker` 原生 `<select>`（3 optgroup × 18 模块，`data-testid=admin-mobile-nav`）；≤860 显示并隐藏 `.subnav`，桌面保留 18 项侧栏。
+- 手机端：命令面板触发按钮改为保留 icon 按钮（≤640 `.command-trigger` 36px 高、隐藏文本/⌘K，不加冲突 aria-label），点击打开并自动聚焦输入框，Esc 关闭；搜索结果页 `.search-results-search` sticky + 模糊底；结果卡堆叠、操作按钮在视口内；问数 `.composer-hint` 拆 `.hint-desktop`/`.hint-mobile`；触控/overscroll/hover 细节。
+- PWA 与版本：`manifest.webmanifest` shortcuts 新增“决策引擎”；`sw.js` 缓存 `zhiwen-v2.14.0`；侧栏 `.sidebar-version` 显示 `智问 2.14.0`；`APP_VERSION`/健康检查/交付包 `zhiwen-delivery-2.14.0.zip`/`06-企业级决策引擎.md`/manifest 统一 2.14.0。
+- `design-system.css` 追加 2.14.0 区块（共 1103 行），全部新规则带 `@media` 边界；高亮对比度、触控与无溢出规则齐全。
+
+### 真实 Android 模拟器验证
+
+- 在用户自有 InstaBox 云主机（Debian 13、4 vCPU / 8 GB、无 `/dev/kvm`，不在真机安装 SDK）部署 Android SDK / emulator / Android 14 x86_64 镜像与 AVD `zw_pixel`，并部署 2.14.0 后端 + 前端 dist 到 `/data/home/zw-android/app`（隔离数据目录）。
+- 已真实验证：模拟器启动 `sys.boot_completed=1`（TCG 约 12.8 分钟）、`adb devices` 为 `emulator-5554 device`、10.0.2.2 ping 通、后端 `/api/health` 返回 `version: 2.14.0`、Chrome Activity 可拉起；随后 Chrome 在 TCG 下反复 SIGSEGV/SIGTRAP 崩溃（`libmonochrome_64.so`，VkDevice 创建后销毁），System UI/Launcher ANR，页面无法渲染；未伪造截图，如实记录于 `docs/screenshots/android/README.md` 与 docs/32 第 6 节。
+
+### 测试与验收
+
+- 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`。
+- 全链路 E2E：`497 passed / 0 failed / 0 skipped`（ALL E2E CHECKS PASSED；期间一次 Chrome DevTools WebSocket 断线由 `eval_js` 自动重连恢复）。
+- 真人验收：Chrome `213 passed / 0 failed / 0 skipped`、Edge `213 passed / 0 failed / 0 skipped`。
+- 前端：`pnpm build` 通过（JS 1,512.43 kB / CSS 136.08 kB，gzip JS 483.37 kB / CSS 23.63 kB）。
+- 新增 E2E 截图 `60-engine-snippets.png`、`61-admin-desktop.png`、`62-mobile-search-results.png`、`63-mobile-engine.png`、`64-mobile-admin.png`（共 64 张）；真人验收新增 `human-15-engine-snippets.png`、`human-16-mobile-search-results.png`、`human-17-mobile-admin.png`、`human-18-mobile-engine.png`（共 18 张）；新增 `docs/screenshots/android/` 原始记录 2 张。
+- 新增 `docs/32-2.14.0双端体验升级与Android模拟器验证.md` 与 ADR-035；更新 docs/00/12/14/25/27/30/31、README、ARCHITECTURE、docs/README、截图 README。
+- CI：本轮 2.14.0 提交推送后由 GitHub Actions 运行，绿色记录见后续 `docs: record 2.14.0 CI run` 提交。
+- 未验证项：真实 Android 设备/有 KVM 模拟器上的页面渲染与截图、真实手机 PWA 安装与语音、Android WebView 嵌入、真机性能/内存、真实企业业务系统联调、真实 IdP/达梦/JimuReport/客户数据闭卷、真实 LLM 全量基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
+
 ## [2.13.0] - 2026-12-27
 
 本轮回应“把智问当作正规企业级独立开发项目，从架构、网站到每个 UI 元素都规划好；参考 GitHub 高端设计仓库、老师与工程师对话、会议记录、沟通截图、JimuReport、同行与顶刊研究，独立找到自己的方向，不照搬同行；不要再用子交付/只交决策引擎等口语”。

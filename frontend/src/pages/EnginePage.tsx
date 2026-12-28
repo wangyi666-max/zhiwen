@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, Braces, CheckCircle2, Code2, Cpu, ExternalLink, Globe, Layers, Play, Search,
+  ArrowRight, Braces, CheckCircle2, Code2, Copy, Cpu, ExternalLink, Globe, Layers, Play, Search,
   ShieldCheck, Sparkles, Terminal, Workflow,
 } from 'lucide-react';
 import { api } from '../api';
+import { toast } from '../components/ui';
 import type { Role } from '../types';
 import SearchTopbar from '../components/SearchTopbar';
 import MobileTabbar from '../components/MobileTabbar';
@@ -61,6 +62,45 @@ const DECISION_LABEL: Record<string, string> = {
   empty: '无匹配结果',
 };
 
+const CODE_TABS = ['cURL', 'JavaScript', 'Python', 'MCP'] as const;
+type CodeTab = (typeof CODE_TABS)[number];
+
+function buildSnippets(origin: string, q: string): Record<CodeTab, string> {
+  const query = q || '西安市第一医院';
+  const payload = JSON.stringify({ query, role_id: 'province' });
+  return {
+    cURL: `curl -s ${origin}/api/engine/decide \\
+  -H "Content-Type: application/json" \\
+  -d '${payload}'`,
+    JavaScript: `const res = await fetch('${origin}/api/engine/decide', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ query: ${JSON.stringify(query)}, role_id: 'province' }),
+});
+const { decision, results, links } = await res.json();
+if (decision === 'search') window.location.href = links[0]?.link || '/';`,
+    Python: `import requests
+
+resp = requests.post(
+    "${origin}/api/engine/decide",
+    json={"query": ${JSON.stringify(query)}, "role_id": "province"},
+    timeout=10,
+)
+data = resp.json()  # decision: search | refuse | empty
+print(data["decision"], len(data["results"]), data["links"])`,
+    MCP: `// MCP Streamable HTTP: POST ${origin}/mcp
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "zhiwen_decide",
+    "arguments": { "query": ${JSON.stringify(query)} }
+  }
+}`,
+  };
+}
+
 function openLink(link: string) {
   if (!link) return;
   if (link.startsWith('http')) {
@@ -89,6 +129,8 @@ export default function EnginePage({
   const [result, setResult] = useState<DecideResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [codeTab, setCodeTab] = useState<CodeTab>('cURL');
+  const [copied, setCopied] = useState(false);
   const ran = useRef(false);
 
   const run = async (value?: string) => {
@@ -122,6 +164,7 @@ export default function EnginePage({
   }, []);
 
   const decision = result?.decision || '';
+  const snippets = buildSnippets(window.location.origin, query.trim());
 
   return (
     <div className="search-page engine-page" data-testid="engine-page">
@@ -161,15 +204,17 @@ export default function EnginePage({
             <div className="engine-query-row">
               <label className="engine-query-label" htmlFor="engine-query">问题或关键词</label>
               <div className="engine-query-box">
-                <Search size={17} />
-                <input
-                  id="engine-query"
-                  data-testid="engine-query"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') run(); }}
-                  placeholder="例如：西安市第一医院 / 2026年各市的报警总数 / 帮我订票"
-                />
+                <div className="engine-query-field">
+                  <Search size={17} />
+                  <input
+                    id="engine-query"
+                    data-testid="engine-query"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') run(); }}
+                    placeholder="例如：西安市第一医院 / 2026年各市的报警总数 / 帮我订票"
+                  />
+                </div>
                 <button className="btn primary" onClick={() => run()} disabled={loading} data-testid="engine-run">
                   <Play size={14} /> {loading ? '决策中…' : '运行决策'}
                 </button>
@@ -314,6 +359,48 @@ export default function EnginePage({
               <div><strong>企业级交付文档</strong><p>交付中心下载 <code>06-企业级决策引擎.md</code>，含最小调用、响应结构与接入步骤。</p></div>
               <ArrowRight size={15} />
             </button>
+          </div>
+        </section>
+
+        <section className="engine-section" data-testid="engine-snippets">
+          <div className="search-section-head">
+            <h2>接入代码</h2>
+            <span>复制即用：调用决策引擎、拿到结果与链接后由业务系统自行跳转</span>
+          </div>
+          <div className="engine-code-card">
+            <div className="engine-code-bar">
+              <div className="engine-code-tabs" role="tablist" aria-label="接入代码语言">
+                {CODE_TABS.map((tab) => (
+                  <button
+                    key={tab}
+                    role="tab"
+                    aria-selected={codeTab === tab}
+                    className={`engine-code-tab ${codeTab === tab ? 'active' : ''}`}
+                    onClick={() => { setCodeTab(tab); setCopied(false); }}
+                  >{tab}</button>
+                ))}
+              </div>
+              <button
+                className="btn sm"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(snippets[codeTab]);
+                    setCopied(true);
+                    toast('已复制接入代码');
+                  } catch {
+                    toast('复制失败，请手动选择代码', 'error');
+                  }
+                }}
+              >
+                <Copy size={13} /> {copied ? '已复制' : '复制代码'}
+              </button>
+            </div>
+            <pre className="engine-code" data-testid="engine-code"><code>{snippets[codeTab]}</code></pre>
+            <div className="engine-code-foot">
+              <span><ShieldCheck size={13} /> 只读检索与决策</span>
+              <span><Code2 size={13} /> 响应含 decision / results / links / trace</span>
+              <span><Globe size={13} /> 透传 role_id / X-Tenant-Id</span>
+            </div>
           </div>
         </section>
       </main>

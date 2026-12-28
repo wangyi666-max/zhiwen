@@ -34,6 +34,7 @@
 | 29 | [真人验收与 2.11.0 全方面升级](29-真人验收与2.11.0全方面升级.md) | 真人验收方法（真实鼠标/键盘/文件/下载/断网/后退/手机/PWA/axe）、165 项检查、搜索恢复路径、无障碍修复、同行/期刊/标准研究蒸馏、测试结果与边界 |
 | 30 | [引擎与业务解耦](30-引擎与业务解耦.md) | 2.12.0 重新对照老师与工程师对话：引擎只做检索/路由/决策，业务系统在上层；`/api/engine/decide`、`/api/engine/manifest`、`/#/engine`、MCP `zhiwen_decide`、交付包 `06-企业级决策引擎.md`、ADR-033 |
 | 31 | [企业级设计系统与 2.13.0 视觉升级](31-企业级设计系统与2.13.0视觉升级.md) | 2.13.0 墨蓝·决策中枢（Ink Navy Decision OS）：深墨蓝 chrome + 浅色工作区 + 电光蓝/青色信号色；`design-system.css`、`CommandPalette`、搜索/引擎/交付/更多/问数/后台/集成页统一改造；措辞正式化；ADR-034 |
+| 32 | [2.14.0 双端体验升级与 Android 模拟器验证](32-2.14.0双端体验升级与Android模拟器验证.md) | 2.14.0 双端升级：搜索高亮、引擎接入代码（cURL/JavaScript/Python/MCP）、手机后台原生下拉、命令面板图标、sticky 搜索、触控细节；真实 Android 模拟器（InstaBox 云主机 TCG）验证与 Chrome 崩溃的真实边界；ADR-035 |
 
 2.8.1 增补：桌面端/移动端 UI/UX 走查（聊天首页滚动、移动端顶栏角色选择、搜索 3×3 引擎网格、热门搜索骨架、结果标签去重、API 接入窗口未配置模型提示）。2.8.2 增补：全站 UI 修复（表格样式、移动端管理后台导航、场景/架构页横向溢出、卡片标题、侧栏标签、无障碍、错误边界）、配置与运维手册、gzip/缓存/安全响应头/可配置 CORS/健康检查版本与在线搜索状态、前端请求超时；E2E 383 项全部通过。2.8.3 增补：接口契约核对（前端 108 调用/后端 132 路由无缺失）、业务连接器 SSRF 防护、在线搜索/连接器按租户隔离、`X-Request-ID`、Dockerfile/docker-compose、备份脚本、企业级交付与部署检查清单；后端 190 passed + 1 skipped、覆盖率 88%（8035/986），E2E 383 项全部通过。2.9.0 增补：文档知识库（TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传、切片、全文检索、原文高亮直达）、搜索运营中心（搜索/点击分析、零结果词、同义词、自定义外部收录、查询置顶、收录索引管理）、搜索直达增强（q/kind/engine 深链、复制链接、最近搜索、点击追踪）；后台 16 → 18 模块；后端 199 passed + 1 skipped、覆盖率 88%（8640/1030），E2E 417 项全部通过，截图 47 张。
 
@@ -41,10 +42,13 @@
 
 2.10.0 增补：极简首页（搜索框 + 语音 + 30 秒上手 + 4 个常用入口，高级能力折叠）、浏览器语音搜索（搜索页自动搜索 / 问数页填入输入框）、移动端底部导航 + PWA 安装、更多功能页（20 个入口）、交付中心 `/#/delivery`（五步法/验收清单/演示脚本/一键交付包）、外部收录 36 → 44（新增 Glean/Algolia/夸克/钉钉/飞书/SIGIR 2026/ACM TOIS/CHI 2026）；新增 docs/27、docs/28；后端 202 passed + 1 skipped、覆盖率 88%（8704/1029）、E2E 447 passed / 0 failed / 0 skipped、截图 54 张（见 docs/27 第 8 节）。
 
-运行截图位于 [screenshots/](screenshots/)（30 张历史截图：01–14 为第一版核心链路，15–23 为综合搜索/复合/指代/归因/能力卡/零售包/切回交通，24–25 为通用引擎能力地图与多系统接入，26 为跨业务频道建议；另有 [screenshots/e2e/](screenshots/e2e/) 下 59 张 E2E 截图与 [screenshots/human/](screenshots/human/) 下 14 张真人验收截图，覆盖多引擎搜索/引擎筛选/检索引擎架构页、在线搜索结果/互联网 tab/API 接入窗口、通用搜索首页/结果/跳转、SSO、Action 网关、JimuReport 并排、跨域嵌入、移动端、设备维保、政务热线、能源插件、子模块中心与通用子模块、场景中心、医疗/教育/文旅/农业/物流/物业/餐饮/直播电商 8 个新场景、后台插件与数据接入、文档搜索/阅读、搜索运营、文档知识库、极简首页、语音搜索、更多功能页、交付中心、移动端搜索/交付/问数等场景），代码与运行说明见根目录 [README.md](../README.md)，整体架构见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
+运行截图位于 [screenshots/](screenshots/)（30 张历史截图：01–14 为第一版核心链路，15–23 为综合搜索/复合/指代/归因/能力卡/零售包/切回交通，24–25 为通用引擎能力地图与多系统接入，26 为跨业务频道建议；另有 [screenshots/e2e/](screenshots/e2e/) 下 64 张 E2E 截图、[screenshots/human/](screenshots/human/) 下 18 张真人验收截图与 [screenshots/android/](screenshots/android/) 下 2 张 Android 模拟器原始记录，覆盖多引擎搜索/引擎筛选/检索引擎架构页、在线搜索结果/互联网 tab/API 接入窗口、通用搜索首页/结果/跳转、SSO、Action 网关、JimuReport 并排、跨域嵌入、移动端、设备维保、政务热线、能源插件、子模块中心与通用子模块、场景中心、医疗/教育/文旅/农业/物流/物业/餐饮/直播电商 8 个新场景、后台插件与数据接入、文档搜索/阅读、搜索运营、文档知识库、极简首页、语音搜索、更多功能页、交付中心、移动端搜索/交付/问数等场景），代码与运行说明见根目录 [README.md](../README.md)，整体架构见 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 
 2.12.0 增补：引擎与业务解耦——新增 `POST /api/engine/decide`、`GET /api/engine/manifest`、`/#/engine` 在线调试台、MCP `zhiwen_decide`、交付中心“企业级决策引擎”区块与 `06-企业级决策引擎.md`；业务系统在上层调用引擎后自行跳转/办理，引擎不接业务页面、审批、支付、下单；后端 `208 passed + 1 skipped，覆盖率 88%（8777 statements / 1034 missed）`、E2E `460 passed / 0 failed / 0 skipped`、真人验收 Chrome/Edge 均 `175 passed / 0 failed / 0 skipped`；详见 [30-引擎与业务解耦](30-引擎与业务解耦.md)。
 
 
 2.13.0 增补：墨蓝·决策中枢企业级设计系统——新增 `frontend/src/design-system.css`（984 行）与 `Ctrl/Cmd+K` 命令面板（24 个入口）；深墨蓝侧栏/顶栏/搜索与引擎/交付/更多 hero + 浅色工作区 + 电光蓝/青色信号色；搜索/引擎/交付/更多/问数/后台/集成页统一改造；侧栏新增“管理后台”；PWA 主题色 `#0b1628`；措辞统一为“企业级决策引擎 / 企业级项目交付 / 在线调试台 / 企业级交付文档”，交付包 `06-企业级决策引擎.md`；后端 `208 passed + 1 skipped`、E2E `476 passed / 0 failed / 0 skipped`、真人验收 Chrome `192 passed / 0 failed / 0 skipped` / Edge `192 passed / 0 failed / 0 skipped`；详见 [31-企业级设计系统与2.13.0视觉升级](31-企业级设计系统与2.13.0视觉升级.md)。
+
+
+2.14.0 增补：双端 App 级体验——搜索标题/摘要查询词高亮 `mark.zw-hl`；决策引擎 `/#/engine` 接入代码 4 tab（cURL / JavaScript / Python / MCP）+ 复制 Toast；管理后台手机端原生 select（3 optgroup × 18 模块）替代侧栏，桌面保留 18 项侧栏；手机命令面板触发按钮改为 icon 并自动聚焦；手机结果页搜索框 sticky、结果卡操作按钮在视口内、问数提示精简；触控/overscroll/hover 细节；PWA shortcut 新增决策引擎、缓存 `zhiwen-v2.14.0`；后端 `208 passed + 1 skipped`、E2E `497 passed / 0 failed / 0 skipped`、真人验收 Chrome/Edge 均 `213 passed / 0 failed / 0 skipped`；真实 Android 模拟器启动/网络/后端验证与 Chrome TCG 崩溃边界详见 [32-2.14.0双端体验升级与Android模拟器验证](32-2.14.0双端体验升级与Android模拟器验证.md) 与 ADR-035。

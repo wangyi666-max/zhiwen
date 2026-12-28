@@ -104,7 +104,22 @@ function kindLabel(kind: string) {
   return map[kind] || kind;
 }
 
-function ResultCard({ item, onOpen, onCopy, engineNames }: { item: CatalogResult; onOpen: () => void; onCopy: () => void; engineNames: Record<string, string> }) {
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function Highlight({ text, query }: { text?: string; query?: string }) {
+  const raw = (text || '');
+  const q = (query || '').trim();
+  if (!raw || !q) return <>{raw}</>;
+  const tokens = Array.from(new Set(q.split(/\s+/).filter((t) => t.length >= 1))).slice(0, 8);
+  if (!tokens.length) return <>{raw}</>;
+  const re = new RegExp(`(${tokens.map(escapeRegExp).join('|')})`, 'gi');
+  const parts = raw.split(re);
+  return <>{parts.map((part, i) => (i % 2 === 1 ? <mark className="zw-hl" key={i}>{part}</mark> : <span key={i}>{part}</span>))}</>;
+}
+
+function ResultCard({ item, onOpen, onCopy, engineNames, query }: { item: CatalogResult; onOpen: () => void; onCopy: () => void; engineNames: Record<string, string>; query?: string }) {
   const matched = item.matched_engines;
   const seenTags = new Set<string>();
   const tags = (item.tags || []).filter((t) => {
@@ -123,8 +138,8 @@ function ResultCard({ item, onOpen, onCopy, engineNames }: { item: CatalogResult
           {item.category && item.category !== item.scenario && <span className="muted small">· {item.category}</span>}
           <span className="search-result-link">{item.link}</span>
         </div>
-        <div className="search-result-title">{item.title}</div>
-        <div className="search-result-snippet">{item.snippet}</div>
+        <div className="search-result-title"><Highlight text={item.title} query={query} /></div>
+        <div className="search-result-snippet"><Highlight text={item.snippet} query={query} /></div>
         <div className="search-result-meta">
           <span className={`search-kind-badge kind-${item.kind}`}>{item.kind_label}</span>
           {item.pinned && <span className="search-pin-badge"><Pin size={11} /> 置顶</span>}
@@ -640,11 +655,11 @@ export default function SearchPage({
           <section className="search-results-section">
             <div className="search-results-search">{searchBox}</div>
             <div className="search-result-head">
-              <div aria-live="polite">
+              <div className="search-result-summary" aria-live="polite">
                 <strong>“{submitted}”</strong> 的搜索结果
                 <span className="muted"> 共 {total} 条 · {tookMs} ms</span>
               </div>
-              <div className="row" style={{ gap: 6 }}>
+              <div className="search-result-head-actions">
                 <button className="btn sm ghost" onClick={copySearchLink}><Link2 size={13} /> 复制搜索链接</button>
                 <button className="btn sm ghost" onClick={reset}>返回首页</button>
               </div>
@@ -708,7 +723,7 @@ export default function SearchPage({
             )}
             <div className="search-result-list">
               {results.map((item, i) => (
-                <ResultCard key={`${item.id}-${i}`} item={item} onOpen={() => openItem(item)} onCopy={() => copyLink(item)} engineNames={engineNames} />
+                <ResultCard key={`${item.id}-${i}`} item={item} onOpen={() => openItem(item)} onCopy={() => copyLink(item)} engineNames={engineNames} query={submitted} />
               ))}
             </div>
           </section>

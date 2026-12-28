@@ -373,3 +373,37 @@ API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大�
 ## 2.13.0 说明
 
 2.13.0 新增 E2E 截图 `57-design-system-search.png`、`58-command-palette.png`、`59-design-system-chat.png`，E2E 截图共 59 张；刷新搜索首页/结果、引擎页、交付中心、更多页、问数、后台与移动端截图以反映墨蓝·决策中枢设计系统、命令面板与正式措辞。真人验收截图新增 `human-13-command-palette.png`、`human-14-design-system-chat.png`，共 14 张。
+
+## 60-engine-snippets
+
+2.14.0 决策引擎接入代码：cURL / JavaScript / Python / MCP 四个 tab、复制按钮与 Toast、深色代码块与 foot 说明。
+
+![60-engine-snippets](60-engine-snippets.png)
+
+## 61-admin-desktop
+
+2.14.0 桌面端管理后台：`.subnav` 保留 18 个模块入口，手机下拉选择器在桌面隐藏。
+
+![61-admin-desktop](61-admin-desktop.png)
+
+## 62-mobile-search-results
+
+2.14.0 手机搜索结果：标题/摘要查询词高亮、sticky 搜索框、结果卡与操作按钮在视口内。
+
+![62-mobile-search-results](62-mobile-search-results.png)
+
+## 63-mobile-engine
+
+2.14.0 手机决策引擎：查询框独占一行、接入代码块内部横向滚动不出屏、4 个 tab 可换行。
+
+![63-mobile-engine](63-mobile-engine.png)
+
+## 64-mobile-admin
+
+2.14.0 手机管理后台：原生 `<select>` 按 3 个分组列出 18 个模块并切换到文档知识库，底部导航保持“文档”激活。
+
+![64-mobile-admin](64-mobile-admin.png)
+
+## 2.14.0 说明
+
+2.14.0 新增 E2E 截图 `60-engine-snippets.png`、`61-admin-desktop.png`、`62-mobile-search-results.png`、`63-mobile-engine.png`、`64-mobile-admin.png`，E2E 截图共 64 张；2.14.0 E2E 共 497 项全部通过。真人验收截图新增 `human-15-engine-snippets.png`、`human-16-mobile-search-results.png`、`human-17-mobile-admin.png`、`human-18-mobile-engine.png`，共 18 张；Chrome 与 Edge 均 213 passed / 0 failed / 0 skipped。另见 `docs/screenshots/android/README.md`（真实 Android 模拟器实测记录与 Chrome TCG 崩溃边界）。

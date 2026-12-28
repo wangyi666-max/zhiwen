@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Human-like acceptance for ZhiWen 2.13.0.
+"""Human-like acceptance for ZhiWen 2.14.0.
 
 Runs an isolated temp server and drives a real headless Chrome with real
 mouse/keyboard events, file uploads, downloads, offline/network failures,
@@ -608,7 +608,7 @@ def run_engine_page(c: Checker, browser: Browser, base: str, axe_source: str) ->
 
 
 def run_design_system(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
-    c.section("真人验收：2.13.0 企业级设计系统 / 命令面板")
+    c.section("真人验收：2.14.0 企业级设计系统 / 命令面板")
     browser.goto(base + "/#/search")
     wait_text(browser, "智问搜索")
     c.check("设计系统搜索顶栏深墨蓝", browser.eval_js("getComputedStyle(document.querySelector('.search-topbar')).backgroundImage.includes('linear-gradient')"))
@@ -642,6 +642,29 @@ def run_design_system(c: Checker, browser: Browser, base: str, axe_source: str) 
     c.check("智能问数顶栏标题正式", browser.eval_js("document.querySelector('.topbar h1')?.innerText.includes('智能问数')"))
     c.check("设计系统问数页无控制台错误", not browser.errors(), str(browser.errors())[:300])
     browser.screenshot("human-14-design-system-chat")
+    browser.goto(base + "/#/engine")
+    wait_text(browser, "接入代码")
+    browser.wait_for("document.querySelectorAll('.engine-code-tab').length === 4 && !!document.querySelector('[data-testid=engine-code]')", 20)
+    c.check("引擎接入代码默认 cURL", browser.eval_js("document.querySelector('.engine-code-tab.active').innerText === 'cURL' && document.querySelector('[data-testid=engine-code]').innerText.includes('curl -s') && document.querySelector('[data-testid=engine-code]').innerText.includes('/api/engine/decide')"))
+    real_click_text(browser, "JavaScript", "document.querySelector('.engine-code-tabs')")
+    browser.wait_for("document.querySelector('[data-testid=engine-code]').innerText.includes('fetch(')", 10)
+    c.check("引擎接入代码切到 JavaScript", browser.eval_js("document.querySelector('.engine-code-tab.active').innerText === 'JavaScript' && document.querySelector('[data-testid=engine-code]').innerText.includes('fetch(') && document.querySelector('[data-testid=engine-code]').innerText.includes('window.location.href')"))
+    real_click_text(browser, "Python", "document.querySelector('.engine-code-tabs')")
+    browser.wait_for("document.querySelector('[data-testid=engine-code]').innerText.includes('requests.post')", 10)
+    c.check("引擎接入代码切到 Python", browser.eval_js("document.querySelector('[data-testid=engine-code]').innerText.includes('import requests') && document.querySelector('[data-testid=engine-code]').innerText.includes('requests.post')"))
+    real_click_text(browser, "MCP", "document.querySelector('.engine-code-tabs')")
+    browser.wait_for("document.querySelector('[data-testid=engine-code]').innerText.includes('zhiwen_decide')", 10)
+    c.check("引擎接入代码切到 MCP", browser.eval_js("document.querySelector('[data-testid=engine-code]').innerText.includes('tools/call') && document.querySelector('[data-testid=engine-code]').innerText.includes('zhiwen_decide')"))
+    c.check("引擎接入代码说明完整", browser.eval_js("document.querySelector('.engine-code-foot').innerText.includes('只读检索与决策') && document.querySelector('.engine-code-foot').innerText.includes('decision / results / links / trace') && document.querySelector('.engine-code-foot').innerText.includes('role_id')"))
+    real_click_text(browser, "复制代码", "document.querySelector('.engine-code-bar')")
+    browser.wait_for("!!document.querySelector('.toast') || document.body.innerText.includes('复制失败')", 6)
+    c.check("引擎复制代码给出反馈", browser.eval_js("document.body.innerText.includes('已复制接入代码') || document.body.innerText.includes('复制失败')"))
+    assert_axe(c, browser, axe_source, "engine snippets")
+    browser.screenshot("human-15-engine-snippets")
+    c.check("引擎接入代码无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    browser.goto(base + "/#/admin")
+    wait_text(browser, "运营概览")
+    c.check("电脑端后台保留 18 个模块侧栏", browser.eval_js("getComputedStyle(document.querySelector('.subnav')).display !== 'none' && document.querySelectorAll('.subnav-item').length === 18 && getComputedStyle(document.querySelector('.admin-mobile-picker')).display === 'none'"))
 
 
 def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Path, axe_source: str) -> None:
@@ -673,7 +696,7 @@ def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Pat
             c.check("交付包包含 05 真人验收脚本", expected.issubset(names), str(names))
             c.check("交付包包含 06 企业级决策引擎", "06-企业级决策引擎.md" in names and "POST /api/engine/decide" in zf.read("06-企业级决策引擎.md").decode("utf-8", errors="ignore"), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("交付包 manifest 版本 2.13.0", manifest.get("version") == "2.13.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("交付包 manifest 版本 2.14.0", manifest.get("version") == "2.14.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("交付包不含密钥", all(x not in all_text for x in ("sk-", "api_key", "password=", "LLM_API_KEY=")))
 
@@ -690,9 +713,25 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
         c.check("手机底部导航触控高度 >= 44", browser.eval_js("Array.from(document.querySelectorAll('.mobile-tabbar button')).every(b => b.getBoundingClientRect().height >= 44)"))
         c.check("手机语音按钮触控尺寸 >= 40", browser.eval_js("(() => { const b = document.querySelector('[data-testid=voice-search-btn]'); const r = b.getBoundingClientRect(); return r.width >= 40 && r.height >= 40; })()"))
         c.check("手机搜索首屏有常用入口", browser.eval_js("document.querySelectorAll('.quick-link-card').length === 4"))
-        c.check("手机隐藏命令面板触发按钮", browser.eval_js("getComputedStyle(document.querySelector('.command-trigger')).display === 'none'"))
+        c.check("手机命令面板触发按钮为图标按钮", browser.eval_js("(() => { const b = document.querySelector('.command-trigger'); const r = b.getBoundingClientRect(); return getComputedStyle(b).display !== 'none' && r.width > 0 && r.width <= 64 && r.height >= 32 && document.documentElement.scrollWidth <= window.innerWidth + 2; })()"))
         assert_axe(c, browser, axe_source, "mobile search")
         browser.screenshot("human-08-mobile-search")
+        real_click(browser, "[data-testid=command-trigger]")
+        browser.wait_for("!!document.querySelector('[data-testid=command-palette]')", 10)
+        c.check("手机命令面板可打开并聚焦输入框", browser.eval_js("document.querySelector('[data-testid=command-palette]').innerText.includes('工作区') && document.activeElement === document.querySelector('[data-testid=command-input]')"))
+        press_key(browser, "Escape", "Escape", 27)
+        browser.wait_for("!document.querySelector('[data-testid=command-palette]')", 10)
+        c.check("手机 Esc 关闭命令面板", browser.eval_js("!document.querySelector('[data-testid=command-palette]')"))
+
+        real_type(browser, ".search-box input", "西安市第一医院")
+        press_key(browser, "Enter", "Enter", 13)
+        browser.wait_for("document.querySelectorAll('.search-result-card').length >= 1 && document.querySelectorAll('.search-result-card mark.zw-hl').length >= 1 && !document.body.innerText.includes('正在搜索收录索引')", 30)
+        c.check("手机搜索结果高亮查询词", browser.eval_js("Array.from(document.querySelectorAll('.search-result-title mark.zw-hl')).some(x => x.innerText === '西安市第一医院') && getComputedStyle(document.querySelector('.search-result-title mark.zw-hl')).backgroundColor !== 'rgba(0, 0, 0, 0)'"))
+        c.check("手机结果页搜索框吸顶", browser.eval_js("getComputedStyle(document.querySelector('.search-results-search')).position === 'sticky' && document.querySelector('.search-results-search .search-box input').value === '西安市第一医院'"))
+        c.check("手机结果卡操作按钮在视口内", browser.eval_js("(() => { const btns = Array.from(document.querySelectorAll('.search-result-actions button')); if (!btns.length) return false; return btns.every(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1; }); })()"))
+        c.check("手机搜索结果无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        assert_axe(c, browser, axe_source, "mobile search results")
+        browser.screenshot("human-16-mobile-search-results")
 
         real_click_text(browser, "问数", "document.querySelector('.mobile-tabbar')")
         wait_text(browser, "通用搜索与问数引擎")
@@ -703,12 +742,20 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
         browser.wait_for("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('西安市'))", 45)
         c.check("手机问数可发送并返回结果", browser.eval_js("Array.from(document.querySelectorAll('.ai-card')).some(x => x.innerText.includes('西安市'))"))
         c.check("手机问数无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        c.check("手机问数输入提示精简", browser.eval_js("getComputedStyle(document.querySelector('.composer-hint .hint-mobile')).display !== 'none' && getComputedStyle(document.querySelector('.composer-hint .hint-desktop')).display === 'none'"))
         browser.screenshot("human-09-mobile-chat")
 
         real_click_text(browser, "文档", "document.querySelector('.mobile-tabbar')")
         wait_text(browser, "文档知识库")
         c.check("手机底部导航切到文档", browser.eval_js("location.hash.includes('/admin/documents') && document.querySelector('.mobile-tabbar button.active')?.innerText.includes('文档')"))
         c.check("手机文档页无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        c.check("手机后台用下拉选择器替代侧栏", browser.eval_js("getComputedStyle(document.querySelector('.admin-mobile-picker')).display !== 'none' && getComputedStyle(document.querySelector('.subnav')).display === 'none' && document.querySelectorAll('[data-testid=admin-mobile-nav] option').length === 18 && document.querySelector('[data-testid=admin-mobile-nav]').value === 'documents'"))
+        browser.eval_js("(() => { const sel = document.querySelector('[data-testid=admin-mobile-nav]'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(sel, 'overview'); sel.dispatchEvent(new Event('change', { bubbles: true })); })()")
+        browser.wait_for("document.querySelector('[data-testid=admin-mobile-nav]').value === 'overview' && document.querySelector('.admin-content').innerText.includes('累计问数')", 20)
+        c.check("手机后台下拉切换模块", browser.eval_js("document.querySelector('[data-testid=admin-mobile-nav]').value === 'overview' && document.querySelector('.admin-content').innerText.includes('累计问数') && document.querySelector('.mobile-tabbar button.active')?.innerText.includes('文档')"))
+        browser.eval_js("(() => { const sel = document.querySelector('[data-testid=admin-mobile-nav]'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(sel, 'documents'); sel.dispatchEvent(new Event('change', { bubbles: true })); })()")
+        browser.wait_for("document.querySelector('[data-testid=admin-mobile-nav]').value === 'documents' && document.body.innerText.includes('文档知识库')", 20)
+        browser.screenshot("human-17-mobile-admin")
 
         real_click_text(browser, "交付", "document.querySelector('.mobile-tabbar')")
         wait_text(browser, "企业级项目交付")
@@ -734,6 +781,12 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
             wait_text(browser, marker, 30)
             time.sleep(0.4)
             c.check(f"手机无横向溢出：{route}", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        browser.goto(base + "/#/engine")
+        wait_text(browser, "接入代码", 30)
+        browser.wait_for("!!document.querySelector('[data-testid=engine-code]')", 15)
+        c.check("手机引擎接入代码不出屏", browser.eval_js("document.querySelector('.engine-code').getBoundingClientRect().right <= window.innerWidth + 2 && document.documentElement.scrollWidth <= window.innerWidth + 2"))
+        c.check("手机引擎四个代码 tab 可换行显示", browser.eval_js("(() => { const tabs = Array.from(document.querySelectorAll('.engine-code-tab')); return tabs.length === 4 && tabs.every(t => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }); })()"))
+        browser.screenshot("human-18-mobile-engine")
     finally:
         browser.clear_viewport()
 
@@ -745,8 +798,8 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
     c.check("PWA service worker 可访问", client.request("GET", "/sw.js")[0] == 200)
     browser.wait_for("!!navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)", 15)
     c.check("PWA service worker 已注册", browser.eval_js("navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)"))
-    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.13.0'))", 15)
-    c.check("PWA 缓存版本 2.13.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.13.0'))"))
+    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.14.0'))", 15)
+    c.check("PWA 缓存版本 2.14.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.14.0'))"))
     c.check("PWA 离线壳已缓存", browser.eval_js("caches.match('/index.html').then(r => !!r)"))
 
     browser.eval_js("document.activeElement?.blur?.(); document.body.focus();")

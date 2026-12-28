@@ -546,6 +546,7 @@ export default function App() {
         <div className="sidebar-card" style={{ marginBottom: 0 }}>
           <div className="label">数据截至</div>
           <div className="value"><Sparkles size={13} /> {health?.data_as_of || '2026-11-30'}</div>
+          <div className="sidebar-version">智问 {health?.version || '2.14.0'}</div>
         </div>
       </aside>}
 

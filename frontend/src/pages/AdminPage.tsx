@@ -80,6 +80,18 @@ export default function AdminPage({ initialSection }: { initialSection?: string 
 
   return (
     <div className="admin-layout">
+      <label className="admin-mobile-picker">
+        <span>后台模块</span>
+        <select value={section} onChange={(e) => setSection(e.target.value)} aria-label="后台模块" data-testid="admin-mobile-nav">
+          {NAV.map((g) => (
+            <optgroup key={g.group} label={g.group}>
+              {g.items.map((it) => (
+                <option key={it.key} value={it.key}>{it.label}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <aside className="subnav">
         {NAV.map((g) => (
           <div key={g.group}>

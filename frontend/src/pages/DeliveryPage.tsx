@@ -64,7 +64,7 @@ export default function DeliveryPage({
       const blob = await resp.blob();
       const disposition = resp.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?([^";]+)"?/);
-      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.13.0'}.zip`;
+      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.14.0'}.zip`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

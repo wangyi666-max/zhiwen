@@ -606,7 +606,8 @@ export default function ChatPage({
             </button>
           </div>
           <div className="composer-hint">
-            <span>Enter 发送 · Shift+Enter 换行 · 支持多轮追问（「它今年呢」「为什么下降」）、复合问题与综合搜索</span>
+            <span className="hint-desktop">Enter 发送 · Shift+Enter 换行 · 支持多轮追问（「它今年呢」「为什么下降」）、复合问题与综合搜索</span>
+            <span className="hint-mobile">Enter 发送 · Shift+Enter 换行</span>
             <span>当前身份：{role?.name || roleId}</span>
           </div>
         </div>

@@ -17,6 +17,7 @@
   "shortcuts": [
     { "name": "通用搜索", "short_name": "搜索", "url": "/#/search", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
     { "name": "智能问数", "short_name": "问数", "url": "/#/chat", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "交付中心", "short_name": "交付", "url": "/#/delivery", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    { "name": "交付中心", "short_name": "交付", "url": "/#/delivery", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "决策引擎", "short_name": "引擎", "url": "/#/engine", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

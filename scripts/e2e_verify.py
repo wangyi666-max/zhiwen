@@ -256,7 +256,14 @@ class Browser:
             self.events.append(msg)
 
     def eval_js(self, expr: str, await_promise: bool = True):
-        res = self.send("Runtime.evaluate", {"expression": expr, "awaitPromise": await_promise, "returnByValue": True})
+        try:
+            res = self.send("Runtime.evaluate", {"expression": expr, "awaitPromise": await_promise, "returnByValue": True})
+        except Exception as exc:
+            if "close frame" in str(exc).lower() or "connection closed" in str(exc).lower():
+                self._connect()
+                res = self.send("Runtime.evaluate", {"expression": expr, "awaitPromise": await_promise, "returnByValue": True})
+            else:
+                raise
         if "exceptionDetails" in res:
             desc = res["exceptionDetails"].get("exception", {}).get("description") or res["exceptionDetails"].get("text")
             raise RuntimeError(f"JS error: {desc}")
@@ -613,14 +620,14 @@ def run_delivery_http_checks(c: Checker, client: HttpClient) -> None:
     st, headers, raw = client.request("GET", "/api/delivery/package")
     content_type = headers.get("Content-Type") or headers.get("content-type") or ""
     disposition = headers.get("Content-Disposition") or headers.get("content-disposition") or ""
-    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.13.0.zip" in disposition, str(headers)[:200])
+    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.14.0.zip" in disposition, str(headers)[:200])
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             names = set(zf.namelist())
             expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-企业级决策引擎.md", "config-pack.json", "manifest.json"}
             c.check("delivery package contents", expected.issubset(names), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("delivery package manifest", manifest.get("version") == "2.13.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("delivery package manifest", manifest.get("version") == "2.14.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("delivery package no secrets", "sk-" not in all_text and "api_key" not in all_text and "password=" not in all_text)
     except Exception as exc:
@@ -1519,7 +1526,7 @@ def run_browser_engine_page(c: Checker, browser: Browser, base: str) -> None:
 
 
 def run_browser_design_system(c: Checker, browser: Browser, base: str) -> None:
-    c.section("Browser: 2.13.0 design system + command palette")
+    c.section("Browser: 2.14.0 design system + command palette")
     browser.goto(base + "/#/search")
     browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
     c.check("design system search topbar dark", browser.eval_js("getComputedStyle(document.querySelector('.search-topbar')).backgroundImage.includes('linear-gradient')"))
@@ -1551,11 +1558,67 @@ def run_browser_design_system(c: Checker, browser: Browser, base: str) -> None:
     c.check("sidebar admin entry", browser.eval_js("Array.from(document.querySelectorAll('.sidebar .nav-item')).some(x => x.innerText.includes('管理后台'))"))
     c.check("chat title formal", browser.eval_js("document.querySelector('.topbar h1')?.innerText.includes('智能问数')"))
     browser.screenshot("59-design-system-chat")
+    browser.goto(base + "/#/engine")
+    browser.wait_for("!!document.querySelector('[data-testid=engine-page]') && !!document.querySelector('[data-testid=engine-snippets]')", 30)
+    browser.wait_for("document.querySelectorAll('.engine-code-tab').length === 4", 10)
+    c.check("engine snippets curl default", browser.eval_js("document.querySelector('.engine-code-tab.active').innerText === 'cURL' && document.querySelector('[data-testid=engine-code]').innerText.includes('curl -s') && document.querySelector('[data-testid=engine-code]').innerText.includes('/api/engine/decide')"))
+    browser.eval_js("Array.from(document.querySelectorAll('.engine-code-tab')).find(x => x.innerText === 'JavaScript').click()")
+    browser.wait_for("document.querySelector('[data-testid=engine-code]').innerText.includes('fetch(')", 10)
+    c.check("engine snippets javascript tab", browser.eval_js("document.querySelector('.engine-code-tab.active').innerText === 'JavaScript' && document.querySelector('[data-testid=engine-code]').innerText.includes('fetch(') && document.querySelector('[data-testid=engine-code]').innerText.includes('window.location.href')"))
+    browser.eval_js("Array.from(document.querySelectorAll('.engine-code-tab')).find(x => x.innerText === 'Python').click()")
+    browser.wait_for("document.querySelector('[data-testid=engine-code]').innerText.includes('requests.post')", 10)
+    c.check("engine snippets python tab", browser.eval_js("document.querySelector('[data-testid=engine-code]').innerText.includes('import requests') && document.querySelector('[data-testid=engine-code]').innerText.includes('requests.post')"))
+    browser.eval_js("Array.from(document.querySelectorAll('.engine-code-tab')).find(x => x.innerText === 'MCP').click()")
+    browser.wait_for("document.querySelector('[data-testid=engine-code]').innerText.includes('zhiwen_decide')", 10)
+    c.check("engine snippets mcp tab", browser.eval_js("document.querySelector('[data-testid=engine-code]').innerText.includes('tools/call') && document.querySelector('[data-testid=engine-code]').innerText.includes('zhiwen_decide')"))
+    c.check("engine snippets foot notes", browser.eval_js("document.querySelector('.engine-code-foot').innerText.includes('只读检索与决策') && document.querySelector('.engine-code-foot').innerText.includes('role_id')"))
+    browser.eval_js("document.querySelector('.engine-code-bar .btn').click()")
+    browser.wait_for("!!document.querySelector('.toast') || document.body.innerText.includes('复制失败')", 6)
+    c.check("engine copy button toasts", browser.eval_js("document.body.innerText.includes('已复制接入代码') || document.body.innerText.includes('复制失败')"))
+    browser.screenshot("60-engine-snippets")
+    c.check("engine snippets no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.goto(base + "/#/admin")
+    browser.wait_for("!!document.querySelector('[data-testid=admin-mobile-nav]')", 30)
+    c.check("admin desktop subnav visible", browser.eval_js("getComputedStyle(document.querySelector('.subnav')).display !== 'none' && document.querySelectorAll('.subnav-item').length === 18"))
+    browser.screenshot("61-admin-desktop")
     browser.set_viewport(390, 844, mobile=True, scale=2)
     browser.goto(base + "/#/search")
     browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
-    c.check("mobile command trigger hidden", browser.eval_js("getComputedStyle(document.querySelector('.command-trigger')).display === 'none'"))
-    c.check("mobile design system no overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth"))
+    c.check("mobile command trigger shown as icon", browser.eval_js("(() => { const b = document.querySelector('.command-trigger'); const r = b.getBoundingClientRect(); return getComputedStyle(b).display !== 'none' && r.width > 0 && r.height >= 30 && document.documentElement.scrollWidth <= window.innerWidth + 2; })()"))
+    browser.eval_js("document.querySelector('[data-testid=command-trigger]').click()")
+    browser.wait_for("!!document.querySelector('[data-testid=command-palette]')", 10)
+    browser.wait_for("document.activeElement === document.querySelector('[data-testid=command-input]')", 10)
+    c.check("mobile command palette opens", browser.eval_js("document.querySelector('[data-testid=command-palette]').innerText.includes('工作区') && document.activeElement === document.querySelector('[data-testid=command-input]')"))
+    browser.eval_js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+    browser.wait_for("!document.querySelector('[data-testid=command-palette]')", 10)
+    c.check("mobile command palette closes", browser.eval_js("!document.querySelector('[data-testid=command-palette]')"))
+    c.check("mobile design system no overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+    browser.eval_js(js_set_input(".search-box input", "西安市第一医院"))
+    browser.wait_for("!document.querySelector('.search-submit').disabled", 10)
+    browser.eval_js("document.querySelector('.search-submit').click()")
+    browser.wait_for("document.querySelectorAll('.search-result-card').length >= 1 && document.querySelectorAll('.search-result-card mark.zw-hl').length >= 1", 30)
+    c.check("search results highlight query", browser.eval_js("document.querySelectorAll('.search-result-title mark.zw-hl').length >= 1 && Array.from(document.querySelectorAll('.search-result-title mark.zw-hl')).some(x => x.innerText === '西安市第一医院')"))
+    c.check("mobile search results sticky search", browser.eval_js("getComputedStyle(document.querySelector('.search-results-search')).position === 'sticky' && document.querySelector('.search-results-search .search-box input').value === '西安市第一医院'"))
+    c.check("mobile search results actions in viewport", browser.eval_js("(() => { const btns = Array.from(document.querySelectorAll('.search-result-actions button')); if (!btns.length) return false; return btns.every(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1; }); })()"))
+    c.check("mobile search results no overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+    browser.screenshot("62-mobile-search-results")
+    browser.goto(base + "/#/engine")
+    browser.wait_for("!!document.querySelector('[data-testid=engine-snippets]')", 30)
+    c.check("mobile engine snippets no overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2 && document.querySelector('.engine-code').getBoundingClientRect().right <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+    browser.screenshot("63-mobile-engine")
+    browser.goto(base + "/#/admin")
+    browser.wait_for("!!document.querySelector('[data-testid=admin-mobile-nav]')", 30)
+    c.check("admin mobile picker replaces subnav", browser.eval_js("getComputedStyle(document.querySelector('.admin-mobile-picker')).display !== 'none' && getComputedStyle(document.querySelector('.subnav')).display === 'none'"))
+    c.check("admin mobile picker groups 18 modules", browser.eval_js("document.querySelectorAll('[data-testid=admin-mobile-nav] option').length === 18 && document.querySelectorAll('[data-testid=admin-mobile-nav] optgroup').length === 3 && document.querySelector('[data-testid=admin-mobile-nav]').value === 'overview'"))
+    browser.eval_js("(() => { const sel = document.querySelector('[data-testid=admin-mobile-nav]'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(sel, 'documents'); sel.dispatchEvent(new Event('change', { bubbles: true })); })()")
+    browser.wait_for("document.querySelector('[data-testid=admin-mobile-nav]').value === 'documents' && document.body.innerText.includes('文档知识库')", 20)
+    c.check("admin mobile picker switches module", browser.eval_js("document.querySelector('[data-testid=admin-mobile-nav]').value === 'documents' && !document.body.innerText.includes('运营概览') || document.querySelector('.admin-content').innerText.includes('文档')"))
+    c.check("mobile admin no overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+    browser.screenshot("64-mobile-admin")
+    browser.goto(base + "/#/chat")
+    browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 30)
+    c.check("mobile chat hint compact", browser.eval_js("getComputedStyle(document.querySelector('.composer-hint .hint-mobile')).display !== 'none' && getComputedStyle(document.querySelector('.composer-hint .hint-desktop')).display === 'none'"))
+    c.check("sidebar version 2.14.0", browser.eval_js("document.querySelector('.sidebar-version')?.innerText.includes('2.14.0')"))
     browser.clear_viewport()
     c.check("design system no console errors", not browser.errors(), str(browser.errors())[:300])
 

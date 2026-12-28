@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = BACKEND_DIR.parent
 DATA_DIR = Path(os.environ.get("ZHIWEN_DATA_DIR", ROOT_DIR / "data"))
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
-APP_VERSION = "2.13.0"
+APP_VERSION = "2.14.0"
 
 
 def _env_int(name: str, default: int) -> int:
