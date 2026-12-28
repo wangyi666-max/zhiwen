@@ -85,7 +85,7 @@ export default function ScenarioGalleryPage({ activePackId, onOpen }: Props) {
           const active = s.pack_id === activePackId;
           const evalText = s.last_eval ? `基准 ${s.last_eval.passed}/${s.last_eval.total} · ${s.last_eval.accuracy}%` : `基准 ${s.benchmark_total} 题`;
           return (
-            <div key={s.id} className="card card-pad" style={{ borderColor: active ? '#1a73e8' : undefined, boxShadow: active ? '0 0 0 2px rgba(26,115,232,.15)' : undefined }}>
+            <div key={s.id} className="card card-pad" style={{ borderColor: active ? '#2563eb' : undefined, boxShadow: active ? '0 0 0 2px rgba(37,99,235,.15)' : undefined }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

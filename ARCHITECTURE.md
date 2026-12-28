@@ -401,8 +401,21 @@ zhiwen/
 
 - **两个东西**：引擎（下层）只做检索、路由、问数、知识问答、排序与决策；业务系统（上层）负责页面、流程、审批、支付、下单等交易或写操作。引擎返回 `decision / results / links`，业务系统按 `link / action` 跳转或办理。
 - **业务无关 API**：新增 `backend/app/engine_api.py`；`GET /api/engine/manifest` 返回契约、端点与集成方式；`POST /api/engine/decide` 返回 `search / refuse / empty`、结果、跳转链接与 trace；不要求业务配置包或业务数据源。
-- **独立调试台**：`frontend/src/pages/EnginePage.tsx` + `/#/engine`；在线输入问题，查看决策、结果、链接与 trace；顶部导航、更多页、搜索页接入卡片均可进入。
+- **在线调试台**：`frontend/src/pages/EnginePage.tsx` + `/#/engine`；在线输入问题，查看决策、结果、链接与 trace；顶部导航、更多页、搜索页接入卡片均可进入。
 - **MCP**：`/mcp` 新增只读工具 `zhiwen_decide`；`SERVER_INFO.version` 跟随 `APP_VERSION`。
-- **交付中心**：`delivery.py` 新增 `ENGINE_DELIVERY` 区块与 `06-引擎独立交付.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
+- **交付中心**：`delivery.py` 新增 `ENGINE_DELIVERY` 区块与 `06-企业级决策引擎.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
 - **边界**：交易/写操作继续拒答；业务办理留在上层；演示业务包保留但为可选项；真实企业业务系统联调仍待试点环境。
 - **详见**：[docs/30-引擎与业务解耦.md](docs/30-引擎与业务解耦.md)。
+
+---
+
+## 13. 2.13.0 企业级设计系统（墨蓝 · 决策中枢）
+
+- **设计方向**：深墨蓝 chrome（侧栏/顶栏/搜索顶栏/搜索与引擎/交付/更多 hero）+ 浅色工作区 + 电光蓝/青色信号色 + 等宽数据字体 + “引擎在下、业务在上”的两层世界视觉；不照搬 Linear/Vercel 或国外 SaaS。
+- **设计系统**：新增 `frontend/src/design-system.css`（984 行，在 `styles.css` 之后加载），定义颜色/字体/圆角/阴影/动效 token，统一卡片、按钮、pill/tag、输入框、表格、弹窗、Toast、子导航、统计卡、代码块与空/错/离线状态。
+- **命令面板**：新增 `frontend/src/components/CommandPalette.tsx`；`Ctrl/Cmd+K` 或顶栏/搜索顶栏“快速导航”打开，24 个页面/功能入口，分组、过滤、↑↓/Enter/Esc、遮罩关闭。
+- **页面改造**：搜索首页/结果、决策引擎、交付中心、更多功能、智能问数、管理后台、检索引擎、API 接入、方案架构、文档知识库统一视觉；侧栏新增“管理后台”独立入口；智能问数顶栏标题改为“智能问数”。
+- **PWA 与品牌**：`index.html` theme-color `#0b1628`；`manifest.webmanifest` 名称/描述/背景色 `#f4f7fb`/主题色 `#0b1628`；`sw.js` 缓存 `zhiwen-v2.13.0`；内联品牌色 `#1a73e8` → `#2563eb`。
+- **措辞正式化**：统一“企业级决策引擎 / 企业级项目交付 / 在线调试台 / 企业级交付文档”；交付包 `06-企业级决策引擎.md`；移除“子交付/只交决策引擎/只交付决策引擎/引擎独立交付”等口语。
+- **响应式与无障碍**：`design-system.css` 末尾恢复 980/860/640 断点；≤860 侧栏 64px 图标栏；≤640 隐藏侧栏、显示底部导航、hero 缩小、卡片单列；文字对比度 ≥ 4.5、焦点可见、命令面板键盘可用、axe 无 serious/critical。
+- **详见**：[docs/31-企业级设计系统与2.13.0视觉升级.md](docs/31-企业级设计系统与2.13.0视觉升级.md) 与 [docs/12-关键决策记录ADR与方案争论.md](docs/12-关键决策记录ADR与方案争论.md)（ADR-034）。

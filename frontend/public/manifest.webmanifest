@@ -1,14 +1,14 @@
 {
-  "name": "智问 ZhiWen · 通用智能搜索与问数",
+  "name": "智问 ZhiWen · 企业级检索与决策引擎",
   "short_name": "智问",
-  "description": "一个搜索框，搜遍业务数据、文档与互联网；支持语音搜索、手机与电脑安装。",
+  "description": "企业级检索与决策引擎：多引擎融合搜索业务数据、文档与互联网，结果直达对应系统；支持语音搜索、手机与电脑安装。",
   "lang": "zh-CN",
   "start_url": "/#/search",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#1a73e8",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0b1628",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

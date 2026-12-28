@@ -103,7 +103,7 @@ DEMO_SCRIPT: list[dict[str, Any]] = [
 ENGINE_DELIVERY: list[dict[str, Any]] = [
     {"id": "e1", "title": "决策引擎 API", "desc": "POST /api/engine/decide：输入一句话，返回 search / refuse / empty 决策、结果与跳转链接；不依赖业务 UI。", "status": "ready", "where": "/api/engine/decide"},
     {"id": "e2", "title": "引擎清单与契约", "desc": "GET /api/engine/manifest：输入输出契约、端点、集成方式与业务无关声明。", "status": "ready", "where": "/api/engine/manifest"},
-    {"id": "e3", "title": "独立调试台", "desc": "/#/engine：在线输入问题，查看决策、结果、链接与 trace；不需要业务后台。", "status": "ready", "where": "/#/engine"},
+    {"id": "e3", "title": "在线调试台", "desc": "/#/engine：在线输入问题，查看决策、结果、链接与 trace；不需要业务后台。", "status": "ready", "where": "/#/engine"},
     {"id": "e4", "title": "只读 MCP", "desc": "zhiwen_decide / zhiwen_search / zhiwen_ask；不暴露交易或写操作。", "status": "ready", "where": "/mcp"},
     {"id": "e5", "title": "业务在上层", "desc": "业务系统拿到 link / action 后自行跳转或办理；引擎不接业务页面、审批、支付、下单。", "status": "ready", "where": "docs/30"},
 ]
@@ -116,7 +116,7 @@ HUMAN_CHECKS: list[dict[str, Any]] = [
     {"id": "h5", "title": "文档知识库", "desc": "上传 TXT/Markdown/PDF 等文档，搜索命中并打开原文高亮片段，删除后从索引移除。", "status": "passed", "evidence": "真人验收脚本：真实文件选择上传/搜索/高亮/删除"},
     {"id": "h6", "title": "后台配置", "desc": "新增指标、同义词、自定义收录、置顶结果后，搜索立即生效；配置包可体检、快照、回滚。", "status": "passed", "evidence": "真人验收脚本：后台 CRUD + 搜索验证"},
     {"id": "h7", "title": "搜索运营", "desc": "零结果词自动记录，可一键补收录；搜索分析、同义词、自定义收录、置顶、索引重建可用。", "status": "passed", "evidence": "真人验收脚本：零结果搜索 → 运营补收录"},
-    {"id": "h8", "title": "交付中心", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本、引擎独立交付说明与一键交付包可下载。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容（含 06-引擎独立交付.md）"},
+    {"id": "h8", "title": "交付中心", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本、企业级决策引擎说明与一键交付包可下载。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容（含 06-企业级决策引擎.md）"},
     {"id": "h9", "title": "异常与恢复", "desc": "接口失败可重试、404 有返回入口、断网有离线提示、刷新与浏览器后退保持搜索词。", "status": "passed", "evidence": "真人验收脚本：断网/接口失败/404/后退"},
     {"id": "h10", "title": "键盘与无障碍", "desc": "Tab 可见焦点、跳过导航、Enter 发送、Esc 关闭弹窗、弹窗焦点不逃逸；axe 无严重/致命问题。", "status": "passed", "evidence": "真人验收脚本：axe-core + 键盘走查"},
     {"id": "h11", "title": "真实手机与真实环境", "desc": "真实 iPhone/Safari 语音与 PWA 安装、真实 IdP/达梦/JimuReport/客户数据闭卷需试点环境验收。", "status": "env", "evidence": "待试点环境"},
@@ -358,7 +358,7 @@ def _human_md(ov: dict[str, Any]) -> str:
 
 
 def _engine_md(ov: dict[str, Any]) -> str:
-    return f"""# 06 · 引擎独立交付
+    return f"""# 06 · 企业级决策引擎
 
 > 版本：{ov['project']['version']} · 生成时间：{ov['project']['generated_at']}
 
@@ -485,7 +485,7 @@ def build_package() -> tuple[bytes, str]:
 - `03-演示脚本.md`：五分钟/三分钟演示与常见问答
 - `04-上线检查清单.md`：部署、安全、数据、体验、运维
 - `05-真人验收脚本.md`：真人验收任务、逐项操作脚本与判定口径
-- `06-引擎独立交付.md`：只交付决策引擎的边界、最小调用、响应结构与接入步骤
+- `06-企业级决策引擎.md`：企业级决策引擎的边界、最小调用、响应结构与接入步骤
 - `config-pack.json`：当前业务配置包导出
 - `manifest.json`：文件清单与 SHA-256
 
@@ -498,7 +498,7 @@ def build_package() -> tuple[bytes, str]:
         "03-演示脚本.md": _demo_md(ov).encode("utf-8"),
         "04-上线检查清单.md": _checklist_md(ov).encode("utf-8"),
         "05-真人验收脚本.md": _human_md(ov).encode("utf-8"),
-        "06-引擎独立交付.md": _engine_md(ov).encode("utf-8"),
+        "06-企业级决策引擎.md": _engine_md(ov).encode("utf-8"),
         "config-pack.json": json.dumps(pack_data, ensure_ascii=False, indent=2).encode("utf-8"),
     }
     manifest = {

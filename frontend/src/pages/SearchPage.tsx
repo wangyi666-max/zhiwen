@@ -451,7 +451,7 @@ export default function SearchPage({
         {!submitted ? (
           <>
             <section className="search-hero">
-              <div className="search-hero-kicker"><Sparkles size={14} /> 通用搜索 · 手机电脑都能用</div>
+              <div className="search-hero-kicker"><Sparkles size={14} /> 企业级检索与决策引擎 · 多引擎融合</div>
               <h1>智问搜索</h1>
               <p>输入一句话，检索业务数据、文档与互联网；结果直达对应系统。也可以点搜索框右侧麦克风直接说。</p>
               {searchBox}
@@ -609,7 +609,7 @@ export default function SearchPage({
                 <div className="search-integration-grid">
                   <button className="search-integration-card" onClick={() => onNavigate('/engine')}>
                     <span className="search-integration-icon"><Cpu size={17} /></span>
-                    <div><strong>决策引擎独立交付</strong><p>只交引擎：POST /api/engine/decide 返回决策、结果与链接；业务系统在上层跳转。</p></div>
+                    <div><strong>企业级决策引擎</strong><p>POST /api/engine/decide 返回决策、结果与链接；业务系统在上层跳转。</p></div>
                     <ArrowRight size={15} />
                   </button>
                   <button className="search-integration-card" onClick={() => onNavigate('/arch')}>

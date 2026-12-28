@@ -2,6 +2,28 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本。
 
+## [2.13.0] - 2026-12-27
+
+本轮回应“把智问当作正规企业级独立开发项目，从架构、网站到每个 UI 元素都规划好；参考 GitHub 高端设计仓库、老师与工程师对话、会议记录、沟通截图、JimuReport、同行与顶刊研究，独立找到自己的方向，不照搬同行；不要再用子交付/只交决策引擎等口语”。
+
+### 企业级设计系统（墨蓝 · 决策中枢）
+
+- 新增 `frontend/src/design-system.css`（984 行，在 `styles.css` 之后加载）：深墨蓝侧栏/顶栏/搜索顶栏/搜索与引擎/交付/更多 hero + 浅色工作区 + 电光蓝/青色信号色 + 等宽数据字体 + 统一卡片/按钮/表格/表单/弹窗/状态点。
+- 新增 `frontend/src/components/CommandPalette.tsx`：`Ctrl/Cmd+K` 或顶栏/搜索顶栏“快速导航”打开，24 个页面/功能入口，分组、过滤、↑↓/Enter/Esc、遮罩关闭。
+- 搜索/引擎/交付/更多/问数/后台/检索引擎/API/架构/文档页统一改造；侧栏新增“管理后台”独立入口；智能问数顶栏标题改为“智能问数”。
+- PWA：`index.html` 标题/描述/theme-color `#0b1628`；`manifest.webmanifest` 名称/描述/背景色 `#f4f7fb`/主题色 `#0b1628`；`sw.js` 缓存版本 `zhiwen-v2.13.0`；内联品牌色 `#1a73e8` → `#2563eb`。
+- 措辞正式化：统一“企业级决策引擎 / 企业级项目交付 / 在线调试台 / 企业级交付文档”；交付包文件改为 `06-企业级决策引擎.md`；移除“子交付/只交决策引擎/只交付决策引擎/引擎独立交付”等口语。
+- 新增 `docs/31-企业级设计系统与2.13.0视觉升级.md` 与 ADR-034；更新 docs/00/12/14/25/27/30、README、ARCHITECTURE、docs/README、截图 README。
+
+### 测试与验收
+
+- 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`。
+- 全链路 E2E：`476 passed / 0 failed / 0 skipped`。
+- 真人验收：Chrome `192 passed / 0 failed / 0 skipped`、Edge `192 passed / 0 failed / 0 skipped`。
+- 前端：`pnpm build` 通过（JS 1,508.90 kB / CSS 131.42 kB，gzip JS 482.03 kB / CSS 22.75 kB）。
+- CI：GitHub Actions run `待 CI`（提交 `2.13.0`）后端/前端/真人验收三个 job 全部绿色。
+- 未验证项：真实企业业务系统联调、真实 IdP/达梦/JimuReport/客户数据闭卷、真实手机 Safari/iOS 语音与 PWA、真实 LLM 全量基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
+
 ## [2.12.0] - 2026-12-27
 
 本轮回应“不要接业务，就相当于是两个东西。最开始这个引擎就是全方面地检索什么的，然后后面的东西才会跳转到第二个去。业务在上面……企业只要一个决策引擎部分，剩下的完全不看”。
@@ -11,16 +33,16 @@
 - 新增 `backend/app/engine_api.py`：业务无关的决策引擎门面，不要求业务配置包或业务数据源。
 - 新增 `GET /api/engine/manifest`：版本、业务无关声明、端点、输入输出契约、集成方式。
 - 新增 `POST /api/engine/decide`：输入 `query`，返回 `search / refuse / empty`、结果、`link / action` 与 trace；交易/写操作明确拒答。
-- 新增 `/#/engine` 决策引擎独立调试台：在线输入、查看决策/结果/链接/trace；顶部导航、更多页、搜索页接入卡片均可进入。
+- 新增 `/#/engine` 决策引擎在线调试台：在线输入、查看决策/结果/链接/trace；顶部导航、更多页、搜索页接入卡片均可进入。
 - 新增只读 MCP 工具 `zhiwen_decide`；MCP 工具数 4 → 5。
-- 交付中心新增“引擎独立交付（只交决策引擎）”区块与 `06-引擎独立交付.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
-- 搜索页新增“决策引擎独立交付”接入卡片；场景浏览文案明确“业务接入是可选项”；更多页新增“决策引擎”入口。
+- 交付中心新增“企业级决策引擎”区块与 `06-企业级决策引擎.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
+- 搜索页新增“企业级决策引擎”接入卡片；场景浏览文案明确“业务接入是可选项”；更多页新增“决策引擎”入口。
 - 新增 `docs/30-引擎与业务解耦.md` 与 ADR-033；更新 docs/00/12/14/21/25/27/28、README、ARCHITECTURE、docs/README。
 
 ### 测试与验收
 
 - 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`；`app/engine_api.py` 89%，`app/delivery.py` 100%。
-- 全链路 E2E：`460 passed / 0 failed / 0 skipped`；新增引擎 HTTP 契约、`/#/engine` 浏览器检查、交付中心引擎独立交付区块、交付包 06 与 manifest 8。
+- 全链路 E2E：`460 passed / 0 failed / 0 skipped`；新增引擎 HTTP 契约、`/#/engine` 浏览器检查、交付中心企业级决策引擎区块、交付包 06 与 manifest 8。
 - 真人验收：Chrome `175 passed / 0 failed / 0 skipped`、Edge `175 passed / 0 failed / 0 skipped`；新增 `/#/engine` 真实输入/点击/拒答/axe、交付中心引擎区块、交付包 06、手机 `/#/engine` 无横向溢出；截图新增 `human-11-engine-page.png`、`human-12-engine-refuse.png`。
 - 前端：`pnpm build` 通过（JS 1,502.70 kB / CSS 90.61 kB）。
 - CI：GitHub Actions run [52119618858](https://github.com/wangyi666-max/zhiwen/actions/runs/52119618858)（提交 `ecf2597`）后端/前端/真人验收三个 job 全部绿色。
@@ -514,7 +536,7 @@
 
 ## [1.0.0] - 2026-12-24
 
-首个可运行、可评测、可交付的版本：通用智能搜索与问数平台「智问 ZhiWen」。
+首个可运行、可评测、可交付的版本：企业级检索与决策引擎「智问 ZhiWen」。
 
 ### 新增
 

@@ -613,14 +613,14 @@ def run_delivery_http_checks(c: Checker, client: HttpClient) -> None:
     st, headers, raw = client.request("GET", "/api/delivery/package")
     content_type = headers.get("Content-Type") or headers.get("content-type") or ""
     disposition = headers.get("Content-Disposition") or headers.get("content-disposition") or ""
-    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.12.0.zip" in disposition, str(headers)[:200])
+    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.13.0.zip" in disposition, str(headers)[:200])
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             names = set(zf.namelist())
-            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-引擎独立交付.md", "config-pack.json", "manifest.json"}
+            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-企业级决策引擎.md", "config-pack.json", "manifest.json"}
             c.check("delivery package contents", expected.issubset(names), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("delivery package manifest", manifest.get("version") == "2.12.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("delivery package manifest", manifest.get("version") == "2.13.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("delivery package no secrets", "sk-" not in all_text and "api_key" not in all_text and "password=" not in all_text)
     except Exception as exc:
@@ -1505,7 +1505,7 @@ def run_browser_engine_page(c: Checker, browser: Browser, base: str) -> None:
     c.section("Browser: business-agnostic decision engine page")
     browser.goto(base + "/#/engine")
     browser.wait_for("!!document.querySelector('[data-testid=engine-page]') && !!document.querySelector('[data-testid=engine-decision]')", 40)
-    c.check("engine page renders", browser.eval_js("document.body.innerText.includes('只交付决策引擎') && document.body.innerText.includes('业务系统在上层')"))
+    c.check("engine page renders", browser.eval_js("document.body.innerText.includes('企业级决策引擎') && document.body.innerText.includes('业务系统在上层')"))
     c.check("engine page auto decision", browser.eval_js("document.querySelector('[data-testid=engine-decision]')?.getAttribute('data-decision') === 'search' && document.querySelectorAll('[data-testid=engine-results] .engine-result-item').length >= 1"))
     c.check("engine page manifest", browser.eval_js("document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('/api/engine/decide') && document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('REST API')"))
     c.check("engine page no console errors", not browser.errors(), str(browser.errors())[:300])
@@ -1516,6 +1516,48 @@ def run_browser_engine_page(c: Checker, browser: Browser, base: str) -> None:
     c.check("engine page refuses transaction", browser.eval_js("document.querySelector('[data-testid=engine-decision]').innerText.includes('边界拒答') && document.querySelector('[data-testid=engine-decision]').innerText.includes('不执行')"))
     c.check("engine page refuse no console errors", not browser.errors(), str(browser.errors())[:300])
     browser.screenshot("56-engine-refuse")
+
+
+def run_browser_design_system(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: 2.13.0 design system + command palette")
+    browser.goto(base + "/#/search")
+    browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+    c.check("design system search topbar dark", browser.eval_js("getComputedStyle(document.querySelector('.search-topbar')).backgroundImage.includes('linear-gradient')"))
+    c.check("design system search hero dark panel", browser.eval_js("getComputedStyle(document.querySelector('.search-hero')).backgroundImage.includes('linear-gradient') && getComputedStyle(document.querySelector('.search-hero')).borderRadius === '24px'"))
+    c.check("design system hero title white", browser.eval_js("getComputedStyle(document.querySelector('.search-hero h1')).color === 'rgb(248, 250, 252)'"))
+    c.check("design system quick link card radius", browser.eval_js("getComputedStyle(document.querySelector('.quick-link-card')).borderRadius === '14px'"))
+    browser.screenshot("57-design-system-search")
+    c.check("command trigger visible", browser.eval_js("!!document.querySelector('[data-testid=command-trigger]')"))
+    browser.eval_js("document.querySelector('[data-testid=command-trigger]').click()")
+    browser.wait_for("!!document.querySelector('[data-testid=command-palette]')", 10)
+    c.check("command palette opens", browser.eval_js("document.querySelector('[data-testid=command-palette]').innerText.includes('工作区') && document.querySelector('[data-testid=command-palette]').innerText.includes('管理后台')"))
+    browser.wait_for("document.activeElement === document.querySelector('[data-testid=command-input]')", 5)
+    c.check("command palette input focused", browser.eval_js("document.activeElement === document.querySelector('[data-testid=command-input]')"))
+    browser.screenshot("58-command-palette")
+    browser.eval_js(js_set_input("[data-testid=command-input]", "决策引擎"))
+    browser.wait_for("document.querySelectorAll('.cmdk-item').length >= 1 && document.querySelector('.cmdk-item').innerText.includes('决策引擎')", 10)
+    browser.eval_js("document.querySelector('.cmdk-item').click()")
+    browser.wait_for("!!document.querySelector('[data-testid=engine-page]')", 30)
+    c.check("command palette navigates to engine", browser.eval_js("location.hash === '#/engine'"))
+    browser.eval_js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true}))")
+    browser.wait_for("!!document.querySelector('[data-testid=command-palette]')", 10)
+    browser.eval_js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+    browser.wait_for("!document.querySelector('[data-testid=command-palette]')", 10)
+    c.check("command palette ctrl+k and escape", browser.eval_js("!document.querySelector('[data-testid=command-palette]')"))
+    browser.goto(base + "/#/chat")
+    browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 30)
+    c.check("design system sidebar dark", browser.eval_js("getComputedStyle(document.querySelector('.sidebar')).backgroundImage.includes('linear-gradient')"))
+    c.check("design system topbar dark", browser.eval_js("getComputedStyle(document.querySelector('.topbar')).backgroundImage.includes('linear-gradient')"))
+    c.check("sidebar admin entry", browser.eval_js("Array.from(document.querySelectorAll('.sidebar .nav-item')).some(x => x.innerText.includes('管理后台'))"))
+    c.check("chat title formal", browser.eval_js("document.querySelector('.topbar h1')?.innerText.includes('智能问数')"))
+    browser.screenshot("59-design-system-chat")
+    browser.set_viewport(390, 844, mobile=True, scale=2)
+    browser.goto(base + "/#/search")
+    browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
+    c.check("mobile command trigger hidden", browser.eval_js("getComputedStyle(document.querySelector('.command-trigger')).display === 'none'"))
+    c.check("mobile design system no overflow", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth"))
+    browser.clear_viewport()
+    c.check("design system no console errors", not browser.errors(), str(browser.errors())[:300])
 
 
 def run_browser_simple_and_delivery(c: Checker, browser: Browser, base: str) -> None:
@@ -1568,7 +1610,7 @@ def run_browser_simple_and_delivery(c: Checker, browser: Browser, base: str) -> 
     browser.screenshot("50-more-page")
 
     browser.goto(base + "/#/delivery")
-    browser.wait_for("!!document.querySelector('[data-testid=delivery-page]') && document.body.innerText.includes('项目式开发')", 30)
+    browser.wait_for("!!document.querySelector('[data-testid=delivery-page]') && document.body.innerText.includes('企业级项目交付')", 30)
     browser.wait_for("document.querySelectorAll('.delivery-stage').length === 5 && document.querySelectorAll('.delivery-check-row').length >= 6", 30)
     c.check("delivery page renders stages and checklist", browser.eval_js("document.querySelectorAll('.delivery-stage').length === 5 && document.querySelectorAll('.delivery-check-row').length >= 6 && document.body.innerText.includes('向南科技')"))
     c.check("delivery page download button", browser.eval_js("!!document.querySelector('[data-testid=delivery-download]') && document.body.innerText.includes('下载项目交付包')"))
@@ -1719,6 +1761,7 @@ def main() -> int:
         if browser:
             run_browser_universal_search(c, browser, server1.base)
             run_browser_engine_page(c, browser, server1.base)
+            run_browser_design_system(c, browser, server1.base)
             run_browser_simple_and_delivery(c, browser, server1.base)
             run_browser_online_and_api_hub(c, browser, server1.base)
             run_browser_demo_chat(c, browser, server1.base)

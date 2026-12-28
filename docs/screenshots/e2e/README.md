@@ -333,7 +333,7 @@ API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大�
 
 ## 55-engine-page
 
-`/#/engine` 决策引擎独立调试台：自动检索「西安市第一医院」，展示 decision、结果、跳转链接与 trace；右侧为业务在上层/引擎在下层的流程与引擎清单。
+`/#/engine` 决策引擎在线调试台：自动检索「西安市第一医院」，展示 decision、结果、跳转链接与 trace；右侧为业务在上层/引擎在下层的流程与引擎清单。
 
 ![55-engine-page](55-engine-page.png)
 
@@ -349,4 +349,27 @@ API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大�
 
 ## 2.12.0 说明
 
-2.12.0 新增 E2E 截图 `55-engine-page.png`、`56-engine-refuse.png`，E2E 截图共 56 张；刷新 `34/35/48/49/50/51/52/53/54` 以反映新增「决策引擎」导航、搜索页引擎独立交付卡片、交付中心引擎独立交付区块与手机端变化。真人验收截图新增 `human-11-engine-page.png`、`human-12-engine-refuse.png`，共 12 张。
+2.12.0 新增 E2E 截图 `55-engine-page.png`、`56-engine-refuse.png`，E2E 截图共 56 张；刷新 `34/35/48/49/50/51/52/53/54` 以反映新增「决策引擎」导航、搜索页企业级决策引擎卡片、交付中心企业级决策引擎区块与手机端变化。真人验收截图新增 `human-11-engine-page.png`、`human-12-engine-refuse.png`，共 12 张。
+
+
+## 57-design-system-search
+
+2.13.0 墨蓝·决策中枢搜索首页：深墨蓝顶栏与 hero、白色搜索框、常用入口与能力条。
+
+![57-design-system-search](57-design-system-search.png)
+
+## 58-command-palette
+
+`Ctrl/Cmd+K` 命令面板：工作区/平台与集成/管理后台分组、过滤与键盘导航。
+
+![58-command-palette](58-command-palette.png)
+
+## 59-design-system-chat
+
+2.13.0 智能问数工作台：深墨蓝侧栏/顶栏 + 浅色工作区 + 侧栏“管理后台”入口。
+
+![59-design-system-chat](59-design-system-chat.png)
+
+## 2.13.0 说明
+
+2.13.0 新增 E2E 截图 `57-design-system-search.png`、`58-command-palette.png`、`59-design-system-chat.png`，E2E 截图共 59 张；刷新搜索首页/结果、引擎页、交付中心、更多页、问数、后台与移动端截图以反映墨蓝·决策中枢设计系统、命令面板与正式措辞。真人验收截图新增 `human-13-command-palette.png`、`human-14-design-system-chat.png`，共 14 张。

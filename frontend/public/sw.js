@@ -1,4 +1,4 @@
-const CACHE = 'zhiwen-v2.12.0';
+const CACHE = 'zhiwen-v2.13.0';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {

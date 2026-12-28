@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Human-like acceptance for ZhiWen 2.12.0.
+"""Human-like acceptance for ZhiWen 2.13.0.
 
 Runs an isolated temp server and drives a real headless Chrome with real
 mouse/keyboard events, file uploads, downloads, offline/network failures,
@@ -588,11 +588,11 @@ def run_ingest_packs_plugins_eval(c: Checker, browser: Browser, base: str, axe_s
 
 
 def run_engine_page(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
-    c.section("真人验收：决策引擎独立交付 / 业务在上层")
+    c.section("真人验收：企业级决策引擎 / 业务在上层")
     browser.goto(base + "/#/engine")
-    wait_text(browser, "只交付决策引擎")
+    wait_text(browser, "企业级决策引擎")
     browser.wait_for("!!document.querySelector('[data-testid=engine-page]') && !!document.querySelector('[data-testid=engine-decision]')", 40)
-    c.check("决策引擎页渲染", browser.eval_js("document.body.innerText.includes('只交付决策引擎') && document.body.innerText.includes('业务系统在上层')"))
+    c.check("决策引擎页渲染", browser.eval_js("document.body.innerText.includes('企业级决策引擎') && document.body.innerText.includes('业务系统在上层')"))
     c.check("决策引擎自动返回结果", browser.eval_js("document.querySelector('[data-testid=engine-decision]')?.getAttribute('data-decision') === 'search' && document.querySelectorAll('[data-testid=engine-results] .engine-result-item').length >= 1"))
     c.check("决策引擎清单显示接口", browser.eval_js("document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('/api/engine/decide') && document.querySelector('[data-testid=engine-manifest]')?.innerText.includes('REST API')"))
     c.check("决策引擎页无控制台错误", not browser.errors(), str(browser.errors())[:300])
@@ -607,15 +607,52 @@ def run_engine_page(c: Checker, browser: Browser, base: str, axe_source: str) ->
     browser.screenshot("human-12-engine-refuse")
 
 
+def run_design_system(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
+    c.section("真人验收：2.13.0 企业级设计系统 / 命令面板")
+    browser.goto(base + "/#/search")
+    wait_text(browser, "智问搜索")
+    c.check("设计系统搜索顶栏深墨蓝", browser.eval_js("getComputedStyle(document.querySelector('.search-topbar')).backgroundImage.includes('linear-gradient')"))
+    c.check("设计系统搜索 hero 深墨蓝面板", browser.eval_js("getComputedStyle(document.querySelector('.search-hero')).backgroundImage.includes('linear-gradient') && getComputedStyle(document.querySelector('.search-hero')).borderRadius === '24px'"))
+    c.check("设计系统 hero 标题白字", browser.eval_js("getComputedStyle(document.querySelector('.search-hero h1')).color === 'rgb(248, 250, 252)'"))
+    c.check("设计系统常用入口圆角", browser.eval_js("getComputedStyle(document.querySelector('.quick-link-card')).borderRadius === '14px'"))
+    c.check("快速导航按钮可见", browser.eval_js("!!document.querySelector('[data-testid=command-trigger]')"))
+    real_click(browser, "[data-testid=command-trigger]")
+    browser.wait_for("!!document.querySelector('[data-testid=command-palette]')", 10)
+    c.check("命令面板打开", browser.eval_js("document.querySelector('[data-testid=command-palette]').innerText.includes('工作区') && document.querySelector('[data-testid=command-palette]').innerText.includes('管理后台')"))
+    browser.wait_for("document.activeElement === document.querySelector('[data-testid=command-input]')", 5)
+    c.check("命令面板输入框自动聚焦", browser.eval_js("document.activeElement === document.querySelector('[data-testid=command-input]')"))
+    assert_axe(c, browser, axe_source, "command palette")
+    browser.screenshot("human-13-command-palette")
+    real_type(browser, "[data-testid=command-input]", "决策引擎")
+    browser.wait_for("document.querySelectorAll('.cmdk-item').length >= 1 && document.querySelector('.cmdk-item').innerText.includes('决策引擎')", 10)
+    press_key(browser, "Enter", "Enter", 13)
+    browser.wait_for("!!document.querySelector('[data-testid=engine-page]')", 30)
+    c.check("命令面板回车跳转决策引擎", browser.eval_js("location.hash === '#/engine'"))
+    press_key(browser, "k", "KeyK", 75, modifiers=2)
+    browser.wait_for("!!document.querySelector('[data-testid=command-palette]')", 10)
+    c.check("Ctrl+K 打开命令面板", browser.eval_js("!!document.querySelector('[data-testid=command-palette]')"))
+    press_key(browser, "Escape", "Escape", 27)
+    browser.wait_for("!document.querySelector('[data-testid=command-palette]')", 10)
+    c.check("Esc 关闭命令面板", browser.eval_js("!document.querySelector('[data-testid=command-palette]')"))
+    browser.goto(base + "/#/chat")
+    wait_text(browser, "通用搜索与问数引擎")
+    c.check("设计系统侧栏深墨蓝", browser.eval_js("getComputedStyle(document.querySelector('.sidebar')).backgroundImage.includes('linear-gradient')"))
+    c.check("设计系统主顶栏深墨蓝", browser.eval_js("getComputedStyle(document.querySelector('.topbar')).backgroundImage.includes('linear-gradient')"))
+    c.check("侧栏新增管理后台入口", browser.eval_js("Array.from(document.querySelectorAll('.sidebar .nav-item')).some(x => x.innerText.includes('管理后台'))"))
+    c.check("智能问数顶栏标题正式", browser.eval_js("document.querySelector('.topbar h1')?.innerText.includes('智能问数')"))
+    c.check("设计系统问数页无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("human-14-design-system-chat")
+
+
 def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Path, axe_source: str) -> None:
     c.section("真人验收：交付中心 / 真人验收脚本 / 一键交付包下载")
     browser.goto(base + "/#/delivery")
-    wait_text(browser, "项目式开发")
+    wait_text(browser, "企业级项目交付")
     browser.wait_for("document.querySelectorAll('.delivery-stage').length === 5 && document.querySelectorAll('.delivery-check-row').length >= 6", 30)
     c.check("交付中心五步法渲染", browser.eval_js("document.querySelectorAll('.delivery-stage').length === 5 && document.body.innerText.includes('启动与范围确认')"))
     c.check("交付中心真人验收脚本渲染", browser.eval_js("!!document.querySelector('[data-testid=human-checks]') && document.querySelectorAll('[data-testid=human-checks] .delivery-check-row').length === 11"))
     c.check("交付中心真人验收脚本含真实手机待环境", browser.eval_js("document.querySelector('[data-testid=human-checks]').innerText.includes('真实手机与真实环境') && document.querySelector('[data-testid=human-checks]').innerText.includes('待环境')"))
-    c.check("交付中心引擎独立交付区块", browser.eval_js("!!document.querySelector('[data-testid=engine-delivery]') && document.querySelector('[data-testid=engine-delivery]').innerText.includes('只交决策引擎') && document.querySelector('[data-testid=engine-delivery]').innerText.includes('/api/engine/decide')"))
+    c.check("交付中心企业级决策引擎区块", browser.eval_js("!!document.querySelector('[data-testid=engine-delivery]') && document.querySelector('[data-testid=engine-delivery]').innerText.includes('企业级决策引擎') && document.querySelector('[data-testid=engine-delivery]').innerText.includes('/api/engine/decide')"))
     assert_axe(c, browser, axe_source, "delivery page")
     browser.screenshot("human-07-delivery-human-checks")
 
@@ -632,11 +669,11 @@ def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Pat
     if zip_path:
         with zipfile.ZipFile(zip_path) as zf:
             names = set(zf.namelist())
-            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-引擎独立交付.md", "config-pack.json", "manifest.json"}
+            expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-企业级决策引擎.md", "config-pack.json", "manifest.json"}
             c.check("交付包包含 05 真人验收脚本", expected.issubset(names), str(names))
-            c.check("交付包包含 06 引擎独立交付", "06-引擎独立交付.md" in names and "POST /api/engine/decide" in zf.read("06-引擎独立交付.md").decode("utf-8", errors="ignore"), str(names))
+            c.check("交付包包含 06 企业级决策引擎", "06-企业级决策引擎.md" in names and "POST /api/engine/decide" in zf.read("06-企业级决策引擎.md").decode("utf-8", errors="ignore"), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("交付包 manifest 版本 2.12.0", manifest.get("version") == "2.12.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("交付包 manifest 版本 2.13.0", manifest.get("version") == "2.13.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("交付包不含密钥", all(x not in all_text for x in ("sk-", "api_key", "password=", "LLM_API_KEY=")))
 
@@ -653,6 +690,7 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
         c.check("手机底部导航触控高度 >= 44", browser.eval_js("Array.from(document.querySelectorAll('.mobile-tabbar button')).every(b => b.getBoundingClientRect().height >= 44)"))
         c.check("手机语音按钮触控尺寸 >= 40", browser.eval_js("(() => { const b = document.querySelector('[data-testid=voice-search-btn]'); const r = b.getBoundingClientRect(); return r.width >= 40 && r.height >= 40; })()"))
         c.check("手机搜索首屏有常用入口", browser.eval_js("document.querySelectorAll('.quick-link-card').length === 4"))
+        c.check("手机隐藏命令面板触发按钮", browser.eval_js("getComputedStyle(document.querySelector('.command-trigger')).display === 'none'"))
         assert_axe(c, browser, axe_source, "mobile search")
         browser.screenshot("human-08-mobile-search")
 
@@ -673,21 +711,21 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
         c.check("手机文档页无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
 
         real_click_text(browser, "交付", "document.querySelector('.mobile-tabbar')")
-        wait_text(browser, "项目式开发")
+        wait_text(browser, "企业级项目交付")
         browser.wait_for("document.querySelectorAll('.delivery-stage').length === 5", 30)
         c.check("手机底部导航切到交付", browser.eval_js("location.hash.includes('/delivery') && document.querySelector('.mobile-tabbar button.active')?.innerText.includes('交付')"))
         c.check("手机交付页无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
         browser.screenshot("human-10-mobile-delivery")
 
         real_click_text(browser, "更多", "document.querySelector('.mobile-tabbar')")
-        wait_text(browser, "常用功能放前面")
+        wait_text(browser, "企业级能力地图")
         c.check("手机底部导航切到更多", browser.eval_js("location.hash.includes('/more') && document.querySelector('.mobile-tabbar button.active')?.innerText.includes('更多')"))
         c.check("手机更多页无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
         c.check("手机更多页有安装入口", browser.eval_js("!!document.querySelector('[data-testid=more-install-btn]')"))
 
         for route, marker in [
-            ("/#/search", "智问搜索"), ("/#/engine", "只交付决策引擎"), ("/#/chat", "通用搜索与问数引擎"), ("/#/admin/documents", "文档知识库"),
-            ("/#/delivery", "项目式开发"), ("/#/more", "常用功能放前面"), ("/#/engines", "可插拔检索架构"),
+            ("/#/search", "智问搜索"), ("/#/engine", "企业级决策引擎"), ("/#/chat", "通用搜索与问数引擎"), ("/#/admin/documents", "文档知识库"),
+            ("/#/delivery", "企业级项目交付"), ("/#/more", "企业级能力地图"), ("/#/engines", "可插拔检索架构"),
             ("/#/apis", "API 接入窗口"), ("/#/scenarios", "场景中心"), ("/#/submodules", "子模块中心"),
             ("/#/arch", "方案架构"), ("/#/actions", "写操作 Action 网关"), ("/#/jimu", "JimuReport"),
             ("/#/dashboard", "监管大屏"), ("/#/admin", "运营概览"),
@@ -707,8 +745,8 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
     c.check("PWA service worker 可访问", client.request("GET", "/sw.js")[0] == 200)
     browser.wait_for("!!navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)", 15)
     c.check("PWA service worker 已注册", browser.eval_js("navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)"))
-    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.12.0'))", 15)
-    c.check("PWA 缓存版本 2.12.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.12.0'))"))
+    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.13.0'))", 15)
+    c.check("PWA 缓存版本 2.13.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.13.0'))"))
     c.check("PWA 离线壳已缓存", browser.eval_js("caches.match('/index.html').then(r => !!r)"))
 
     browser.eval_js("document.activeElement?.blur?.(); document.body.focus();")
@@ -753,6 +791,7 @@ def main() -> int:
         browser = Browser(Path(args.screenshots_dir))
         run_first_visit_and_search(c, browser, client, server.base, axe_source)
         run_engine_page(c, browser, server.base, axe_source)
+        run_design_system(c, browser, server.base, axe_source)
         run_voice_and_chat(c, browser, client, server.base, axe_source)
         run_documents(c, browser, server.base, work_dir)
         run_admin_crud(c, browser, server.base, axe_source)

@@ -1,4 +1,4 @@
-import { Download, Smartphone } from 'lucide-react';
+import { Command, Download, Smartphone } from 'lucide-react';
 import type { Role } from '../types';
 import { useInstallPrompt } from '../pwa';
 import { OfflineBanner, SkipLink, toast } from './ui';
@@ -55,7 +55,7 @@ export default function SearchTopbar({
         <div className="brand-logo">智</div>
         <div>
           <div className="brand-name">智问 ZhiWen</div>
-          <div className="brand-sub">一个搜索框 · 手机电脑都能用</div>
+          <div className="brand-sub">企业级检索与决策引擎</div>
         </div>
       </button>
       <nav className="search-nav" aria-label="主导航">
@@ -71,6 +71,9 @@ export default function SearchTopbar({
         ))}
       </nav>
       <div className="search-top-right">
+        <button className="command-trigger" onClick={() => window.dispatchEvent(new Event('zw:open-command-palette'))} title="快速导航（Ctrl/Cmd + K）" data-testid="command-trigger">
+          <Command size={14} /><span>快速导航</span><kbd>⌘K</kbd>
+        </button>
         <select className="search-role-select" value={roleId} onChange={(e) => onChangeRole(e.target.value)} title="当前数据权限角色" aria-label="当前数据权限角色">
           {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>

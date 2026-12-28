@@ -64,7 +64,7 @@ export default function DeliveryPage({
       const blob = await resp.blob();
       const disposition = resp.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?([^";]+)"?/);
-      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.12.0'}.zip`;
+      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.13.0'}.zip`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -93,7 +93,7 @@ export default function DeliveryPage({
       />
       <main id="main-content" tabIndex={-1} className="search-main delivery-main">
         <section className="delivery-hero">
-          <div className="eng-hero-kicker"><ClipboardCheck size={14} /> 项目式开发 · 向南科技企业交付</div>
+          <div className="eng-hero-kicker"><ClipboardCheck size={14} /> 企业级项目交付 · 五步法 · 验收清单</div>
           <h1>把智问交付成一个可验收的项目</h1>
           <p>{data?.project.goal || '一个搜索框、一个独立后台、一套项目式交付：从范围确认、数据接入、场景配置、闭卷评测到试点上线，每一步都有交付物和验收标准。'}</p>
           <div className="delivery-hero-actions">
@@ -127,8 +127,8 @@ export default function DeliveryPage({
 
             <section className="delivery-section" data-testid="engine-delivery">
               <div className="search-section-head">
-                <h2>引擎独立交付（只交决策引擎）</h2>
-                <span>企业只要决策引擎时，不需要业务后台、大屏或子模块</span>
+                <h2>企业级决策引擎</h2>
+                <span>企业级决策引擎可独立接入业务系统，不需要业务后台、大屏或子模块</span>
               </div>
               <div className="delivery-engine-banner">
                 <div>
@@ -278,7 +278,7 @@ export default function DeliveryPage({
                 <div className="delivery-package-card"><FileText size={18} /><strong>项目计划</strong><p>五步法、阶段、里程碑、交付物、风险与 RACI</p></div>
                 <div className="delivery-package-card"><ShieldCheck size={18} /><strong>验收清单</strong><p>自动化验收、上线前检查与验收口径</p></div>
                 <div className="delivery-package-card"><Rocket size={18} /><strong>演示脚本</strong><p>五分钟/三分钟演示与常见问答</p></div>
-                <div className="delivery-package-card"><Database size={18} /><strong>配置包与 manifest</strong><p>当前业务配置包导出、06-引擎独立交付.md、文件清单与 SHA-256</p></div>
+                <div className="delivery-package-card"><Database size={18} /><strong>配置包与 manifest</strong><p>当前业务配置包导出、06-企业级决策引擎.md、文件清单与 SHA-256</p></div>
               </div>
             </section>
 

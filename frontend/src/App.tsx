@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Boxes, ClipboardCheck, Compass, FileBarChart, FileText, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, MoreHorizontal, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardCheck, Command, Compass, FileBarChart, FileText, Layers, LayoutDashboard, LogIn, LogOut, Maximize2, MessageSquareText, MoreHorizontal, Plug, Search, Settings2, ShieldAlert, Sparkles } from 'lucide-react';
 import { api, setTenant } from './api';
 import type { CatalogResult, Role } from './types';
 import ChatPage from './pages/ChatPage';
@@ -21,6 +21,7 @@ import MorePage from './pages/MorePage';
 import DeliveryPage from './pages/DeliveryPage';
 import NotFoundPage from './pages/NotFoundPage';
 import MobileTabbar from './components/MobileTabbar';
+import CommandPalette from './components/CommandPalette';
 import { OfflineBanner, SkipLink, ToastHost, toast } from './components/ui';
 
 function parseHash(): string {
@@ -342,10 +343,10 @@ export default function App() {
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
-    if (route.startsWith('/search')) return { t: '通用搜索', c: '一个搜索框 · 手机电脑都能用 · 语音搜索' };
-    if (route.startsWith('/more')) return { t: '更多功能', c: '常用功能放前面，高级能力放这里' };
+    if (route.startsWith('/search')) return { t: '通用搜索', c: '企业级检索与决策引擎 · 语音搜索' };
+    if (route.startsWith('/more')) return { t: '更多功能', c: '企业级能力地图 · 配置 · 集成 · 交付' };
     if (route.startsWith('/delivery')) return { t: '交付中心', c: '项目式开发 · 验收清单 · 一键交付包' };
-    if (isEngineRoute(route)) return { t: '决策引擎', c: '只交付引擎 · 业务在上层 · 结果与链接跳转' };
+    if (isEngineRoute(route)) return { t: '决策引擎', c: '企业级决策引擎 · 业务系统在上层 · 结果与链接跳转' };
     if (route.startsWith('/engines')) return { t: '检索引擎', c: '查询理解 · 9 引擎并行召回 · 融合排序 · 直达链接' };
     if (route.startsWith('/apis')) return { t: 'API 接入', c: '在线搜索 · 大模型 API · 业务系统 API · 外部窗口' };
     if (route.startsWith('/dashboard')) return { t: '监管大屏（示例宿主）', c: '业务宿主系统 · 运行态势' };
@@ -357,7 +358,7 @@ export default function App() {
     if (route.startsWith('/submodules')) return { t: '子模块中心', c: '当前业务包的全部子模块与实体入口' };
     if (route.startsWith('/sub/')) return { t: '业务子模块', c: '由问数结果深链跳转进入' };
     if (route.startsWith('/doc/')) return { t: '文档知识库', c: '上传文档 · 全文检索 · 直达原文' };
-    return { t: '智能搜索', c: '对话式搜索 · 指标 / 实体 / 接口 / 知识 / 功能' };
+    return { t: '智能问数', c: '对话式检索 · 指标 / 实体 / 接口 / 知识 / 功能' };
   }, [route]);
 
   const subMatch = route.match(/^\/sub\/([^/]+)\/(.+)$/);
@@ -473,6 +474,7 @@ export default function App() {
           />
         )}
         <ToastHost />
+        <CommandPalette onNavigate={navigate} />
       </div>
     );
   }
@@ -486,7 +488,7 @@ export default function App() {
           <div className="brand-logo">智</div>
           <div>
             <div className="brand-name">智问 ZhiWen</div>
-            <div className="brand-sub">通用智能搜索与问数平台</div>
+            <div className="brand-sub">企业级检索与决策引擎</div>
           </div>
         </div>
         <div className="nav-section">工作区</div>
@@ -499,10 +501,13 @@ export default function App() {
         <button className={`nav-item ${route.startsWith('/admin/documents') || route.startsWith('/doc/') ? 'active' : ''}`} onClick={() => navigate('/admin/documents')} title="文档知识库" aria-label="文档知识库">
           <FileText size={17} /> <span>文档知识库</span>
         </button>
+        <button className={`nav-item ${route.startsWith('/admin') && !route.startsWith('/admin/documents') ? 'active' : ''}`} onClick={() => navigate('/admin/overview')} title="管理后台" aria-label="管理后台">
+          <Settings2 size={17} /> <span>管理后台</span>
+        </button>
         <button className={`nav-item ${route.startsWith('/delivery') ? 'active' : ''}`} onClick={() => navigate('/delivery')} title="交付中心" aria-label="交付中心">
           <ClipboardCheck size={17} /> <span>交付中心</span>
         </button>
-        <button className={`nav-item ${(route.startsWith('/more') || isEngineRoute(route) || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/scenarios') || route.startsWith('/submodules') || route.startsWith('/dashboard') || route.startsWith('/actions') || route.startsWith('/jimu') || route.startsWith('/arch') || (route.startsWith('/admin') && !route.startsWith('/admin/documents'))) ? 'active' : ''}`} onClick={() => navigate('/more')} title="更多功能" aria-label="更多功能">
+        <button className={`nav-item ${(route.startsWith('/more') || isEngineRoute(route) || route.startsWith('/engines') || route.startsWith('/apis') || route.startsWith('/scenarios') || route.startsWith('/submodules') || route.startsWith('/dashboard') || route.startsWith('/actions') || route.startsWith('/jimu') || route.startsWith('/arch')) ? 'active' : ''}`} onClick={() => navigate('/more')} title="更多功能" aria-label="更多功能">
           <MoreHorizontal size={17} /> <span>更多功能</span>
         </button>
         <div className="sidebar-spacer" />
@@ -570,6 +575,9 @@ export default function App() {
           <h1>{title.t}</h1>
           <span className="crumb">{title.c}</span>
           <div className="topbar-right">
+            <button className="command-trigger" onClick={() => window.dispatchEvent(new Event('zw:open-command-palette'))} title="快速导航（Ctrl/Cmd + K）" data-testid="command-trigger">
+              <Command size={14} /><span>快速导航</span><kbd>⌘K</kbd>
+            </button>
             <span className="pack-label">业务频道</span>
             <select className="pack-select" value={activePackId} onChange={(e) => switchPack(e.target.value)} title="切换业务配置包（换包即换业务）" aria-label="切换业务配置包">
               {packs.map((p) => (
@@ -633,6 +641,7 @@ export default function App() {
       </div>
       {!embed.enabled && <MobileTabbar active={route.startsWith('/search') ? 'search' : route.startsWith('/chat') ? 'chat' : (route.startsWith('/admin/documents') || route.startsWith('/doc/')) ? 'documents' : route.startsWith('/delivery') ? 'delivery' : 'more'} onNavigate={navigate} />}
       <ToastHost />
+      <CommandPalette onNavigate={navigate} />
     </div>
   );
 }

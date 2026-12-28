@@ -37,7 +37,7 @@ const GROUPS = [
   {
     title: '集成与交付',
     items: [
-      { label: '决策引擎', desc: '只交付引擎：/api/engine/decide 与独立调试台', path: '/engine', icon: Cpu },
+      { label: '决策引擎', desc: '企业级决策引擎：/api/engine/decide 与在线调试台', path: '/engine', icon: Cpu },
       { label: '交付中心', desc: '项目式开发五步法、验收清单与一键交付包', path: '/delivery', icon: ClipboardCheck },
       { label: 'API 接入', desc: '在线搜索、大模型 API、业务系统 API 连接器', path: '/apis', icon: Plug },
       { label: '写操作网关', desc: '申请、审批、执行、回滚与审计', path: '/actions', icon: ShieldAlert },
@@ -88,8 +88,8 @@ export default function MorePage({
       <main id="main-content" tabIndex={-1} className="search-main more-main">
         <section className="more-hero">
           <div className="eng-hero-kicker"><Rocket size={14} /> 更多功能</div>
-          <h1>常用功能放前面，高级能力放这里</h1>
-          <p>首页只保留搜索框、语音和常用入口；需要配置、运营、集成或交付时，再从下面进入。手机端同样可以从底部「更多」打开。</p>
+          <h1>企业级能力地图：配置、集成与交付</h1>
+          <p>搜索与问数是前台入口；配置、运营、集成与项目交付在这里统一管理。手机端同样可以从底部「更多」打开。</p>
         </section>
 
         <section className="more-install-card">
@@ -145,7 +145,7 @@ export default function MorePage({
           <div className="more-help-grid">
             <div className="more-help-card"><Wrench size={17} /><div><strong>搜不到？</strong><p>试试更短的关键词，或到「搜索运营」补充文档、同义词与自定义收录。</p></div></div>
             <div className="more-help-card"><FileQuestion size={17} /><div><strong>问数不准？</strong><p>在结果卡点「不准确」或「纠正 SQL」，纠正后的口径会回流为已验证示例。</p></div></div>
-            <div className="more-help-card"><Settings2 size={17} /><div><strong>只要决策引擎？</strong><p>业务系统调用 <code>/api/engine/decide</code> 拿结果与链接；不需要业务后台或大屏。</p></div></div>
+            <div className="more-help-card"><Settings2 size={17} /><div><strong>要接入决策引擎？</strong><p>业务系统调用 <code>/api/engine/decide</code> 拿结果与链接；不需要业务后台或大屏。</p></div></div>
             <div className="more-help-card"><Activity size={17} /><div><strong>要汇报交付？</strong><p>去「交付中心」下载项目计划、验收清单、演示脚本与上线检查。</p></div></div>
           </div>
         </section>

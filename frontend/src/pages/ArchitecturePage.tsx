@@ -189,7 +189,7 @@ export default function ArchitecturePage() {
         <div className="card-title"><Boxes size={15} /> 场景矩阵 · {scenarios.length} 个业务场景 <span className="sub">内置 4 个 + 目录插件 9 个；每个场景自带指标、维度、术语、实体、API、FAQ、角色、子模块与闭卷基准</span></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
           {scenarios.map((s) => (
-            <div key={s.id} className="arch-box" style={{ borderColor: s.pack_id === pack.id ? '#1a73e8' : undefined }}>
+            <div key={s.id} className="arch-box" style={{ borderColor: s.pack_id === pack.id ? '#2563eb' : undefined }}>
               <div className="t" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                 <span>{s.name}</span>
                 <span className={`tag ${s.source === 'builtin' ? 'gray' : 'cyan'}`}>{s.source === 'builtin' ? '内置' : '目录插件'}</span>

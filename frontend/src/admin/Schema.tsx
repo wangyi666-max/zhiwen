@@ -47,7 +47,7 @@ export default function Schema({ packId }: { packId: string }) {
       {data.tables.map((t: any) => (
         <div className="card card-pad" key={t.table_name}>
           <div className="row" style={{ marginBottom: 8 }}>
-            <Table2 size={16} color="#1a73e8" />
+            <Table2 size={16} color="#2563eb" />
             <strong className="mono">{t.table_name}</strong>
             <span className="tag gray">{t.row_count.toLocaleString()} 行</span>
             <span className="grow muted small">{t.description}</span>

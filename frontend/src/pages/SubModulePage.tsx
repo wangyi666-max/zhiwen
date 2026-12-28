@@ -32,7 +32,7 @@ export default function SubModulePage({
     if (!data || kind !== 'vehicle') return null;
     const rows = data.monthly || [];
     return {
-      color: ['#1a73e8', '#00acc1'],
+      color: ['#2563eb', '#00acc1'],
       tooltip: { trigger: 'axis' },
       legend: { top: 0, textStyle: { color: '#475569' } },
       grid: { left: 10, right: 10, top: 34, bottom: 6, containLabel: true },
@@ -49,7 +49,7 @@ export default function SubModulePage({
     if (!data || kind !== 'enterprise') return null;
     const rows = data.monthly || [];
     return {
-      color: ['#1a73e8'],
+      color: ['#2563eb'],
       tooltip: { trigger: 'axis' },
       grid: { left: 10, right: 10, top: 18, bottom: 6, containLabel: true },
       xAxis: { type: 'category', data: rows.map((r: any) => r.month), ...AXIS },
@@ -61,7 +61,7 @@ export default function SubModulePage({
   const entTypeOption = useMemo(() => {
     if (!data || kind !== 'enterprise') return null;
     return {
-      color: ['#1a73e8', '#00acc1', '#f4b400', '#0f9d58', '#db4437', '#5c6bc0', '#ff7043', '#26a69a', '#8d6e63'],
+      color: ['#2563eb', '#00acc1', '#f4b400', '#0f9d58', '#db4437', '#5c6bc0', '#ff7043', '#26a69a', '#8d6e63'],
       tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
       legend: { type: 'scroll', bottom: 0, textStyle: { color: '#475569' } },
       series: [{ type: 'pie', radius: ['40%', '66%'], center: ['50%', '44%'], label: { formatter: '{b}\n{d}%', fontSize: 11, color: '#334155' }, itemStyle: { borderColor: '#fff', borderWidth: 2 }, data: (data.alarm_types || []).map((r: any) => ({ name: r.name, value: r.value })) }],

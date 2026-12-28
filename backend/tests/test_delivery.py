@@ -1,4 +1,4 @@
-"""Project-based delivery center (2.12.0)."""
+"""Project-based delivery center (2.13.0)."""
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +17,7 @@ def test_delivery_overview():
         assert r.status_code == 200, r.text
         data = r.json()
         assert "向南科技" in data["project"]["name"]
-        assert data["project"]["version"] == "2.12.0"
+        assert data["project"]["version"] == "2.13.0"
         assert data["project"]["active_pack"]["id"]
         assert len(data["stages"]) == 5
         assert [s["status"] for s in data["stages"]][0] == "ready"
@@ -41,16 +41,16 @@ def test_delivery_package_zip_and_manifest():
         r = c.get("/api/delivery/package")
         assert r.status_code == 200, r.text
         assert r.headers["content-type"].startswith("application/zip")
-        assert "zhiwen-delivery-2.12.0.zip" in r.headers.get("content-disposition", "")
+        assert "zhiwen-delivery-2.13.0.zip" in r.headers.get("content-disposition", "")
         with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
             names = set(zf.namelist())
             expected = {
                 "README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md",
-                "04-上线检查清单.md", "05-真人验收脚本.md", "06-引擎独立交付.md", "config-pack.json", "manifest.json",
+                "04-上线检查清单.md", "05-真人验收脚本.md", "06-企业级决策引擎.md", "config-pack.json", "manifest.json",
             }
             assert expected.issubset(names), names
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            assert manifest["version"] == "2.12.0"
+            assert manifest["version"] == "2.13.0"
             assert manifest["active_pack"]["id"]
             listed = {f["path"]: f for f in manifest["files"]}
             assert set(listed) == names - {"manifest.json"}

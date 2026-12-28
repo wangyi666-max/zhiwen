@@ -28,7 +28,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
         { type: 'value', name: '处理率%', min: 60, max: 100, nameTextStyle: { color: '#93a4c4' }, ...AXIS, splitLine: { show: false } },
       ],
       series: [
-        { name: '报警数', type: 'bar', barMaxWidth: 22, itemStyle: { borderRadius: [5, 5, 0, 0], color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: '#60a5fa' }, { offset: 1, color: 'rgba(26,115,232,0.25)' }] } }, data: data.monthly_trend.map((r: any) => r.alarms) },
+        { name: '报警数', type: 'bar', barMaxWidth: 22, itemStyle: { borderRadius: [5, 5, 0, 0], color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: '#60a5fa' }, { offset: 1, color: 'rgba(37,99,235,0.25)' }] } }, data: data.monthly_trend.map((r: any) => r.alarms) },
         { name: '处理率', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 6, lineStyle: { width: 2.5, color: '#22d3ee' }, itemStyle: { color: '#22d3ee' }, data: data.monthly_trend.map((r: any) => r.handle_rate) },
       ],
     };
@@ -42,7 +42,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
       grid: { left: 10, right: 24, top: 8, bottom: 6, containLabel: true },
       xAxis: { type: 'value', ...AXIS },
       yAxis: { type: 'category', data: rows.map((r: any) => r.name), ...AXIS },
-      series: [{ type: 'bar', barMaxWidth: 16, itemStyle: { borderRadius: [0, 5, 5, 0], color: { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: '#1a73e8' }, { offset: 1, color: '#22d3ee' }] } }, data: rows.map((r: any) => r.value) }],
+      series: [{ type: 'bar', barMaxWidth: 16, itemStyle: { borderRadius: [0, 5, 5, 0], color: { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: '#2563eb' }, { offset: 1, color: '#22d3ee' }] } }, data: rows.map((r: any) => r.value) }],
     };
   }, [data]);
 
@@ -91,7 +91,7 @@ export default function DashboardPage({ onAsk }: { onAsk: (q: string) => void })
           <div className="sub">数据截至 {data.as_of} · 演示数据为合成数据 · 由智问引擎同源指标口径计算</div>
         </div>
         <div className="grow" />
-        <button className="btn sm" style={{ background: 'rgba(26,115,232,0.22)', borderColor: 'rgba(138,180,248,0.45)', color: '#e8f0fe' }} onClick={() => onAsk('2026年各市的报警总数')}>
+        <button className="btn sm" style={{ background: 'rgba(37,99,235,0.22)', borderColor: 'rgba(138,180,248,0.45)', color: '#e8f0fe' }} onClick={() => onAsk('2026年各市的报警总数')}>
           <Activity size={14} /> 去问数工作台 <ArrowRight size={14} />
         </button>
       </div>

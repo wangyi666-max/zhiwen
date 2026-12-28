@@ -135,14 +135,14 @@ export default function EnginePage({
       />
       <main id="main-content" tabIndex={-1} className="search-main engine-main">
         <section className="engine-hero">
-          <div className="eng-hero-kicker"><Cpu size={14} /> 决策引擎 · 独立交付</div>
-          <h1>只交付决策引擎，业务系统在上层</h1>
+          <div className="eng-hero-kicker"><Cpu size={14} /> 企业级决策引擎 · 业务无关</div>
+          <h1>企业级决策引擎，业务系统在上层</h1>
           <p>
             引擎只做检索、路由与决策；业务系统调用 API 拿到结果与链接后自行跳转或办理。
             不绑定业务 UI，不执行交易或写操作，没有业务配置包也能运行。
           </p>
           <div className="engine-hero-pills">
-            <span className="pill ok"><CheckCircle2 size={12} /> business_agnostic: true</span>
+            <span className="pill ok"><CheckCircle2 size={12} /> 业务无关 · business_agnostic</span>
             <span className="pill"><ShieldCheck size={12} /> 交易 / 写操作拒答</span>
             <span className="pill"><Code2 size={12} /> REST / MCP / 嵌入</span>
             {manifest && <span className="pill brand">v{manifest.version}</span>}
@@ -242,7 +242,7 @@ export default function EnginePage({
               <div className="engine-card-head">
                 <div>
                   <h2><Workflow size={17} /> 业务在上层，引擎在下层</h2>
-                  <p>两个东西，不混在一起。</p>
+                  <p>引擎负责检索、路由与决策，业务系统负责页面、流程与办理。</p>
                 </div>
               </div>
               <ol className="engine-flow">
@@ -282,8 +282,8 @@ export default function EnginePage({
 
         <section className="engine-section">
           <div className="search-section-head">
-            <h2>引擎独立交付</h2>
-            <span>企业只要决策引擎时，不需要业务后台、大屏或子模块</span>
+            <h2>企业级决策引擎</h2>
+            <span>企业级决策引擎可独立接入业务系统，不需要业务后台、大屏或子模块</span>
           </div>
           <div className="engine-delivery-grid">
             <div className="engine-delivery-card"><Code2 size={18} /><strong>最小调用</strong><p>一个 HTTP 接口即可接入：输入 query，返回 decision、results、links 与 trace。</p></div>
@@ -311,7 +311,7 @@ export default function EnginePage({
             </button>
             <button className="search-integration-card" onClick={() => onNavigate('/delivery')}>
               <span className="search-integration-icon"><Terminal size={17} /></span>
-              <div><strong>独立交付包</strong><p>交付中心下载 <code>06-引擎独立交付.md</code>，含最小调用、响应结构与接入步骤。</p></div>
+              <div><strong>企业级交付文档</strong><p>交付中心下载 <code>06-企业级决策引擎.md</code>，含最小调用、响应结构与接入步骤。</p></div>
               <ArrowRight size={15} />
             </button>
           </div>
