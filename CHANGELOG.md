@@ -21,7 +21,7 @@
 - 全链路 E2E：`476 passed / 0 failed / 0 skipped`。
 - 真人验收：Chrome `192 passed / 0 failed / 0 skipped`、Edge `192 passed / 0 failed / 0 skipped`。
 - 前端：`pnpm build` 通过（JS 1,508.90 kB / CSS 131.42 kB，gzip JS 482.03 kB / CSS 22.75 kB）。
-- CI：GitHub Actions run `待 CI`（提交 `2.13.0`）后端/前端/真人验收三个 job 全部绿色。
+- CI：GitHub Actions run [52216398928](https://github.com/wangyi666-max/zhiwen/actions/runs/52216398928)（提交 `fbe7075`）后端/前端/真人验收三个 job 全部绿色。
 - 未验证项：真实企业业务系统联调、真实 IdP/达梦/JimuReport/客户数据闭卷、真实手机 Safari/iOS 语音与 PWA、真实 LLM 全量基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
 
 ## [2.12.0] - 2026-12-27
