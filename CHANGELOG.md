@@ -29,7 +29,7 @@
 - 前端：`pnpm build` 通过（JS 1,512.43 kB / CSS 136.08 kB，gzip JS 483.37 kB / CSS 23.63 kB）。
 - 新增 E2E 截图 `60-engine-snippets.png`、`61-admin-desktop.png`、`62-mobile-search-results.png`、`63-mobile-engine.png`、`64-mobile-admin.png`（共 65 张）；真人验收新增 `human-15-engine-snippets.png`、`human-16-mobile-search-results.png`、`human-17-mobile-admin.png`、`human-18-mobile-engine.png`（共 20 张）；新增 `docs/screenshots/android/` 原始记录 2 张。
 - 新增 `docs/32-2.14.0双端体验升级与Android模拟器验证.md` 与 ADR-035；更新 docs/00/12/14/25/27/30/31、README、ARCHITECTURE、docs/README、截图 README。
-- CI：GitHub Actions run [52327383608](https://github.com/wangyi666-max/zhiwen/actions/runs/52327383608)（提交 `46770db`）后端/前端/真人验收三个 job 全部绿色。
+- CI：GitHub Actions run [52327383608](https://github.com/wangyi666-max/zhiwen/actions/runs/52327383608)（`46770db`）、[52328772346](https://github.com/wangyi666-max/zhiwen/actions/runs/52328772346)（`6d9ad0f`）、[52456890119](https://github.com/wangyi666-max/zhiwen/actions/runs/52456890119)（`7a5cbd8`）后端/前端/真人验收三个 job 全部绿色。
 - 未验证项：真实 Android 设备/有 KVM 模拟器上的页面渲染与截图、真实手机 PWA 安装与语音、Android WebView 嵌入、真机性能/内存、真实企业业务系统联调、真实 IdP/达梦/JimuReport/客户数据闭卷、真实 LLM 全量基准、生产压测/监控/备份恢复/OCR/文档级权限/搜索分析隐私策略。
 
 ## [2.13.0] - 2026-12-27
