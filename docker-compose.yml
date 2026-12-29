@@ -1,7 +1,7 @@
 services:
   zhiwen:
     build: .
-    image: zhiwen:2.14.0
+    image: zhiwen:3.0.0
     ports:
       - "${ZHIWEN_PORT:-8000}:8000"
     environment:

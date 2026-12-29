@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   Activity, ArrowRight, BarChart3, Boxes, ClipboardCheck, Compass, Cpu, FileBarChart,
   FileQuestion, FileText, GitBranch, Layers, LayoutDashboard, ListChecks, MessageSquareText,
-  MoreHorizontal, Plug, Search, Settings2, ShieldAlert, ShieldCheck, Wrench,
+  MoreHorizontal, Plug, Scale, Search, Settings2, ShieldAlert, ShieldCheck, Wrench,
 } from 'lucide-react';
 
 type Item = {
@@ -16,8 +16,9 @@ type Item = {
 };
 
 const ITEMS: Item[] = [
-  { group: '工作区', label: '通用搜索', desc: '多引擎融合搜索、结果直达对应系统', path: '/search', icon: Search, keywords: 'search 搜索 首页' },
-  { group: '工作区', label: '决策引擎', desc: '企业级决策引擎在线调试台', path: '/engine', icon: Cpu, keywords: 'engine decide 决策 调试' },
+  { group: '工作区', label: '通用搜索', desc: '问：多引擎融合搜索、结果直达对应系统', path: '/search', icon: Search, keywords: 'search 搜索 首页 问' },
+  { group: '工作区', label: '判断台', desc: '判：结构化判断，State + Questions → Noul/Score/Choice', path: '/judge', icon: Scale, keywords: 'judge 判断 判断台 结构化 判' },
+  { group: '工作区', label: '决策引擎', desc: '办：企业级决策引擎在线调试台', path: '/engine', icon: Cpu, keywords: 'engine decide 决策 调试 办' },
   { group: '工作区', label: '智能问数', desc: '对话式指标、实体、接口与知识问答', path: '/chat', icon: MessageSquareText, keywords: 'chat 问数 对话' },
   { group: '工作区', label: '文档知识库', desc: '上传文档、全文检索、原文高亮', path: '/admin/documents', icon: FileText, keywords: 'document 文档 知识库' },
   { group: '工作区', label: '交付中心', desc: '五步法、验收清单、一键交付包', path: '/delivery', icon: ClipboardCheck, keywords: 'delivery 交付 验收' },
@@ -155,7 +156,7 @@ export default function CommandPalette({ onNavigate }: { onNavigate: (path: stri
           <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span>
           <span><kbd>Enter</kbd> 打开</span>
           <span><kbd>Esc</kbd> 关闭</span>
-          <span style={{ marginLeft: 'auto' }}>智问 · 企业级检索与决策引擎</span>
+          <span style={{ marginLeft: 'auto' }}>智问 3.0 · 问 → 判 → 办</span>
         </div>
       </div>
     </div>

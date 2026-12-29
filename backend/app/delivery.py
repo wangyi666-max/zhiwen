@@ -20,8 +20,8 @@ PROJECT: dict[str, Any] = {
     "name": "向南科技 · 智问企业搜索与问数项目",
     "client": "西安向南物联科技股份有限公司",
     "short_name": "智问 ZhiWen",
-    "positioning": "一个搜索框 + 一个独立后台 + 一套项目式交付",
-    "goal": "让业务人员用一句话搜到数据、档案、文档和系统入口，手机和电脑都能用。",
+    "positioning": "问 → 判 → 办：一个搜索框 + 一个判断台 + 一个决策引擎 + 一套项目式交付",
+    "goal": "让业务人员用一句话问清楚、判明白、办到位；手机和电脑都能用。",
     "stage": "试点准备",
     "owner": "智问项目组",
 }
@@ -70,9 +70,9 @@ DELIVERABLES: list[dict[str, Any]] = [
     {"name": "文档知识库", "desc": "TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传、切片、全文检索、原文高亮", "status": "ready", "where": "/#/admin/documents"},
     {"name": "搜索运营", "desc": "搜索分析、零结果词、同义词、自定义收录、查询置顶、索引管理", "status": "ready", "where": "/#/admin/searchops"},
     {"name": "项目交付包", "desc": "项目计划、验收清单、演示脚本、上线检查、配置包与 manifest", "status": "ready", "where": "/api/delivery/package"},
-    {"name": "部署与运维", "desc": "Dockerfile/docker-compose、备份脚本、配置与运维手册", "status": "ready", "where": "docs/25"},
+    {"name": "部署与运维", "desc": "Dockerfile/docker-compose、备份脚本、配置与运维手册", "status": "ready", "where": "docs/02-部署运维.md"},
     {"name": "企业集成", "desc": "嵌入 SDK、HMAC 令牌、只读 MCP、SSO、多租户、Action 网关", "status": "ready", "where": "/#/apis"},
-    {"name": "真实环境联调", "desc": "真实 IdP、达梦、JimuReport、业务 API、客户数据闭卷评测", "status": "env", "where": "docs/25"},
+    {"name": "真实环境联调", "desc": "真实 IdP、达梦、JimuReport、业务 API、客户数据闭卷评测", "status": "env", "where": "docs/02-部署运维.md"},
 ]
 
 ACCEPTANCE: list[dict[str, Any]] = [
@@ -87,25 +87,26 @@ ACCEPTANCE: list[dict[str, Any]] = [
 ]
 
 QUICK_START: list[dict[str, Any]] = [
-    {"step": 1, "title": "打开搜索，输入一句话", "desc": "例如「2026年各市的报警总数」；手机点底部「搜索」，电脑打开 /#/search。", "action": "/#/search"},
-    {"step": 2, "title": "也可以点麦克风说话", "desc": "点击搜索框右侧麦克风，说出问题；识别完成后自动搜索。", "action": "/#/search"},
-    {"step": 3, "title": "点结果直达，或去交付中心", "desc": "结果可直达档案、问数、文档或外链；交付中心可下载项目交付包。", "action": "/#/delivery"},
+    {"step": 1, "title": "问：打开搜索，输入一句话", "desc": "搜索指标、档案、文档与网页；也可以直接问数，手机与电脑同一入口。", "action": "/#/search"},
+    {"step": 2, "title": "判：去判断台做结构化判断", "desc": "选择场景，修改证据 State，运行得到 Noul / Score / Choice 与代码策略动作。", "action": "/#/judge"},
+    {"step": 3, "title": "办：决策引擎与交付中心", "desc": "决策引擎返回结果与链接；交付中心下载验收清单与一键交付包。", "action": "/#/delivery"},
 ]
 
 DEMO_SCRIPT: list[dict[str, Any]] = [
-    {"step": 1, "title": "一句话搜索", "question": "2026年各市的报警总数", "expect": "指标结果 + 去问数；点击后直接出图与结论。"},
-    {"step": 2, "title": "语音搜索", "question": "西安市第一医院", "expect": "点击麦克风说出名称，自动搜索并直达医院档案。"},
-    {"step": 3, "title": "文档知识库", "question": "药占比口径", "expect": "命中上传文档并高亮原文片段。"},
-    {"step": 4, "title": "手机体验", "question": "手机浏览器打开 / 安装到主屏幕", "expect": "底部导航、语音搜索、单列结果无横向溢出。"},
-    {"step": 5, "title": "交付中心", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
+    {"step": 1, "title": "问 · 一句话搜索", "question": "2026年各市的报警总数", "expect": "指标结果 + 去问数；点击后直接出图与结论。"},
+    {"step": 2, "title": "问 · 智能问数", "question": "2026年各市的报警总数", "expect": "图表、结论、SQL 与溯源；支持多轮追问。"},
+    {"step": 3, "title": "判 · 判断台", "question": "项目评审 / 上线检查", "expect": "Noul / Score / Choice 类型化回答 + 概率与置信度 + 代码策略动作。"},
+    {"step": 4, "title": "办 · 决策引擎", "question": "西安市第一医院 / 帮我订票", "expect": "search 返回结果与链接；交易写操作边界拒答。"},
+    {"step": 5, "title": "办 · 交付中心", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
 ]
 
 ENGINE_DELIVERY: list[dict[str, Any]] = [
+    {"id": "e0", "title": "判断台（判）", "desc": "POST /api/v3/judge：State + Questions + 代码策略 → Noul / Score / Choice 与动作；本地离线、不需要 Key。", "status": "ready", "where": "/api/v3/judge"},
     {"id": "e1", "title": "决策引擎 API", "desc": "POST /api/engine/decide：输入一句话，返回 search / refuse / empty 决策、结果与跳转链接；不依赖业务 UI。", "status": "ready", "where": "/api/engine/decide"},
     {"id": "e2", "title": "引擎清单与契约", "desc": "GET /api/engine/manifest：输入输出契约、端点、集成方式与业务无关声明。", "status": "ready", "where": "/api/engine/manifest"},
     {"id": "e3", "title": "在线调试台", "desc": "/#/engine：在线输入问题，查看决策、结果、链接与 trace；不需要业务后台。", "status": "ready", "where": "/#/engine"},
     {"id": "e4", "title": "只读 MCP", "desc": "zhiwen_decide / zhiwen_search / zhiwen_ask；不暴露交易或写操作。", "status": "ready", "where": "/mcp"},
-    {"id": "e5", "title": "业务在上层", "desc": "业务系统拿到 link / action 后自行跳转或办理；引擎不接业务页面、审批、支付、下单。", "status": "ready", "where": "docs/30"},
+    {"id": "e5", "title": "业务在上层", "desc": "业务系统拿到 link / action 后自行跳转或办理；引擎不接业务页面、审批、支付、下单。", "status": "ready", "where": "docs/01-架构设计.md"},
 ]
 
 HUMAN_CHECKS: list[dict[str, Any]] = [
@@ -123,7 +124,9 @@ HUMAN_CHECKS: list[dict[str, Any]] = [
 ]
 
 LINKS: list[dict[str, str]] = [
-    {"label": "极简搜索", "path": "/#/search"},
+    {"label": "通用搜索", "path": "/#/search"},
+    {"label": "判断台", "path": "/#/judge"},
+    {"label": "决策引擎", "path": "/#/engine"},
     {"label": "交付中心", "path": "/#/delivery"},
     {"label": "更多功能", "path": "/#/more"},
     {"label": "文档知识库", "path": "/#/admin/documents"},
@@ -165,7 +168,7 @@ def overview() -> dict[str, Any]:
         "engine_delivery": ENGINE_DELIVERY,
         "engine": {
             "name": "智问决策引擎", "version": config.APP_VERSION, "business_agnostic": True,
-            "endpoints": ["/api/engine/manifest", "/api/engine/decide", "/api/search/multi", "/mcp"],
+            "endpoints": ["/api/v3/manifest", "/api/v3/judge", "/api/v3/decide", "/api/engine/manifest", "/api/engine/decide", "/api/search/multi", "/mcp"],
         },
         "links": LINKS,
     }
@@ -401,6 +404,12 @@ curl -X POST http://127.0.0.1:8000/api/engine/decide \
 2. 按 `decision` 处理：`search` 展示结果或直接跳转；`refuse` 提示边界；`empty` 引导补充文档/收录。
 3. 按 `link_type` / `action` 打开业务档案、问数、文档或外链；业务办理留在业务系统。
 4. 需要现成界面时再嵌入 `/#/search` 或 `/#/engine`；不需要业务后台、大屏、子模块。
+
+## 4.1 判断台（3.0）
+
+- 判断台页面：`/#/judge`；API：`POST /api/v3/judge`（契约：`GET /api/v3/manifest`）。
+- State + Questions → Noul / Score / Choice；动作由代码里的真值表策略决定。
+- 本地离线实现，不调用外部模型、不需要 Key；4 个预设：项目评审 / 方案评审 / 风险分级 / 上线检查。
 
 ## 5. 可选扩展
 

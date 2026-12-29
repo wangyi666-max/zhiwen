@@ -64,7 +64,7 @@ export default function DeliveryPage({
       const blob = await resp.blob();
       const disposition = resp.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?([^";]+)"?/);
-      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '2.14.0'}.zip`;
+      const filename = match?.[1] || `zhiwen-delivery-${data?.project.version || '3.0.0'}.zip`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -93,14 +93,15 @@ export default function DeliveryPage({
       />
       <main id="main-content" tabIndex={-1} className="search-main delivery-main">
         <section className="delivery-hero">
-          <div className="eng-hero-kicker"><ClipboardCheck size={14} /> 企业级项目交付 · 五步法 · 验收清单</div>
-          <h1>把智问交付成一个可验收的项目</h1>
-          <p>{data?.project.goal || '一个搜索框、一个独立后台、一套项目式交付：从范围确认、数据接入、场景配置、闭卷评测到试点上线，每一步都有交付物和验收标准。'}</p>
+          <div className="eng-hero-kicker"><ClipboardCheck size={14} /> 企业级项目交付 · 问 → 判 → 办 · 验收清单</div>
+          <h1>交付中心：把 3.0 交付成可验收的项目</h1>
+          <p>{data?.project.goal || '从范围确认、数据接入、场景配置、闭卷评测到试点上线：每一步都有交付物与验收标准。'}</p>
           <div className="delivery-hero-actions">
             <button className="btn primary" onClick={download} disabled={downloading} data-testid="delivery-download">
               <Download size={15} /> {downloading ? '正在打包…' : '下载项目交付包'}
             </button>
             <button className="btn" onClick={() => onNavigate('/search')}>去搜索体验 <ArrowRight size={14} /></button>
+            <button className="btn" onClick={() => onNavigate('/judge')} data-testid="judge-delivery">去判断台 <ArrowRight size={14} /></button>
             <button className="btn" onClick={() => document.getElementById('delivery-acceptance')?.scrollIntoView({ behavior: 'smooth' })}>查看验收清单</button>
           </div>
           {data && (
@@ -123,6 +124,24 @@ export default function DeliveryPage({
               <div className="delivery-metric"><span>检索引擎</span><b>{data.metrics.engines}</b><small>可插拔、并行召回</small></div>
               <div className="delivery-metric"><span>文档</span><b>{data.metrics.documents}</b><small>全文检索 + 原文高亮</small></div>
               <div className="delivery-metric"><span>后台模块</span><b>{data.metrics.admin_modules}</b><small>配置、运营、评测</small></div>
+            </section>
+
+            <section className="delivery-section" data-testid="delivery-v3">
+              <div className="search-section-head">
+                <h2>3.0 · 问 → 判 → 办</h2>
+                <span>三层能力已具备：统一入口、结构化判断、决策与交付</span>
+              </div>
+              <div className="delivery-v3-grid">
+                <button className="delivery-v3-card" onClick={() => onNavigate('/search')}>
+                  <b>问</b><strong>统一搜索与问数</strong><span>指标、实体、文档、网页统一召回</span><ArrowRight size={14} />
+                </button>
+                <button className="delivery-v3-card accent" onClick={() => onNavigate('/judge')}>
+                  <b>判</b><strong>判断台</strong><span>State → Noul / Score / Choice → 代码策略</span><ArrowRight size={14} />
+                </button>
+                <button className="delivery-v3-card" onClick={() => onNavigate('/engine')}>
+                  <b>办</b><strong>决策引擎与交付</strong><span>decision / results / links + 一键交付包</span><ArrowRight size={14} />
+                </button>
+              </div>
             </section>
 
             <section className="delivery-section" data-testid="engine-delivery">

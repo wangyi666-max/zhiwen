@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ZhiWen 2.14.0 · 阿里云 ECS / Ubuntu / Debian / Alibaba Cloud Linux 一键部署脚本
+# ZhiWen 3.0.0 · 阿里云 ECS / Ubuntu / Debian / Alibaba Cloud Linux 一键部署脚本
 # 用法（root 或 sudo）：
 #   bash deploy/aliyun/install.sh                    # 默认：Nginx 80 端口 + systemd + Python venv
 #   bash deploy/aliyun/install.sh --port 8000 --no-nginx   # 直接暴露 8000 端口
@@ -102,7 +102,7 @@ BIND_HOST="127.0.0.1"
 [ "$USE_NGINX" = "0" ] && BIND_HOST="0.0.0.0"
 cat > /etc/systemd/system/zhiwen.service <<UNIT
 [Unit]
-Description=ZhiWen Enterprise Search and Decision Engine 2.14.0
+Description=ZhiWen Enterprise Search and Decision Engine 3.0.0
 After=network.target
 
 [Service]
@@ -182,7 +182,7 @@ if [ "$USE_NGINX" = "1" ]; then FIREWALL_PORTS="80/443"; else FIREWALL_PORTS="$P
 cat <<DONE
 
 ============================================================
-  智问 ZhiWen 2.14.0 已部署成功！
+  智问 ZhiWen 3.0.0 已部署成功！
 
   本机健康检查: http://127.0.0.1:${PORT}/api/health
   对外访问地址: ${PUBLIC_URL}

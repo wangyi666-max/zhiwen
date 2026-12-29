@@ -66,27 +66,27 @@ type JudgeResult = {
 };
 
 const JUDGE_STATE = {
-  docs: { top_level_count: 6, archive_count: 31 },
-  architecture: { summary_only: true, pack_cards_removed: true },
+  docs: { top_level_count: 5, archive_removed: true },
+  architecture: { pillars: 3, summary_only: true },
   security: { auth_required: false },
-  verification: { tests: '208 passed' },
+  verification: { tests: '3.0 passed' },
 };
 
 const JUDGE_QUESTIONS = {
   docs_concise: {
     type: 'noul',
-    instructions: 'Is the documentation concise: core docs kept and historical docs archived?',
+    instructions: 'Is the documentation concise: core docs kept and legacy removed?',
     checks: [
       { path: 'docs.top_level_count', op: 'lte', value: 6 },
-      { path: 'docs.archive_count', op: 'gte', value: 25 },
+      { path: 'docs.archive_removed', op: 'truthy' },
     ],
   },
   architecture_clarity: {
     type: 'score',
-    instructions: 'How clear and uncluttered is the architecture page?',
+    instructions: 'How clear is the 问 → 判 → 办 architecture?',
     criteria: ['Cluttered', 'Mostly clear', 'Clear and concise'],
     checks: [
-      { level: 2, checks: [{ path: 'architecture.summary_only', op: 'truthy' }, { path: 'architecture.pack_cards_removed', op: 'truthy' }] },
+      { level: 2, checks: [{ path: 'architecture.pillars', op: 'eq', value: 3 }, { path: 'architecture.summary_only', op: 'truthy' }] },
       { level: 1, checks: [{ path: 'architecture.summary_only', op: 'truthy' }] },
     ],
   },
@@ -245,10 +245,7 @@ export default function EnginePage({
         <section className="engine-hero">
           <div className="eng-hero-kicker"><Cpu size={14} /> 企业级决策引擎 · 业务无关</div>
           <h1>企业级决策引擎，业务系统在上层</h1>
-          <p>
-            引擎只做检索、路由与决策；业务系统调用 API 拿到结果与链接后自行跳转或办理。
-            不绑定业务 UI，不执行交易或写操作，没有业务配置包也能运行。
-          </p>
+          <p>引擎只做检索、路由与决策；业务系统调用 API 拿到结果与链接后自行办理。不绑定业务 UI，不执行交易或写操作。</p>
           <div className="engine-hero-pills">
             <span className="pill ok"><CheckCircle2 size={12} /> 业务无关 · business_agnostic</span>
             <span className="pill"><ShieldCheck size={12} /> 交易 / 写操作拒答</span>
@@ -471,32 +468,35 @@ export default function EnginePage({
 
         <section className="engine-section" data-testid="engine-judge">
           <div className="search-section-head">
-            <h2>结构化判断原语（Jev 架构启发）</h2>
-            <span>State + Questions + Noul / Score / Choice；判断在判断层，决策在代码</span>
+            <h2>判 · 结构化判断（判断台）</h2>
+            <span>State + Questions → Noul / Score / Choice；判断在判断层，决策在代码</span>
           </div>
           <div className="engine-card" style={{ padding: 16 }}>
-            <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.8, marginBottom: 10 }}>
-              借鉴 Jev / TypeSafe System One 的开源架构：把证据作为 <code>state</code>，把要判断的语义写成带类型的 <code>questions</code>，返回带概率/置信度的 <code>noul / score / choice</code>；动作由代码里的真值表策略决定，可测试、可审计。当前为<strong>本地离线实现</strong>（<code>POST /api/engine/judge</code>），不调用外部模型、不需要 Key。
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
-              <button className="btn primary sm" onClick={runJudge} disabled={judgeLoading} data-testid="engine-judge-run">
-                <Play size={13} /> {judgeLoading ? '判断中…' : '运行示例评审'}
-              </button>
-              <span className="context-chip">docs_concise · noul</span>
-              <span className="context-chip">architecture_clarity · score</span>
-              <span className="context-chip">next_improvement · choice</span>
+            <div className="engine-judge-compact">
+              <div>
+                <strong>本地离线 · 外部模型未调用</strong>
+                <p>把证据写成 <code>state</code>，把要判断的语义写成带类型的 <code>questions</code>；动作由代码里的真值表策略决定。</p>
+              </div>
+              <div className="engine-judge-actions">
+                <button className="btn primary sm" onClick={runJudge} disabled={judgeLoading} data-testid="engine-judge-run">
+                  <Play size={13} /> {judgeLoading ? '判断中…' : '运行示例评审'}
+                </button>
+                <button className="btn sm" onClick={() => onNavigate('/judge')} data-testid="engine-judge-open">
+                  打开判断台 <ArrowRight size={13} />
+                </button>
+              </div>
             </div>
             {judgeError && <div style={{ color: '#b91c1c', fontSize: 12 }}>{judgeError}</div>}
             {judgeResult && (
               <div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 12 }}>
                   {Object.entries(judgeResult.answers).map(([key, a]) => (
-                    <div key={key} className="engine-delivery-card" data-testid={`engine-judge-${key}`}>
+                    <div key={key} className="engine-delivery-card" data-testid={'engine-judge-' + key}>
                       <strong>{key}</strong>
                       <p>
-                        {a.type === 'noul' && `noul = ${Number(a.noul ?? 0).toFixed(2)}（${(a.noul ?? 0) >= 0.5 ? '是' : '否'}）`}
-                        {a.type === 'score' && `score = ${a.score} / 2`}
-                        {a.type === 'choice' && `choice = ${a.choice}`}
+                        {a.type === 'noul' && 'noul = ' + Number(a.noul ?? 0).toFixed(2) + '（' + ((a.noul ?? 0) >= 0.5 ? '是' : '否') + '）'}
+                        {a.type === 'score' && 'score = ' + a.score + ' / 2'}
+                        {a.type === 'choice' && 'choice = ' + a.choice}
                       </p>
                       <span className="context-chip">置信度 {Number(a.confidence ?? 0).toFixed(2)} · {a.type}</span>
                     </div>

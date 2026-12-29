@@ -620,14 +620,14 @@ def run_delivery_http_checks(c: Checker, client: HttpClient) -> None:
     st, headers, raw = client.request("GET", "/api/delivery/package")
     content_type = headers.get("Content-Type") or headers.get("content-type") or ""
     disposition = headers.get("Content-Disposition") or headers.get("content-disposition") or ""
-    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-2.14.0.zip" in disposition, str(headers)[:200])
+    c.check("delivery package api", st == 200 and content_type.startswith("application/zip") and "zhiwen-delivery-3.0.0.zip" in disposition, str(headers)[:200])
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             names = set(zf.namelist())
             expected = {"README.md", "01-项目计划.md", "02-验收清单.md", "03-演示脚本.md", "04-上线检查清单.md", "05-真人验收脚本.md", "06-企业级决策引擎.md", "config-pack.json", "manifest.json"}
             c.check("delivery package contents", expected.issubset(names), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("delivery package manifest", manifest.get("version") == "2.14.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("delivery package manifest", manifest.get("version") == "3.0.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("delivery package no secrets", "sk-" not in all_text and "api_key" not in all_text and "password=" not in all_text)
     except Exception as exc:
@@ -1526,8 +1526,26 @@ def run_browser_engine_page(c: Checker, browser: Browser, base: str) -> None:
     browser.screenshot("56-engine-refuse")
 
 
+def run_browser_judge_page(c: Checker, browser: Browser, base: str) -> None:
+    c.section("Browser: 3.0 judge console / 问 → 判 → 办")
+    browser.goto(base + "/#/judge")
+    browser.wait_for("!!document.querySelector('[data-testid=judge-page]') && !!document.querySelector('[data-testid=judge-preset-project_review]')", 30)
+    c.check("judge page renders 3.0", browser.eval_js("document.body.innerText.includes('判断台') && document.body.innerText.includes('问 → 判 → 办')"))
+    c.check("judge presets render 4", browser.eval_js("document.querySelectorAll('.judge-preset-card').length === 4"))
+    c.check("judge page no console errors", not browser.errors(), str(browser.errors())[:300])
+    browser.eval_js("document.querySelector('[data-testid=judge-run]').click()")
+    browser.wait_for("!!document.querySelector('[data-testid=judge-result]')", 30)
+    c.check("judge result verdict", browser.eval_js("document.querySelector('[data-testid=judge-verdict]').innerText.includes('保持精简')"))
+    c.check("judge typed answers", browser.eval_js("!!document.querySelector('[data-testid=judge-answer-docs_concise]') && !!document.querySelector('[data-testid=judge-answer-architecture_clarity]') && !!document.querySelector('[data-testid=judge-answer-next_improvement]')"))
+    c.check("judge code policy actions", browser.eval_js("!!document.querySelector('[data-testid=judge-policy-ship_v3]') && !!document.querySelector('[data-testid=judge-policy-enable_auth_https]')"))
+    browser.screenshot("66-judge-result")
+    browser.goto(base + "/#/search")
+    browser.wait_for("!!document.querySelector('.zw3-flow') && document.body.innerText.includes('智问搜索')", 30)
+    c.check("home 3.0 pillars and quick links", browser.eval_js("!!document.querySelector('[data-testid=pillar-judge]') && document.querySelectorAll('.quick-link-card').length === 4 && Array.from(document.querySelectorAll('.quick-link-card')).some(x => x.innerText.includes('判断台'))"))
+
+
 def run_browser_design_system(c: Checker, browser: Browser, base: str) -> None:
-    c.section("Browser: 2.14.0 design system + command palette")
+    c.section("Browser: 3.0.0 design system + command palette")
     browser.goto(base + "/#/search")
     browser.wait_for("document.body.innerText.includes('智问搜索')", 30)
     c.check("design system search topbar dark", browser.eval_js("getComputedStyle(document.querySelector('.search-topbar')).backgroundImage.includes('linear-gradient')"))
@@ -1629,7 +1647,7 @@ def run_browser_design_system(c: Checker, browser: Browser, base: str) -> None:
     browser.goto(base + "/#/chat")
     browser.wait_for("document.body.innerText.includes('通用搜索与问数引擎')", 30)
     c.check("mobile chat hint compact", browser.eval_js("getComputedStyle(document.querySelector('.composer-hint .hint-mobile')).display !== 'none' && getComputedStyle(document.querySelector('.composer-hint .hint-desktop')).display === 'none'"))
-    c.check("sidebar version 2.14.0", browser.eval_js("document.querySelector('.sidebar-version')?.innerText.includes('2.14.0')"))
+    c.check("sidebar version 3.0.0", browser.eval_js("document.querySelector('.sidebar-version')?.innerText.includes('3.0.0')"))
     browser.clear_viewport()
     c.check("design system no console errors", not browser.errors(), str(browser.errors())[:300])
 
@@ -1835,6 +1853,7 @@ def main() -> int:
         if browser:
             run_browser_universal_search(c, browser, server1.base)
             run_browser_engine_page(c, browser, server1.base)
+            run_browser_judge_page(c, browser, server1.base)
             run_browser_design_system(c, browser, server1.base)
             run_browser_simple_and_delivery(c, browser, server1.base)
             run_browser_online_and_api_hub(c, browser, server1.base)

@@ -5,6 +5,7 @@ import { OfflineBanner, SkipLink, toast } from './ui';
 
 const NAV = [
   { key: 'search', label: '通用搜索', path: '/search' },
+  { key: 'judge', label: '判断台', path: '/judge' },
   { key: 'engine', label: '决策引擎', path: '/engine' },
   { key: 'chat', label: '智能问数', path: '/chat' },
   { key: 'documents', label: '文档知识库', path: '/admin/documents' },
@@ -55,7 +56,7 @@ export default function SearchTopbar({
         <div className="brand-logo">智</div>
         <div>
           <div className="brand-name">智问 ZhiWen</div>
-          <div className="brand-sub">企业级检索与决策引擎</div>
+          <div className="brand-sub">问 → 判 → 办 · 决策操作系统</div>
         </div>
       </button>
       <nav className="search-nav" aria-label="主导航">

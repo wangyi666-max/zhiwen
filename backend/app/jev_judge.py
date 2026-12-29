@@ -337,5 +337,10 @@ def apply_policy(answers: dict[str, Any], rules: list[dict[str, Any]]) -> list[d
             if not ok:
                 break
         if ok:
-            matched.append({"id": rule.get("id") or rule.get("action"), "action": rule.get("action"), "note": rule.get("note") or ""})
+            item = {"id": rule.get("id") or rule.get("action"), "action": rule.get("action"), "note": rule.get("note") or ""}
+            if rule.get("label"):
+                item["label"] = rule.get("label")
+            if rule.get("desc"):
+                item["desc"] = rule.get("desc")
+            matched.append(item)
     return matched

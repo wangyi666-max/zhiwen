@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, delivery, documents, embed, engine, engine_api, evaluation, ingest, insights, jev_judge, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, delivery, documents, embed, engine, engine_api, evaluation, ingest, insights, jev_judge, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod, v3
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -154,6 +154,8 @@ def health() -> dict:
     return {
         "status": "ok",
         "version": config.APP_VERSION,
+        "product": "智问 ZhiWen 3.0",
+        "pillars": ["问", "判", "办"],
         "llm": llm.public_settings(),
         "online_search": {
             "enabled": online["enabled"],
@@ -828,6 +830,13 @@ class JudgeIn(BaseModel):
     questions: dict[str, Any]
 
 
+class V3JudgeIn(BaseModel):
+    preset_id: str | None = None
+    state: Any = None
+    questions: dict[str, Any] | None = None
+    policy: list[dict[str, Any]] | None = None
+
+
 @app.get("/api/engine/manifest")
 def engine_manifest() -> dict:
     """Business-agnostic engine manifest: contract, endpoints and integration modes."""
@@ -858,6 +867,39 @@ def engine_judge(body: JudgeIn) -> dict:
     """Evaluate typed questions against state; returns typed answers with confidence."""
     try:
         return jev_judge.evaluate(body.state, body.questions)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/v3/manifest")
+def v3_manifest() -> dict:
+    """ZhiWen 3.0 contract: 问 → 判 → 办 pillars, endpoints and judge presets."""
+    return v3.manifest()
+
+
+@app.post("/api/v3/judge")
+def v3_judge(body: V3JudgeIn) -> dict:
+    """Structured judgment with code-side policy: typed answers + decision actions."""
+    try:
+        return v3.run_judgment(
+            state=body.state,
+            questions=body.questions,
+            policy=body.policy,
+            preset_id=body.preset_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/v3/decide")
+def v3_decide(body: EngineDecideIn, request: Request) -> dict:
+    """ZhiWen 3.0 decision engine alias: decision + results + links."""
+    role_id = _role_from_request(request, body.role_id)
+    try:
+        return v3.decide_v3(
+            body.query, role_id=role_id, pack_id=body.pack_id, engines=body.engines,
+            limit=body.limit, include_web=body.include_web,
+        )
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 

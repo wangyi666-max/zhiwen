@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Human-like acceptance for ZhiWen 2.14.0.
+"""Human-like acceptance for ZhiWen 3.0.0.
 
 Runs an isolated temp server and drives a real headless Chrome with real
 mouse/keyboard events, file uploads, downloads, offline/network failures,
@@ -607,8 +607,41 @@ def run_engine_page(c: Checker, browser: Browser, base: str, axe_source: str) ->
     browser.screenshot("human-12-engine-refuse")
 
 
+def run_judge_page(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
+    c.section("真人验收：3.0 判断台 / 问 → 判 → 办")
+    browser.goto(base + "/#/judge")
+    wait_text(browser, "判断台")
+    browser.wait_for("!!document.querySelector('[data-testid=judge-page]') && !!document.querySelector('[data-testid=judge-preset-project_review]')", 30)
+    c.check("判断台页面渲染", browser.eval_js("document.body.innerText.includes('判断台') && document.body.innerText.includes('问 → 判 → 办') && document.body.innerText.includes('本地离线')"))
+    c.check("判断台四个预设", browser.eval_js("document.querySelectorAll('.judge-preset-card').length === 4"))
+    c.check("判断台 State 与 Questions 面板", browser.eval_js("!!document.querySelector('[data-testid=judge-state]') && document.querySelectorAll('.judge-question-row').length >= 4"))
+    c.check("判断台无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    assert_axe(c, browser, axe_source, "judge page")
+    real_click(browser, "[data-testid=judge-run]")
+    browser.wait_for("!!document.querySelector('[data-testid=judge-result]') && !!document.querySelector('[data-testid=judge-verdict]')", 30)
+    c.check("判断台运行返回裁决", browser.eval_js("document.querySelector('[data-testid=judge-verdict]').innerText.includes('保持精简') && document.querySelector('[data-testid=judge-result]').innerText.includes('代码策略裁决')"))
+    c.check("判断台 Noul/Score/Choice 三类回答", browser.eval_js("!!document.querySelector('[data-testid=judge-answer-docs_concise]') && !!document.querySelector('[data-testid=judge-answer-architecture_clarity]') && !!document.querySelector('[data-testid=judge-answer-next_improvement]') && document.querySelector('[data-testid=judge-answer-docs_concise]').innerText.includes('96%')"))
+    c.check("判断台代码策略动作", browser.eval_js("!!document.querySelector('[data-testid=judge-policy-ship_v3]') && !!document.querySelector('[data-testid=judge-policy-enable_auth_https]') && document.querySelector('[data-testid=judge-policy]').innerText.includes('决策在代码')"))
+    c.check("判断台外部模型未调用", browser.eval_js("document.querySelector('[data-testid=judge-result]').innerText.includes('外部模型未调用')"))
+    browser.screenshot("human-13-judge-result")
+    real_click(browser, "[data-testid=judge-preset-launch_check]")
+    browser.wait_for("document.querySelector('[data-testid=judge-preset-launch_check]').classList.contains('active')", 10)
+    c.check("判断台切换预设", browser.eval_js("document.querySelector('[data-testid=judge-state]').value.includes('production_hardened') === false && document.querySelector('[data-testid=judge-state]').value.includes('demo_mode')"))
+    real_click(browser, "[data-testid=judge-run]")
+    browser.wait_for("!!document.querySelector('[data-testid=judge-policy-block_production]')", 30)
+    c.check("判断台上线检查拦截生产", browser.eval_js("document.querySelector('[data-testid=judge-verdict]').innerText.includes('可发布公开 Demo') && !!document.querySelector('[data-testid=judge-policy-block_production]')"))
+    c.check("判断台运行后无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("human-14-judge-launch")
+    browser.goto(base + "/#/search")
+    wait_text(browser, "智问搜索")
+    browser.wait_for("!!document.querySelector('.zw3-flow')", 20)
+    c.check("首页问判办三层入口", browser.eval_js("!!document.querySelector('[data-testid=pillar-ask]') && !!document.querySelector('[data-testid=pillar-judge]') && !!document.querySelector('[data-testid=pillar-act]') && document.querySelector('.search-hero').innerText.includes('问 → 判 → 办')"))
+    c.check("首页四个入口含判断台", browser.eval_js("document.querySelectorAll('.quick-link-card').length === 4 && Array.from(document.querySelectorAll('.quick-link-card')).some(x => x.innerText.includes('判断台'))"))
+    browser.screenshot("human-15-search-3.0")
+
+
 def run_design_system(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
-    c.section("真人验收：2.14.0 企业级设计系统 / 命令面板")
+    c.section("真人验收：3.0.0 企业级设计系统 / 命令面板")
     browser.goto(base + "/#/search")
     wait_text(browser, "智问搜索")
     c.check("设计系统搜索顶栏深墨蓝", browser.eval_js("getComputedStyle(document.querySelector('.search-topbar')).backgroundImage.includes('linear-gradient')"))
@@ -719,7 +752,7 @@ def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Pat
             c.check("交付包包含 05 真人验收脚本", expected.issubset(names), str(names))
             c.check("交付包包含 06 企业级决策引擎", "06-企业级决策引擎.md" in names and "POST /api/engine/decide" in zf.read("06-企业级决策引擎.md").decode("utf-8", errors="ignore"), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("交付包 manifest 版本 2.14.0", manifest.get("version") == "2.14.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("交付包 manifest 版本 3.0.0", manifest.get("version") == "3.0.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("交付包不含密钥", all(x not in all_text for x in ("sk-", "api_key", "password=", "LLM_API_KEY=")))
 
@@ -821,8 +854,8 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
     c.check("PWA service worker 可访问", client.request("GET", "/sw.js")[0] == 200)
     browser.wait_for("!!navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)", 15)
     c.check("PWA service worker 已注册", browser.eval_js("navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)"))
-    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v2.14.0'))", 15)
-    c.check("PWA 缓存版本 2.14.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v2.14.0'))"))
+    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v3.0.0'))", 15)
+    c.check("PWA 缓存版本 3.0.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v3.0.0'))"))
     c.check("PWA 离线壳已缓存", browser.eval_js("caches.match('/index.html').then(r => !!r)"))
 
     browser.eval_js("document.activeElement?.blur?.(); document.body.focus();")
@@ -867,6 +900,7 @@ def main() -> int:
         browser = Browser(Path(args.screenshots_dir))
         run_first_visit_and_search(c, browser, client, server.base, axe_source)
         run_engine_page(c, browser, server.base, axe_source)
+        run_judge_page(c, browser, server.base, axe_source)
         run_design_system(c, browser, server.base, axe_source)
         run_voice_and_chat(c, browser, client, server.base, axe_source)
         run_documents(c, browser, server.base, work_dir)

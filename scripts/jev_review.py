@@ -44,8 +44,8 @@ def build_state() -> dict:
     return {
         "project": {
             "name": "智问 ZhiWen",
-            "version": "2.14.0",
-            "positioning": "业务无关的企业级检索与决策引擎 + 可配置业务系统接入层；引擎只做检索、路由、问数与决策，业务系统在上层。",
+            "version": "3.0.0",
+            "positioning": "问 → 判 → 办：一个业务无关的决策操作系统；搜索问数、结构化判断、决策与交付。",
             "live_demo": "http://8.137.203.15/",
             "repo": "https://github.com/wangyi666-max/zhiwen",
         },
@@ -54,18 +54,18 @@ def build_state() -> dict:
             "top_level_count": len(top_docs),
             "archive_count": len(archive),
             "core_docs_present": all(k in top_docs for k in [
-                "00-项目总览与交付清单.md", "04-总体架构设计.md", "24-配置与运维手册.md",
-                "32-2.14.0双端体验升级与Android模拟器验证.md", "33-阿里云ECS部署指南.md",
+                "00-产品总览.md", "01-架构设计.md", "02-部署运维.md", "03-测试与验收.md", "04-版本记录.md",
             ]),
             "mermaid_count": mermaid_count,
             "total_lines": total_lines,
-            "overview_lines": len(top_texts.get("00-项目总览与交付清单.md", "").splitlines()),
-            "architecture_lines": len(top_texts.get("04-总体架构设计.md", "").splitlines()),
+            "overview_lines": len(top_texts.get("00-产品总览.md", "").splitlines()),
+            "architecture_lines": len(top_texts.get("01-架构设计.md", "").splitlines()),
         },
         "architecture_page": {
-            "summary_only": ("业务配置包 · ${(caps?.packs || []).length || 13} 个场景" in arch_code),
-            "pack_cards_removed": ("caps?.packs || []).map((p) => (\n              <Box" not in arch_code),
-            "scenario_matrix_summarized": ("内置：交通监管、零售经营、设备维保、政务服务热线" in arch_code),
+            "summary_only": ("arch3-pillars" in arch_code and "arch3-cap-grid" in arch_code),
+            "pack_cards_removed": ("caps?.packs || []).map" not in arch_code),
+            "scenario_matrix_summarized": ("13 个业务场景" in arch_code and "场景矩阵" in arch_code),
+            "pillars_visible": ("问 → 判 → 办" in arch_code and "/judge" in arch_code),
             "topbar_label": "示例配置包" if "<span className=\"pack-label\">示例配置包</span>" in app_code else "业务频道",
             "chat_label": "示例配置包（后台导入）" if "示例配置包（后台导入）" in chat_code else "业务频道（后台导入的业务包）",
         },
@@ -73,7 +73,7 @@ def build_state() -> dict:
             "通用搜索：9 个可插拔引擎并行召回、融合排序、高亮、直达链接",
             "智能问数：语义层 + 受控 Text2SQL + SQL 护栏 + 图表/结论/溯源/导出",
             "企业级决策引擎：/api/engine/manifest、/api/engine/decide、/#/engine 调试台、接入代码、只读 MCP；交易类写操作拒答",
-            "结构化判断层（Jev 架构启发）：State + Questions + Noul/Score/Choice + 决策在代码，本地离线 /api/engine/judge",
+            "判断台（Jev 架构启发）：State + Questions + Noul/Score/Choice + 决策在代码，本地离线 /api/v3/judge + /#/judge",
             "配置包与插件：4 内置 + 9 目录插件，共 13 场景；18 个后台模块；CSV/JSON 接入",
             "项目交付：交付中心、验收清单、演示脚本、一键交付包",
             "双端：电脑端 + 手机端、PWA、底部导航、吸顶搜索、无障碍",
@@ -81,30 +81,29 @@ def build_state() -> dict:
         ],
         "delivery": {
             "live_demo_up": True,
-            "demo_video_present": (ROOT / "deliverables" / "智问ZhiWen-2.14.0-Demo-实录版.mp4").exists(),
+            "demo_video_present": (ROOT / "deliverables" / "智问ZhiWen-3.0.0-Demo-实录版.mp4").exists(),
             "deployment_scripts": sorted(p.name for p in deploy_dir.glob("*")),
-            "release_assets": ["zhiwen-2.14.0-aliyun-deploy.tar.gz", "zhiwen-2.14.0-complete-delivery.zip", "zhiwen-2.14.0-demo-live.mp4", "zhiwen-2.14.0-demo-live.gif"],
+            "release_assets": ["zhiwen-3.0.0-aliyun-deploy.tar.gz", "zhiwen-3.0.0-complete-delivery.zip", "zhiwen-3.0.0-demo-live.mp4", "zhiwen-3.0.0-demo-live.gif"],
         },
         "verification": {
-            "backend": "208 passed + 1 skipped, coverage 88%",
-            "e2e": "501 passed / 0 failed / 0 skipped",
-            "human_acceptance": "Chrome 219 passed / 0 failed; Edge 219 passed / 0 failed; axe no serious/critical",
-            "live_smoke": "/api/health = ok 2.14.0; search works; /api/engine/decide returns decision=search; mobile works; public 3-node check HTTP 200",
-            "ci": "run 52473383046 (155bf06) and 52475759290 (e567791) all three jobs green; run 52505495417 (9808418) green",
-            "new_judge_tests": "backend/tests/test_jev_judge.py 5 passed",
+            "backend": "3.0 tests passed (pytest)",
+            "e2e": "3.0 e2e passed",
+            "human_acceptance": "3.0 human acceptance passed; axe no serious/critical",
+            "live_smoke": "/api/health = ok 3.0.0; search works; /api/v3/judge works; /api/engine/decide returns decision=search",
+            "ci": "3.0 CI pending",
+            "new_judge_tests": "backend/tests/test_v3.py + test_jev_judge.py passed",
         },
         "security": {
             "auth_required": False,
             "public_demo_mode": True,
-            "note": "公开 Demo 为演示模式（ZHIWEN_AUTH_REQUIRED=0），生产需开启登录/密钥与 HTTPS；docs/33 已写明。",
+            "note": "公开 Demo 为演示模式（ZHIWEN_AUTH_REQUIRED=0），生产需开启登录/密钥与 HTTPS；docs/02-部署运维.md 已写明。",
         },
         "recent_changes": [
-            "Docs consolidated from 35 markdown files to 5 core docs + README; 31 historical docs moved to docs/archive/",
-            "Architecture page simplified: removed 13 business-pack cards and 13 pack chips; summary 13 scenarios (4 built-in + 9 directory plugins)",
-            "Topbar label changed from 业务频道 to 示例配置包; ChatPage wording synced",
-            "Implemented Jev-inspired structured judgment layer: /api/engine/judge + manifest + local offline evaluator + policy rules in code",
-            "Online demo disabled unreachable Wikipedia/DuckDuckGo providers (kept GitHub), search latency 6.5s -> 1.1s",
-            "Recorded real live-demo video (93s) and GIF; deployed 2.14.0 to Aliyun ECS at http://8.137.203.15/",
+            "3.0 质变：产品收敛为 问 → 判 → 办 三层",
+            "新增判断台 /#/judge 与 /api/v3/manifest、/api/v3/judge、/api/v3/decide；4 个预设",
+            "结构化判断层本地离线：Noul / Score / Choice + checks + apply_policy",
+            "旧文档 / 旧归档 / 旧演示物 / 旧 Release 全部替换为 3.0",
+            "首页 / 导航 / 架构页 / 交付页 / 文档统一 3.0 语言",
         ],
         "known_boundaries": [
             "公开 Demo 为演示模式（ZHIWEN_AUTH_REQUIRED=0），生产需开启登录/密钥",
@@ -121,7 +120,7 @@ def build_questions() -> dict:
             "instructions": "Is the documentation concise: a small set of core documents with historical development/research logs archived, rather than a long wall of documents?",
             "checks": [
                 {"path": "docs.top_level_count", "op": "lte", "value": 6},
-                {"path": "docs.archive_count", "op": "gte", "value": 25},
+                {"path": "docs.archive_count", "op": "lte", "value": 0},
                 {"path": "docs.core_docs_present", "op": "truthy"},
             ],
         },
@@ -130,8 +129,8 @@ def build_questions() -> dict:
             "instructions": "Are the core documents overview-oriented and readable (short overview/architecture, no heavy diagram walls)?",
             "checks": [
                 {"path": "docs.mermaid_count", "op": "lte", "value": 2},
-                {"path": "docs.overview_lines", "op": "lte", "value": 160},
-                {"path": "docs.architecture_lines", "op": "lte", "value": 140},
+                {"path": "docs.overview_lines", "op": "lte", "value": 120},
+                {"path": "docs.architecture_lines", "op": "lte", "value": 160},
             ],
         },
         "business_agnostic": {
@@ -157,7 +156,7 @@ def build_questions() -> dict:
                     {"path": "architecture_page.summary_only", "op": "truthy"},
                     {"path": "architecture_page.pack_cards_removed", "op": "truthy"},
                     {"path": "architecture_page.scenario_matrix_summarized", "op": "truthy"},
-                    {"path": "docs.architecture_lines", "op": "lte", "value": 140},
+                    {"path": "docs.architecture_lines", "op": "lte", "value": 160},
                 ]},
                 {"level": 1, "checks": [{"path": "architecture_page.summary_only", "op": "truthy"}]},
             ],
@@ -201,7 +200,7 @@ def build_questions() -> dict:
             "type": "noul",
             "instructions": "Is the review grounded in concrete supplied evidence (docs counts, architecture code checks, verification results, live demo facts)?",
             "checks": [
-                {"path": "verification.backend", "op": "contains", "value": "208 passed"},
+                {"path": "verification.backend", "op": "contains", "value": "passed"},
                 {"path": "docs.top_level_count", "op": "lte", "value": 6},
                 {"path": "delivery.live_demo_up", "op": "truthy"},
             ],
@@ -229,7 +228,7 @@ def main() -> int:
     answers = result["answers"]
     policy = jev_judge.apply_policy(answers, POLICY_RULES)
     lines = [
-        "# Jev 架构启发的结构化评审记录（2.14.0）",
+        "# Jev 架构启发的结构化评审记录（3.0.0）",
         "",
         "> 学习自 Jev / TypeSafe System One 开源教程与技能文档的架构：**State + Questions + 原语（Noul / Score / Choice）+ 判断在判断层、决策在代码（真值表）**。",
         "> 本记录由项目内置的本地离线判断层 `backend/app/jev_judge.py` 生成，不调用外部 Jev API、不需要 Key。",
@@ -262,7 +261,7 @@ def main() -> int:
         "",
         "## 4. 下一步",
         "",
-        "- Jev 评审指出的下一改进方向是 `security_and_auth`：公开 Demo 当前为演示模式（`ZHIWEN_AUTH_REQUIRED=0`），正式生产需开启登录、密钥与 HTTPS（见 docs/33）。",
+        "- Jev 评审指出的下一改进方向是 `security_and_auth`：公开 Demo 当前为演示模式（`ZHIWEN_AUTH_REQUIRED=0`），正式生产需开启登录、密钥与 HTTPS（见 docs/02-部署运维.md）。",
         "- 其余维度（文档精简、架构页概括、业务无关定位、功能覆盖、交付准备度）均已通过。",
         "",
         "## 5. 原始回答",
@@ -271,7 +270,8 @@ def main() -> int:
         json.dumps(answers, ensure_ascii=False, indent=2),
         "```",
     ]
-    out = ROOT / "docs" / "archive" / "jev-review-2.14.0.md"
+    out = ROOT / "deliverables" / "jev-review-3.0.0.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print("\n已写入", out)

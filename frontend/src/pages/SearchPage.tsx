@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, BarChart3, BookOpen, Building2, ChevronDown, ChevronUp, ClipboardCheck, Clock, Code2, Compass, Cpu, Database, ExternalLink, Factory,
   FileText, Globe, GraduationCap, HeartPulse, HelpCircle, Home, Landmark, Layers, Leaf, Link2, MapPin, MessageSquareText, Pin, Plug,
-  Play, Rocket, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Truck, Utensils, Wrench, X, Zap,
+  Play, Rocket, Scale, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Truck, Utensils, Wrench, X, Zap,
 } from 'lucide-react';
 import { api } from '../api';
 import { Modal, toast } from '../components/ui';
@@ -389,7 +389,7 @@ export default function SearchPage({
               submit();
             }
           }}
-          placeholder="搜索指标、医院、学校、景区、门店、知识、接口或系统…"
+          placeholder="问一句：指标、档案、文档、网页，或者直接说…"
           aria-label="搜索"
           role="combobox"
           aria-autocomplete="list"
@@ -453,11 +453,11 @@ export default function SearchPage({
   );
 
   const tourSteps = [
-    { title: '通用搜索', desc: '输入一句话，9 大引擎并行召回指标、档案、文档、接口与互联网。', action: '去搜索', go: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); inputRef.current?.focus(); } },
-    { title: '结果直达', desc: '查询词高亮，结果带直达链接；点一下去档案、问数、原文或外链。', action: '看结果', go: () => { setQuery('西安市第一医院'); submit('西安市第一医院'); } },
-    { title: '智能问数', desc: '一句话查指标、看图表、得结论；支持多轮追问、归因分析与导出。', action: '去问数', go: () => onNavigate('/chat') },
-    { title: '企业级决策引擎', desc: 'REST /api/engine/decide 与只读 MCP；cURL / JavaScript / Python / MCP 接入代码一键复制。', action: '去引擎', go: () => onNavigate('/engine') },
-    { title: '企业级交付', desc: '五步法、验收清单、真人验收脚本与一键交付包，项目式交付可验收。', action: '去交付', go: () => onNavigate('/delivery') },
+    { title: '通用搜索', desc: '问：一个搜索框，统一检索指标、档案、文档与网页。', action: '去搜索', go: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); inputRef.current?.focus(); } },
+    { title: '智能问数', desc: '问：一句话查指标、看图表、得结论；支持追问与归因分析。', action: '去问数', go: () => onNavigate('/chat') },
+    { title: '判断台', desc: '判：State + Questions → Noul / Score / Choice，判断有依据、策略在代码。', action: '去判断', go: () => onNavigate('/judge') },
+    { title: '企业级决策引擎', desc: '办：REST /api/engine/decide 返回 decision、结果与链接；业务系统在上层办理。', action: '去引擎', go: () => onNavigate('/engine') },
+    { title: '企业级交付', desc: '办：五步法、验收清单、真人验收脚本与一键交付包。', action: '去交付', go: () => onNavigate('/delivery') },
   ];
 
   return (
@@ -477,9 +477,9 @@ export default function SearchPage({
         {!submitted ? (
           <>
             <section className="search-hero">
-              <div className="search-hero-kicker"><Sparkles size={14} /> 企业级检索与决策引擎 · 多引擎融合</div>
+              <div className="search-hero-kicker"><Sparkles size={14} /> 智问 3.0 · 问 → 判 → 办</div>
               <h1>智问搜索</h1>
-              <p>输入一句话，检索业务数据、文档与互联网；结果直达对应系统。也可以点搜索框右侧麦克风直接说。</p>
+              <p>问一句，搜业务数据、文档与互联网；要判断去「判断台」，要落地去「决策引擎」。</p>
               {searchBox}
               <div className="search-hot">
                 <span className="hot-label">试试这些</span>
@@ -487,7 +487,20 @@ export default function SearchPage({
                   <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
                 )) : [0, 1, 2, 3, 4].map((i) => <span key={i} className="hot-chip hot-skeleton" aria-hidden="true" />)}
               </div>
-              <button className="search-tour-btn" onClick={() => setShowTour(true)} data-testid="demo-tour-open"><Play size={12} /> 演示导览 · 5 步看懂智问</button>
+              <div className="zw3-flow" aria-label="问判办三层">
+                <button className="zw3-step active" onClick={() => inputRef.current?.focus()} data-testid="pillar-ask">
+                  <b>问</b><span>搜索与问数</span>
+                </button>
+                <ArrowRight size={15} />
+                <button className="zw3-step" onClick={() => onNavigate('/judge')} data-testid="pillar-judge">
+                  <b>判</b><span>判断台</span>
+                </button>
+                <ArrowRight size={15} />
+                <button className="zw3-step" onClick={() => onNavigate('/engine')} data-testid="pillar-act">
+                  <b>办</b><span>决策与交付</span>
+                </button>
+              </div>
+              <button className="search-tour-btn" onClick={() => setShowTour(true)} data-testid="demo-tour-open"><Play size={12} /> 演示导览 · 5 步看懂智问 3.0</button>
               {recent.length > 0 && (
                 <div className="search-hot search-recent">
                   <span className="hot-label"><Clock size={12} /> 最近搜索</span>
@@ -506,9 +519,9 @@ export default function SearchPage({
                   <button className="onboarding-dismiss" onClick={() => { localStorage.setItem('zw_onboarding_dismissed', '1'); setShowOnboarding(false); }}>知道了</button>
                 </div>
                 <div className="onboarding-steps">
-                  <div><span>1</span><b>输入或说话</b><p>输入问题，或点搜索框右侧麦克风</p></div>
-                  <div><span>2</span><b>看结果</b><p>指标、档案、文档、网页统一排序</p></div>
-                  <div><span>3</span><b>点直达</b><p>点结果去问数、档案、原文或外链</p></div>
+                  <div><span>1</span><b>问一句</b><p>搜索或直接说，也可以问数</p></div>
+                  <div><span>2</span><b>看判断</b><p>判断台给类型化结论与置信度</p></div>
+                  <div><span>3</span><b>去办理</b><p>决策引擎返回结果与直达链接</p></div>
                 </div>
               </section>
             )}
@@ -516,22 +529,22 @@ export default function SearchPage({
             <section className="search-quick-links" aria-label="常用入口">
               <button className="quick-link-card" onClick={() => onNavigate('/chat')}>
                 <span className="quick-link-icon"><MessageSquareText size={18} /></span>
-                <span className="quick-link-body"><strong>智能问数</strong><span>直接问指标，看图表与结论</span></span>
+                <span className="quick-link-body"><strong>智能问数</strong><span>问指标，看图表与结论</span></span>
                 <ArrowRight size={15} />
               </button>
-              <button className="quick-link-card" onClick={() => onNavigate('/admin/documents')}>
-                <span className="quick-link-icon"><FileText size={18} /></span>
-                <span className="quick-link-body"><strong>文档知识库</strong><span>上传制度、口径、手册，搜原文</span></span>
+              <button className="quick-link-card" onClick={() => onNavigate('/judge')}>
+                <span className="quick-link-icon"><Scale size={18} /></span>
+                <span className="quick-link-body"><strong>判断台</strong><span>证据 → 判断 → 代码策略</span></span>
+                <ArrowRight size={15} />
+              </button>
+              <button className="quick-link-card" onClick={() => onNavigate('/engine')}>
+                <span className="quick-link-icon"><Cpu size={18} /></span>
+                <span className="quick-link-body"><strong>决策引擎</strong><span>一句话决策，返回结果与链接</span></span>
                 <ArrowRight size={15} />
               </button>
               <button className="quick-link-card" onClick={() => onNavigate('/delivery')}>
                 <span className="quick-link-icon"><ClipboardCheck size={18} /></span>
-                <span className="quick-link-body"><strong>交付中心</strong><span>项目计划、验收清单与交付包</span></span>
-                <ArrowRight size={15} />
-              </button>
-              <button className="quick-link-card" onClick={() => onNavigate('/more')}>
-                <span className="quick-link-icon"><Layers size={18} /></span>
-                <span className="quick-link-body"><strong>更多功能</strong><span>引擎、场景、后台、API 与集成</span></span>
+                <span className="quick-link-body"><strong>交付中心</strong><span>验收清单与一键交付包</span></span>
                 <ArrowRight size={15} />
               </button>
             </section>
@@ -743,7 +756,7 @@ export default function SearchPage({
         )}
       </main>
       {showTour && (
-        <Modal title="演示导览 · 5 步看懂智问" onClose={() => setShowTour(false)} wide>
+        <Modal title="演示导览 · 5 步看懂智问 3.0" onClose={() => setShowTour(false)} wide>
           <div className="demo-tour" data-testid="demo-tour">
             {tourSteps.map((step, i) => (
               <div className="demo-tour-step" key={step.title}>
