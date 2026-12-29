@@ -63,6 +63,7 @@ pnpm build          # 产物在 frontend/dist，由后端直接托管
 - 真人验收：`233 passed / 0 failed（Chrome；axe 无 serious / critical）`
 - 全链路 E2E：`508 passed / 0 failed / 0 skipped`
 - 线上 Demo：`http://8.137.203.15/`（`/api/health` 返回 `ok 3.0.0`）
+- CI：GitHub Actions run 52536601828 三个 job 全绿。
 - 详细命令与结果见 [docs/03-测试与验收.md](docs/03-测试与验收.md)。
 
 ## 文档
