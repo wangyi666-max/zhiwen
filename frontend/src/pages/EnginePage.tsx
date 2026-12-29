@@ -49,6 +49,55 @@ type DecideResult = {
   trace: Record<string, any>;
 };
 
+type JudgeAnswer = {
+  type: 'noul' | 'score' | 'choice';
+  noul?: number;
+  score?: number;
+  choice?: string;
+  probabilities?: number[] | Record<string, number>;
+  confidence?: number;
+  trace?: Record<string, any>;
+};
+
+type JudgeResult = {
+  answers: Record<string, JudgeAnswer>;
+  engine: { name: string; mode: string; external_model_called: boolean; architecture?: string };
+  trace: Record<string, any>;
+};
+
+const JUDGE_STATE = {
+  docs: { top_level_count: 6, archive_count: 31 },
+  architecture: { summary_only: true, pack_cards_removed: true },
+  security: { auth_required: false },
+  verification: { tests: '208 passed' },
+};
+
+const JUDGE_QUESTIONS = {
+  docs_concise: {
+    type: 'noul',
+    instructions: 'Is the documentation concise: core docs kept and historical docs archived?',
+    checks: [
+      { path: 'docs.top_level_count', op: 'lte', value: 6 },
+      { path: 'docs.archive_count', op: 'gte', value: 25 },
+    ],
+  },
+  architecture_clarity: {
+    type: 'score',
+    instructions: 'How clear and uncluttered is the architecture page?',
+    criteria: ['Cluttered', 'Mostly clear', 'Clear and concise'],
+    checks: [
+      { level: 2, checks: [{ path: 'architecture.summary_only', op: 'truthy' }, { path: 'architecture.pack_cards_removed', op: 'truthy' }] },
+      { level: 1, checks: [{ path: 'architecture.summary_only', op: 'truthy' }] },
+    ],
+  },
+  next_improvement: {
+    type: 'choice',
+    instructions: 'Which area is the most important next improvement?',
+    choices: ['security_and_auth', 'ui_ux_and_mobile', 'docs'],
+    checks: [{ choice: 'security_and_auth', checks: [{ path: 'security.auth_required', op: 'falsy' }] }],
+  },
+};
+
 const EXAMPLES = [
   { label: '查实体', query: '西安市第一医院' },
   { label: '查指标', query: '2026年各市的报警总数' },
@@ -131,6 +180,9 @@ export default function EnginePage({
   const [error, setError] = useState('');
   const [codeTab, setCodeTab] = useState<CodeTab>('cURL');
   const [copied, setCopied] = useState(false);
+  const [judgeResult, setJudgeResult] = useState<JudgeResult | null>(null);
+  const [judgeLoading, setJudgeLoading] = useState(false);
+  const [judgeError, setJudgeError] = useState('');
   const ran = useRef(false);
 
   const run = async (value?: string) => {
@@ -149,6 +201,19 @@ export default function EnginePage({
       setError(e.message || '决策引擎调用失败');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const runJudge = async () => {
+    setJudgeLoading(true);
+    setJudgeError('');
+    try {
+      const data = await api.post<JudgeResult>('/api/engine/judge', { state: JUDGE_STATE, questions: JUDGE_QUESTIONS });
+      setJudgeResult(data);
+    } catch (e: any) {
+      setJudgeError(e.message || '结构化判断调用失败');
+    } finally {
+      setJudgeLoading(false);
     }
   };
 
@@ -401,6 +466,48 @@ export default function EnginePage({
               <span><Code2 size={13} /> 响应含 decision / results / links / trace</span>
               <span><Globe size={13} /> 透传 role_id / X-Tenant-Id</span>
             </div>
+          </div>
+        </section>
+
+        <section className="engine-section" data-testid="engine-judge">
+          <div className="search-section-head">
+            <h2>结构化判断原语（Jev 架构启发）</h2>
+            <span>State + Questions + Noul / Score / Choice；判断在判断层，决策在代码</span>
+          </div>
+          <div className="engine-card" style={{ padding: 16 }}>
+            <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.8, marginBottom: 10 }}>
+              借鉴 Jev / TypeSafe System One 的开源架构：把证据作为 <code>state</code>，把要判断的语义写成带类型的 <code>questions</code>，返回带概率/置信度的 <code>noul / score / choice</code>；动作由代码里的真值表策略决定，可测试、可审计。当前为<strong>本地离线实现</strong>（<code>POST /api/engine/judge</code>），不调用外部模型、不需要 Key。
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+              <button className="btn primary sm" onClick={runJudge} disabled={judgeLoading} data-testid="engine-judge-run">
+                <Play size={13} /> {judgeLoading ? '判断中…' : '运行示例评审'}
+              </button>
+              <span className="context-chip">docs_concise · noul</span>
+              <span className="context-chip">architecture_clarity · score</span>
+              <span className="context-chip">next_improvement · choice</span>
+            </div>
+            {judgeError && <div style={{ color: '#b91c1c', fontSize: 12 }}>{judgeError}</div>}
+            {judgeResult && (
+              <div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                  {Object.entries(judgeResult.answers).map(([key, a]) => (
+                    <div key={key} className="engine-delivery-card" data-testid={`engine-judge-${key}`}>
+                      <strong>{key}</strong>
+                      <p>
+                        {a.type === 'noul' && `noul = ${Number(a.noul ?? 0).toFixed(2)}（${(a.noul ?? 0) >= 0.5 ? '是' : '否'}）`}
+                        {a.type === 'score' && `score = ${a.score} / 2`}
+                        {a.type === 'choice' && `choice = ${a.choice}`}
+                      </p>
+                      <span className="context-chip">置信度 {Number(a.confidence ?? 0).toFixed(2)} · {a.type}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="engine-code-foot" style={{ marginTop: 10 }}>
+                  <span><ShieldCheck size={13} /> {judgeResult.engine.mode} · 外部模型未调用</span>
+                  <span><Code2 size={13} /> 策略在代码：docs_concise ≥ 0.5 → 保持精简；next = security_and_auth → 生产开启登录/HTTPS</span>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </main>

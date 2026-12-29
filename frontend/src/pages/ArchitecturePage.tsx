@@ -106,6 +106,16 @@ export default function ArchitecturePage() {
       </Layer>
       <div className="arch-arrow">▼</div>
 
+      <Layer title="③+ 结构化判断层（Jev 架构启发 · 本地离线）" icon={Sparkles}>
+        <div className="arch-boxes">
+          <Box t="State 证据" d="只放判断需要的材料：文档结构、代码特征、验证结果与边界；状态是证据，不是结论" />
+          <Box t="Questions 类型化问题" d="每个问题写清指令：Noul 是非概率、Score 有序档位、Choice 有限选项；问题 ID 不参与推理" />
+          <Box t="Answers 概率与置信度" d="返回 noul / score / choice 与概率、置信度、trace；不生成自由文本" accent />
+          <Box t="决策在代码" d="判断只作为输入；动作由代码里的真值表/策略决定，可测试、可审计、可人工复核" accent />
+        </div>
+      </Layer>
+      <div className="arch-arrow">▼</div>
+
       <div className="arch-cols">
         <Layer title="④ 业务配置包（可导入/导出/快照/回滚）" icon={Boxes}>
           <div className="arch-boxes two">

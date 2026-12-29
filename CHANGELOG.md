@@ -33,6 +33,11 @@
 - 方案架构页去掉 13 个业务包长列表，改为「业务配置包 · 13 个场景（4 内置 + 9 目录插件）」概括展示；能力地图去掉 13 个业务包 chips 改为一行汇总；场景矩阵改为概括说明；顶栏「业务频道」改为「示例配置包」，ChatPage 同步为「示例配置包（后台导入）」；重新生成 `docs/screenshots/e2e/06-architecture.png`。
 - 线上 Demo 关闭国内不可达的 Wikipedia / DuckDuckGo 在线搜索源（保留 GitHub），搜索耗时从约 6.5 秒降到约 1.1 秒；docs/33 FAQ 增加对应说明。
 
+### 结构化判断层（Jev 架构启发）
+
+- 学习 Jev / TypeSafe System One 开源教程与技能文档的架构（State + Questions + Noul/Score/Choice + 判断在判断层、决策在代码），新增 `backend/app/jev_judge.py`（本地离线实现，支持 checks 证据校验与词面回退）、`GET /api/engine/judge/manifest`、`POST /api/engine/judge`、`apply_policy` 真值表策略与 5 项后端测试。
+- 后端测试：`213 passed + 1 skipped`（新增 5 项结构化判断测试）；`/#/engine` 新增「结构化判断原语（Jev 架构启发）」面板，可一键运行示例评审；方案架构页新增「③+ 结构化判断层」；`scripts/jev_review.py` 改为离线评审脚本并生成 `docs/archive/jev-review-2.14.0.md`（文档精简、架构清晰、业务无关、功能覆盖、交付准备度均通过；下一改进方向为生产安全/登录与 HTTPS）。
+
 ### 测试与验收
 
 - 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`。

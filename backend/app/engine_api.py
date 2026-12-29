@@ -42,6 +42,8 @@ def manifest() -> dict[str, Any]:
         "endpoints": [
             {"method": "GET", "path": "/api/engine/manifest", "desc": "引擎清单、输入输出契约与集成方式"},
             {"method": "POST", "path": "/api/engine/decide", "desc": "输入一句话，返回 search / refuse / empty 决策、结果与跳转链接"},
+            {"method": "GET", "path": "/api/engine/judge/manifest", "desc": "结构化判断层（Jev 架构启发）：契约、原语与决策在代码原则"},
+            {"method": "POST", "path": "/api/engine/judge", "desc": "输入 state 与 questions，返回 Noul / Score / Choice 类型化回答与置信度"},
             {"method": "GET", "path": "/api/search/multi", "desc": "多引擎并行检索与融合排序"},
             {"method": "POST", "path": "/api/search", "desc": "只读多源检索，不执行交易或写操作"},
             {"method": "POST", "path": "/mcp", "desc": "只读 MCP：zhiwen_decide / zhiwen_search / zhiwen_ask 等工具"},
@@ -81,6 +83,13 @@ def manifest() -> dict[str, Any]:
         ],
         "no_business_ui_required": True,
         "business_layer": "业务系统在上层：调用引擎 API，拿到结果与链接后自行跳转/办理；引擎不执行交易或写操作。",
+        "structured_judgment": {
+            "inspiration": "Jev / TypeSafe System One 架构：State + Questions + 原语（Noul/Score/Choice）+ 判断在模型、决策在代码（真值表）",
+            "mode": "offline-local",
+            "primitives": ["noul", "score", "choice"],
+            "principle": "判断层只给带概率/置信度的类型化判断；动作由代码里的真值表/策略决定，可测试、可审计、可人工复核。",
+            "endpoints": ["/api/engine/judge/manifest", "/api/engine/judge"],
+        },
     }
 
 

@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, delivery, documents, embed, engine, engine_api, evaluation, ingest, insights, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
+from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, delivery, documents, embed, engine, engine_api, evaluation, ingest, insights, jev_judge, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -823,6 +823,11 @@ class EngineDecideIn(BaseModel):
     include_web: bool = True
 
 
+class JudgeIn(BaseModel):
+    state: Any
+    questions: dict[str, Any]
+
+
 @app.get("/api/engine/manifest")
 def engine_manifest() -> dict:
     """Business-agnostic engine manifest: contract, endpoints and integration modes."""
@@ -838,6 +843,21 @@ def engine_decide(body: EngineDecideIn, request: Request) -> dict:
             body.query, role_id=role_id, pack_id=body.pack_id, engines=body.engines,
             limit=body.limit, include_web=body.include_web,
         )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/engine/judge/manifest")
+def engine_judge_manifest() -> dict:
+    """Structured judgment layer (Jev-inspired) contract and primitives."""
+    return jev_judge.manifest()
+
+
+@app.post("/api/engine/judge")
+def engine_judge(body: JudgeIn) -> dict:
+    """Evaluate typed questions against state; returns typed answers with confidence."""
+    try:
+        return jev_judge.evaluate(body.state, body.questions)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
