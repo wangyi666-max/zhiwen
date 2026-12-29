@@ -21,6 +21,11 @@
 - 在用户自有 InstaBox 云主机（Debian 13、4 vCPU / 8 GB、无 `/dev/kvm`，不在真机安装 SDK）部署 Android SDK / emulator / Android 14 x86_64 镜像与 AVD `zw_pixel`，并部署 2.14.0 后端 + 前端 dist 到 `/data/home/zw-android/app`（隔离数据目录）。
 - 已真实验证：模拟器启动 `sys.boot_completed=1`（TCG 约 12.8 分钟）、`adb devices` 为 `emulator-5554 device`、10.0.2.2 ping 通、后端 `/api/health` 返回 `version: 2.14.0`、Chrome Activity 可拉起；随后 Chrome 在 TCG 下反复 SIGSEGV/SIGTRAP 崩溃（`libmonochrome_64.so`，VkDevice 创建后销毁），System UI/Launcher ANR，页面无法渲染；未伪造截图，如实记录于 `docs/screenshots/android/README.md` 与 docs/32 第 6 节。
 
+### 阿里云 ECS 部署
+
+- 新增 `deploy/aliyun/`：`install.sh`（一键安装依赖、创建 venv、阿里云 PyPI 镜像、生成 `.env`、systemd 服务、Nginx 80 反代、健康检查）、`update.sh`、`backup.sh`、`healthcheck.sh`、`nginx-zhiwen.conf`；`docker-compose.yml` 升级到 2.14.0 并改为 `./data` 持久化。
+- 新增 `docs/33-阿里云ECS部署指南.md`（ECS 规格/安全组、上传与一键部署、验证、`.env` 与公开 Demo/生产模式、域名与 HTTPS、运维、Docker 备选、常见问题、部署清单）；新增 `zhiwen-2.14.0-aliyun-deploy.tar.gz` 部署包。
+
 ### 测试与验收
 
 - 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`。

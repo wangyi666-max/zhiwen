@@ -35,6 +35,7 @@
 | 30 | [引擎与业务解耦](30-引擎与业务解耦.md) | 2.12.0 重新对照老师与工程师对话：引擎只做检索/路由/决策，业务系统在上层；`/api/engine/decide`、`/api/engine/manifest`、`/#/engine`、MCP `zhiwen_decide`、交付包 `06-企业级决策引擎.md`、ADR-033 |
 | 31 | [企业级设计系统与 2.13.0 视觉升级](31-企业级设计系统与2.13.0视觉升级.md) | 2.13.0 墨蓝·决策中枢（Ink Navy Decision OS）：深墨蓝 chrome + 浅色工作区 + 电光蓝/青色信号色；`design-system.css`、`CommandPalette`、搜索/引擎/交付/更多/问数/后台/集成页统一改造；措辞正式化；ADR-034 |
 | 32 | [2.14.0 双端体验升级与 Android 模拟器验证](32-2.14.0双端体验升级与Android模拟器验证.md) | 2.14.0 双端升级：搜索高亮、引擎接入代码（cURL/JavaScript/Python/MCP）、手机后台原生下拉、命令面板图标、sticky 搜索、触控细节；真实 Android 模拟器（InstaBox 云主机 TCG）验证与 Chrome 崩溃的真实边界；ADR-035 |
+| 33 | [阿里云 ECS 部署指南](33-阿里云ECS部署指南.md) | 2.14.0 阿里云 ECS 长期在线 Demo：一键部署包、`deploy/aliyun/install.sh`（Nginx 80 + systemd + venv + 阿里云 PyPI 镜像）、域名/HTTPS、环境变量与安全、备份/更新/健康检查、Docker 备选与常见问题 |
 
 2.8.1 增补：桌面端/移动端 UI/UX 走查（聊天首页滚动、移动端顶栏角色选择、搜索 3×3 引擎网格、热门搜索骨架、结果标签去重、API 接入窗口未配置模型提示）。2.8.2 增补：全站 UI 修复（表格样式、移动端管理后台导航、场景/架构页横向溢出、卡片标题、侧栏标签、无障碍、错误边界）、配置与运维手册、gzip/缓存/安全响应头/可配置 CORS/健康检查版本与在线搜索状态、前端请求超时；E2E 383 项全部通过。2.8.3 增补：接口契约核对（前端 108 调用/后端 132 路由无缺失）、业务连接器 SSRF 防护、在线搜索/连接器按租户隔离、`X-Request-ID`、Dockerfile/docker-compose、备份脚本、企业级交付与部署检查清单；后端 190 passed + 1 skipped、覆盖率 88%（8035/986），E2E 383 项全部通过。2.9.0 增补：文档知识库（TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传、切片、全文检索、原文高亮直达）、搜索运营中心（搜索/点击分析、零结果词、同义词、自定义外部收录、查询置顶、收录索引管理）、搜索直达增强（q/kind/engine 深链、复制链接、最近搜索、点击追踪）；后台 16 → 18 模块；后端 199 passed + 1 skipped、覆盖率 88%（8640/1030），E2E 417 项全部通过，截图 47 张。
 
@@ -52,3 +53,5 @@
 
 
 2.14.0 增补：双端 App 级体验——搜索首页“演示导览 · 5 步看懂智问”弹窗与搜索结果页“用这句话问数”；搜索标题/摘要查询词高亮 `mark.zw-hl`；决策引擎 `/#/engine` 接入代码 4 tab（cURL / JavaScript / Python / MCP）+ 复制 Toast；管理后台手机端原生 select（3 optgroup × 18 模块）替代侧栏，桌面保留 18 项侧栏；手机命令面板触发按钮改为 icon 并自动聚焦；手机结果页搜索框 sticky、结果卡操作按钮在视口内、问数提示精简；触控/overscroll/hover 细节；PWA shortcut 新增决策引擎、缓存 `zhiwen-v2.14.0`；后端 `208 passed + 1 skipped`、E2E `501 passed / 0 failed / 0 skipped`、真人验收 Chrome/Edge 均 `219 passed / 0 failed / 0 skipped`；真实 Android 模拟器启动/网络/后端验证与 Chrome TCG 崩溃边界详见 [32-2.14.0双端体验升级与Android模拟器验证](32-2.14.0双端体验升级与Android模拟器验证.md) 与 ADR-035。
+
+2.14.0 增补：阿里云 ECS 一键部署——新增 `deploy/aliyun/`（`install.sh`、`update.sh`、`backup.sh`、`healthcheck.sh`、`nginx-zhiwen.conf`）与 [33-阿里云ECS部署指南](33-阿里云ECS部署指南.md)；发布 `zhiwen-2.14.0-aliyun-deploy.tar.gz` 部署包，支持 Nginx 80 + systemd + Python venv（阿里云 PyPI 镜像）或 Docker Compose 两种方式。

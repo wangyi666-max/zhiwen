@@ -1,26 +1,25 @@
 services:
   zhiwen:
     build: .
-    image: zhiwen:2.8.3
+    image: zhiwen:2.14.0
     ports:
-      - "8000:8000"
+      - "${ZHIWEN_PORT:-8000}:8000"
     environment:
       ZHIWEN_DATA_DIR: /app/data
       ZHIWEN_PUBLIC_URL: ${ZHIWEN_PUBLIC_URL:-http://127.0.0.1:8000}
       ZHIWEN_ONLINE_SEARCH: ${ZHIWEN_ONLINE_SEARCH:-1}
       ZHIWEN_CORS_ORIGINS: ${ZHIWEN_CORS_ORIGINS:-*}
+      ZHIWEN_AUTH_REQUIRED: ${ZHIWEN_AUTH_REQUIRED:-0}
+      ZHIWEN_AUTH_SECRET: ${ZHIWEN_AUTH_SECRET:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_API_KEY: ${LLM_API_KEY:-}
     volumes:
-      - zhiwen_data:/app/data
+      - ./data:/app/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
-
-volumes:
-  zhiwen_data:
+      start_period: 30s
