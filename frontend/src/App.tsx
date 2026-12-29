@@ -470,6 +470,7 @@ export default function App() {
             onOpenResult={openSearchResult}
             onOpenScenario={openScenario}
             onNavigate={navigate}
+            onAsk={(q) => { setPendingAsk(q); navigate('/chat'); }}
             llmReady={llmReady}
           />
         )}

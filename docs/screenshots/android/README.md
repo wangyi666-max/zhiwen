@@ -29,6 +29,6 @@
 
 ## 已替代完成的验证
 
-- 同一 2.14.0 构建产物在本机真实 Chrome 与 Edge 的 390×844 移动视口通过 `scripts/human_acceptance.py` **213 passed / 0 failed / 0 skipped**（含 axe 无 serious/critical、无横向溢出、命令面板图标触发、手机搜索结果高亮/sticky/操作按钮、手机后台下拉、手机引擎代码块），并完成 `scripts/e2e_verify.py` 全链路浏览器验证。
+- 同一 2.14.0 构建产物在本机真实 Chrome 与 Edge 的 390×844 移动视口通过 `scripts/human_acceptance.py` **219 passed / 0 failed / 0 skipped**（含 axe 无 serious/critical、无横向溢出、命令面板图标触发、手机搜索结果高亮/sticky/操作按钮、手机后台下拉、手机引擎代码块），并完成 `scripts/e2e_verify.py` 全链路浏览器验证。
 - 详见 [docs/32-2.14.0双端体验升级与Android模拟器验证.md](../../32-2.14.0双端体验升级与Android模拟器验证.md) 第 6 节。
 - 待补做：在带 `/dev/kvm` 的 Android 模拟器或真实 Android 手机上完成页面渲染截图、PWA 安装与真机性能走查。

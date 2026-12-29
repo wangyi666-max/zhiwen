@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, BarChart3, BookOpen, Building2, ChevronDown, ChevronUp, ClipboardCheck, Clock, Code2, Compass, Cpu, Database, ExternalLink, Factory,
   FileText, Globe, GraduationCap, HeartPulse, HelpCircle, Home, Landmark, Layers, Leaf, Link2, MapPin, MessageSquareText, Pin, Plug,
-  Rocket, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Truck, Utensils, Wrench, X, Zap,
+  Play, Rocket, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Truck, Utensils, Wrench, X, Zap,
 } from 'lucide-react';
 import { api } from '../api';
-import { toast } from '../components/ui';
+import { Modal, toast } from '../components/ui';
 import SearchTopbar from '../components/SearchTopbar';
 import MobileTabbar from '../components/MobileTabbar';
 import VoiceButton from '../components/VoiceButton';
@@ -166,6 +166,7 @@ export default function SearchPage({
   onOpenResult,
   onOpenScenario,
   onNavigate,
+  onAsk,
   llmReady,
 }: {
   roleId: string;
@@ -174,6 +175,7 @@ export default function SearchPage({
   onOpenResult: (item: CatalogResult) => void;
   onOpenScenario: (packId: string, question?: string) => void;
   onNavigate: (path: string) => void;
+  onAsk?: (q: string) => void;
   llmReady?: boolean;
 }) {
   const initial = useMemo(readHashState, []);
@@ -195,6 +197,7 @@ export default function SearchPage({
   const [error, setError] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(() => localStorage.getItem('zw_onboarding_dismissed') !== '1');
+  const [showTour, setShowTour] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceInterim, setVoiceInterim] = useState('');
   const [suggestIndex, setSuggestIndex] = useState(-1);
@@ -449,6 +452,14 @@ export default function SearchPage({
     </div>
   );
 
+  const tourSteps = [
+    { title: '通用搜索', desc: '输入一句话，9 大引擎并行召回指标、档案、文档、接口与互联网。', action: '去搜索', go: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); inputRef.current?.focus(); } },
+    { title: '结果直达', desc: '查询词高亮，结果带直达链接；点一下去档案、问数、原文或外链。', action: '看结果', go: () => { setQuery('西安市第一医院'); submit('西安市第一医院'); } },
+    { title: '智能问数', desc: '一句话查指标、看图表、得结论；支持多轮追问、归因分析与导出。', action: '去问数', go: () => onNavigate('/chat') },
+    { title: '企业级决策引擎', desc: 'REST /api/engine/decide 与只读 MCP；cURL / JavaScript / Python / MCP 接入代码一键复制。', action: '去引擎', go: () => onNavigate('/engine') },
+    { title: '企业级交付', desc: '五步法、验收清单、真人验收脚本与一键交付包，项目式交付可验收。', action: '去交付', go: () => onNavigate('/delivery') },
+  ];
+
   return (
     <div className="search-page">
       <SearchTopbar
@@ -476,6 +487,7 @@ export default function SearchPage({
                   <button key={q} className="hot-chip" onClick={() => { setQuery(q); submit(q); }}>{q}</button>
                 )) : [0, 1, 2, 3, 4].map((i) => <span key={i} className="hot-chip hot-skeleton" aria-hidden="true" />)}
               </div>
+              <button className="search-tour-btn" onClick={() => setShowTour(true)} data-testid="demo-tour-open"><Play size={12} /> 演示导览 · 5 步看懂智问</button>
               {recent.length > 0 && (
                 <div className="search-hot search-recent">
                   <span className="hot-label"><Clock size={12} /> 最近搜索</span>
@@ -660,6 +672,7 @@ export default function SearchPage({
                 <span className="muted"> 共 {total} 条 · {tookMs} ms</span>
               </div>
               <div className="search-result-head-actions">
+                <button className="btn sm" onClick={() => (onAsk ? onAsk(submitted) : onNavigate('/chat'))} data-testid="search-ask-btn"><MessageSquareText size={13} /> 用这句话问数</button>
                 <button className="btn sm ghost" onClick={copySearchLink}><Link2 size={13} /> 复制搜索链接</button>
                 <button className="btn sm ghost" onClick={reset}>返回首页</button>
               </div>
@@ -729,6 +742,19 @@ export default function SearchPage({
           </section>
         )}
       </main>
+      {showTour && (
+        <Modal title="演示导览 · 5 步看懂智问" onClose={() => setShowTour(false)} wide>
+          <div className="demo-tour" data-testid="demo-tour">
+            {tourSteps.map((step, i) => (
+              <div className="demo-tour-step" key={step.title}>
+                <span className="demo-tour-num">{String(i + 1).padStart(2, '0')}</span>
+                <div className="demo-tour-body"><strong>{step.title}</strong><p>{step.desc}</p></div>
+                <button className="btn sm" onClick={() => { setShowTour(false); step.go(); }}>{step.action} <ArrowRight size={13} /></button>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
       <MobileTabbar active="search" onNavigate={onNavigate} />
     </div>
   );

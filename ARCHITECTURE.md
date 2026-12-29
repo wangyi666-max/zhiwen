@@ -427,7 +427,8 @@ zhiwen/
 
 - **电脑端**：搜索标题/摘要查询词高亮 `mark.zw-hl`（正则转义）；`/#/engine` 接入代码区（cURL / JavaScript / Python / MCP + 复制 Toast + foot 说明）；桌面后台保留 `.subnav` 18 模块；侧栏显示版本号。
 - **手机端（390×844）**：命令面板触发按钮改为 icon 按钮并自动聚焦/ Esc 关闭；结果页 `.search-results-search` sticky；结果卡操作按钮在视口内；后台 `.admin-mobile-picker` 原生 select（3 optgroup × 18 模块）替代 `.subnav`；问数提示精简；触控/overscroll/hover 细节。
+- **演示连贯性**：搜索首页“演示导览 · 5 步看懂智问”弹窗（搜索 → 结果 → 问数 → 决策引擎 → 交付一键跳转）；搜索结果页“用这句话问数”直达问数并自动提问（`SearchPage.onAsk`）。
 - **PWA/版本**：manifest shortcut 新增决策引擎；SW 缓存 `zhiwen-v2.14.0`；`APP_VERSION = 2.14.0`；交付包与 `06-企业级决策引擎.md` 同步 2.14.0。
-- **验收**：前端 `pnpm build` 通过（JS 1,512.43 kB / CSS 136.08 kB）；后端 `208 passed + 1 skipped`、覆盖率 88%（8777/1034）；E2E `497 passed / 0 failed / 0 skipped`；真人验收 Chrome 与 Edge 均 `213 passed / 0 failed / 0 skipped`。
+- **验收**：前端 `pnpm build` 通过（JS 1,512.43 kB / CSS 136.08 kB）；后端 `208 passed + 1 skipped`、覆盖率 88%（8777/1034）；E2E `501 passed / 0 failed / 0 skipped`；真人验收 Chrome 与 Edge 均 `219 passed / 0 failed / 0 skipped`。
 - **真实 Android 模拟器**：用户自有 InstaBox 云主机（Debian 13、无 KVM TCG）；Android 14 x86_64 AVD `zw_pixel` 启动成功（`sys.boot_completed=1`）、10.0.2.2 可达、后端 health 返回 2.14.0、Chrome Activity 可拉起；TCG 下 Chrome SIGSEGV/SIGTRAP 崩溃导致应用页面无法渲染，未伪造截图，边界见 `docs/screenshots/android/README.md`。
 - **详见**：[docs/32-2.14.0双端体验升级与Android模拟器验证.md](docs/32-2.14.0双端体验升级与Android模拟器验证.md) 与 ADR-035。

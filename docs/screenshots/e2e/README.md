@@ -406,4 +406,10 @@ API 接入窗口 `/#/apis`：在线搜索 7 个提供方（3/7 就绪）、大�
 
 ## 2.14.0 说明
 
-2.14.0 新增 E2E 截图 `60-engine-snippets.png`、`61-admin-desktop.png`、`62-mobile-search-results.png`、`63-mobile-engine.png`、`64-mobile-admin.png`，E2E 截图共 64 张；2.14.0 E2E 共 497 项全部通过。真人验收截图新增 `human-15-engine-snippets.png`、`human-16-mobile-search-results.png`、`human-17-mobile-admin.png`、`human-18-mobile-engine.png`，共 18 张；Chrome 与 Edge 均 213 passed / 0 failed / 0 skipped。另见 `docs/screenshots/android/README.md`（真实 Android 模拟器实测记录与 Chrome TCG 崩溃边界）。
+2.14.0 新增 E2E 截图 `60-engine-snippets.png`、`61-admin-desktop.png`、`62-mobile-search-results.png`、`63-mobile-engine.png`、`64-mobile-admin.png`，E2E 截图共 65 张；2.14.0 E2E 共 501 项全部通过。真人验收截图新增 `human-15-engine-snippets.png`、`human-16-mobile-search-results.png`、`human-17-mobile-admin.png`、`human-18-mobile-engine.png`，共 20 张；Chrome 与 Edge 均 219 passed / 0 failed / 0 skipped。另见 `docs/screenshots/android/README.md`（真实 Android 模拟器实测记录与 Chrome TCG 崩溃边界）。
+
+## 65-demo-tour
+
+2.14.0 演示导览弹窗：5 步看懂智问（通用搜索 → 结果直达 → 智能问数 → 决策引擎 → 交付中心），点击“去引擎”跳转决策引擎。
+
+![65-demo-tour](65-demo-tour.png)
