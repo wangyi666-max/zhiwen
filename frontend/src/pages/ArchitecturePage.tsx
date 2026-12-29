@@ -123,12 +123,9 @@ export default function ArchitecturePage() {
         </Layer>
         <Layer title="⑤ 数据与业务系统" icon={Database}>
           <div className="arch-boxes" style={{ gridTemplateColumns: '1fr' }}>
-            {(caps?.packs || []).map((p) => (
-              <Box key={p.id} t={`${p.name}（${p.id}）`} d={p.description || `${p.metrics ?? 0} 指标 · ${p.dimensions ?? 0} 维度 · ${p.apis ?? 0} 业务 API`} accent={p.active} />
-            ))}
-            {!caps && <Box t="业务配置包 / 插件" d="交通、零售、设备维保、政务热线四个内置包 + plugins/ 目录插件（能源园区）+ 后台安装插件 + CSV/JSON 数据接入自动建模" />}
-            <Box t="业务系统 API" d="车辆定位/档案、门店客流/档案、设备状态/档案、工单进度/部门值班（演示为 mock://，可切换真实 HTTP）" />
-            <Box t="LLM 网关（可选）" d="OpenAI 兼容接口：DeepSeek / Qwen / GPT / vLLM / Ollama；未配置或失败时自动回退本地引擎" />
+            <Box t={`业务配置包 · ${(caps?.packs || []).length || 13} 个场景`} d={`4 个内置业务包 + 9 个目录插件，可按需导入/切换；当前示例：${pack.name || '通用引擎'}。业务差异全部来自配置包，不改引擎代码。`} accent />
+            <Box t="业务系统 API" d="只读业务 API 连接器（车辆/门店/设备/工单等演示为 mock://，可切换真实 HTTP）；结果通过深链交给上层业务系统" />
+            <Box t="LLM 网关（可选）" d="OpenAI 兼容接口：DeepSeek / Qwen / GPT / vLLM / Ollama；未配置或失败时自动回退本地确定性引擎" />
             <Box t="JimuReport 集成" d="报表/大屏呈现层：问数结果可导出为积木数据集配置，通过 iframe/链接嵌入积木报表与仪表盘" />
           </div>
         </Layer>
@@ -175,29 +172,17 @@ export default function ArchitecturePage() {
                 <span key={k} className="context-chip">{k} {v ?? 0}</span>
               ))}
             </div>
-            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>已加载业务包：</span>
-              {caps.packs.map((p) => (
-                <span key={p.id} className={`context-chip ${p.active ? 'active' : ''}`}>{p.name}{p.active ? '（当前）' : ''}{typeof p.metrics === 'number' ? ` · ${p.metrics} 指标` : ''}</span>
-              ))}
+            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
+              已加载业务包：{caps.packs.length} 个场景（内置 4 个 + 目录插件 9 个），可按需导入/切换；当前示例：{pack.name}。
             </div>
           </>
         )}
       </div>
 
       <div className="card card-pad">
-        <div className="card-title"><Boxes size={15} /> 场景矩阵 · {scenarios.length} 个业务场景 <span className="sub">内置 4 个 + 目录插件 9 个；每个场景自带指标、维度、术语、实体、API、FAQ、角色、子模块与闭卷基准</span></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
-          {scenarios.map((s) => (
-            <div key={s.id} className="arch-box" style={{ borderColor: s.pack_id === pack.id ? '#2563eb' : undefined }}>
-              <div className="t" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                <span>{s.name}</span>
-                <span className={`tag ${s.source === 'builtin' ? 'gray' : 'cyan'}`}>{s.source === 'builtin' ? '内置' : '目录插件'}</span>
-              </div>
-              <div className="d">{s.category} · {s.metrics} 指标 · {s.dimensions} 维度 · {s.submodules.length} 子模块 · 基准 {s.last_eval ? `${s.last_eval.passed}/${s.last_eval.total}` : `${s.benchmark_total} 题`}</div>
-            </div>
-          ))}
-          {!scenarios.length && <span className="small muted">加载中…</span>}
+        <div className="card-title"><Boxes size={15} /> 场景矩阵 · {scenarios.length || 13} 个业务场景 <span className="sub">内置 4 个 + 目录插件 9 个；每个场景自带指标、维度、术语、实体、API、FAQ、角色、子模块与闭卷基准</span></div>
+        <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.8 }}>
+          内置：交通监管、零售经营、设备维保、政务服务热线；目录插件：能源园区、医疗门诊、教育校园、文旅景区、农业种植、物流配送、社区物业、餐饮连锁、直播电商。业务场景可按需导入/切换，当前示例为「{pack.name || '通用引擎'}」；完整清单与示例问题见「场景中心」。
         </div>
       </div>
 

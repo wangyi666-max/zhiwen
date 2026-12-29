@@ -193,6 +193,7 @@ curl http://127.0.0.1:8000/api/health
 |---|---|
 | 浏览器打不开 `http://公网IP` | 检查阿里云安全组入方向是否放行 80/443；ECS 内 `curl http://127.0.0.1/api/health` 是否正常；`systemctl status nginx zhiwen` |
 | 502 Bad Gateway | 后端未启动：`journalctl -u zhiwen -n 80 --no-pager`，常见为依赖未装完或端口被占用 |
+| 搜索很慢（约 6 秒） | 国内 ECS 访问 Wikipedia / DuckDuckGo 超时；在管理后台「API 接入」或 `PUT /api/connections/online/wikipedia`、`/duckduckgo` 设置 `{"enabled": false}`，保留 GitHub 或配置国内搜索 API，搜索可降到约 1 秒 |
 | pip 安装慢/失败 | 脚本已用阿里云镜像；可手动 `source backend/.venv/bin/activate && pip install -r backend/requirements.txt -i https://mirrors.aliyun.com/pypi/simple/` |
 | 80 端口被占用 | 停掉占用服务，或 `sudo bash deploy/aliyun/install.sh --port 8000 --no-nginx` 并放行 8000 |
 | 首次打开很慢/空白 | 首次启动生成演示库需要 10–30 秒，稍等刷新；`curl http://127.0.0.1:8000/api/health` 确认就绪 |

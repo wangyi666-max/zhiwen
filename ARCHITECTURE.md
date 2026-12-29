@@ -188,7 +188,7 @@ flowchart LR
 - **数据接入**：管理后台 → 数据接入，上传 CSV/JSON 自动生成指标、维度、实体、子模块与配置包，可继续编辑。
 - **安全边界**：声明式安装不执行代码；`entry` Python 入口仅支持本地 `plugins/` 目录；声明式 API SQL 走 SQL 护栏；路径不得越出插件目录。
 
-详见 [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)。
+详见 [docs/archive/19-插件化与通用接入.md](docs/archive/19-插件化与通用接入.md)。
 
 ---
 
@@ -284,18 +284,18 @@ zhiwen/
 
 ## 12. 相关文档
 
-- [docs/18-系统全景与汇报指南.md](docs/18-系统全景与汇报指南.md)：当前效果、完成度、缺口清单、汇报脚本与 Q&A
-- [docs/17-功能全景、模块化与全链路验收.md](docs/17-功能全景、模块化与全链路验收.md)：功能全景与验收证据
+- [docs/archive/18-系统全景与汇报指南.md](docs/archive/18-系统全景与汇报指南.md)：当前效果、完成度、缺口清单、汇报脚本与 Q&A
+- [docs/archive/17-功能全景、模块化与全链路验收.md](docs/archive/17-功能全景、模块化与全链路验收.md)：功能全景与验收证据
 - [docs/04-总体架构设计.md](docs/04-总体架构设计.md)：更详细的分层架构与部署设计
-- [docs/06-管理后台与业务配置包规范.md](docs/06-管理后台与业务配置包规范.md)：配置包 JSON 规范与编写指南
-- [docs/07-数据模型与API设计.md](docs/07-数据模型与API设计.md)：数据模型与 REST API 清单
-- [docs/09-评测与验收方案.md](docs/09-评测与验收方案.md)：基准、E2E 与现场闭卷评测流程
-- [docs/19-插件化与通用接入.md](docs/19-插件化与通用接入.md)：插件清单、目录插件、通用子模块与数据接入
-- [docs/20-同行竞品深研与能力对标.md](docs/20-同行竞品深研与能力对标.md)：同行竞品研究、能力对标与后续路线
-- [docs/21-通用搜索与收录跳转.md](docs/21-通用搜索与收录跳转.md)：通用搜索首页、4,337 条基础收录 + 文档知识库与结果直达链接
-- [docs/26-文档知识库与搜索运营.md](docs/26-文档知识库与搜索运营.md)：文档上传/切片/全文检索/原文高亮、搜索分析/零结果词/同义词/自定义收录/置顶/索引管理
-- [docs/22-多引擎检索架构.md](docs/22-多引擎检索架构.md)：9 个可插拔检索引擎、融合排序、`/#/engines` 架构页与 36 个外部来源
-- [docs/23-在线搜索与API接入.md](docs/23-在线搜索与API接入.md)：7 个在线搜索提供方、`/#/apis` API 接入窗口、业务系统 API 连接器与外部窗口/iframe/OpenAPI/MCP/嵌入 SDK
+- [docs/archive/06-管理后台与业务配置包规范.md](docs/archive/06-管理后台与业务配置包规范.md)：配置包 JSON 规范与编写指南
+- [docs/archive/07-数据模型与API设计.md](docs/archive/07-数据模型与API设计.md)：数据模型与 REST API 清单
+- [docs/archive/09-评测与验收方案.md](docs/archive/09-评测与验收方案.md)：基准、E2E 与现场闭卷评测流程
+- [docs/archive/19-插件化与通用接入.md](docs/archive/19-插件化与通用接入.md)：插件清单、目录插件、通用子模块与数据接入
+- [docs/archive/20-同行竞品深研与能力对标.md](docs/archive/20-同行竞品深研与能力对标.md)：同行竞品研究、能力对标与后续路线
+- [docs/archive/21-通用搜索与收录跳转.md](docs/archive/21-通用搜索与收录跳转.md)：通用搜索首页、4,337 条基础收录 + 文档知识库与结果直达链接
+- [docs/archive/26-文档知识库与搜索运营.md](docs/archive/26-文档知识库与搜索运营.md)：文档上传/切片/全文检索/原文高亮、搜索分析/零结果词/同义词/自定义收录/置顶/索引管理
+- [docs/archive/22-多引擎检索架构.md](docs/archive/22-多引擎检索架构.md)：9 个可插拔检索引擎、融合排序、`/#/engines` 架构页与 36 个外部来源
+- [docs/archive/23-在线搜索与API接入.md](docs/archive/23-在线搜索与API接入.md)：7 个在线搜索提供方、`/#/apis` API 接入窗口、业务系统 API 连接器与外部窗口/iframe/OpenAPI/MCP/嵌入 SDK
 
 
 ---
@@ -357,7 +357,7 @@ zhiwen/
 - **SSRF 防护**：`connections.py` 默认拦截 localhost、RFC1918、链路本地、CGNAT、IPv6 回环/ULA 等地址；重定向逐跳校验；`ZHIWEN_CONNECTOR_ALLOW_PRIVATE` / `ZHIWEN_CONNECTOR_ALLOW_HOSTS` 显式放行。
 - **多租户**：在线搜索提供方配置/开关、业务 API 连接器按租户隔离存储（`tenant:<id>:<key>`），默认租户兼容全局键。
 - **可观测性**：`X-Request-ID` 响应头（透传或自动生成）。
-- **部署与备份**：新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`scripts/backup_data.py`、`docs/25-企业级交付与部署检查清单.md`。
+- **部署与备份**：新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`scripts/backup_data.py`、`docs/archive/25-企业级交付与部署检查清单.md`。
 - **验收**：后端 190 passed + 1 skipped、覆盖率 88%（8035/986）；E2E 383 项全部通过；前端 `pnpm build` 通过；`docker compose config` 校验通过。
 
 ---
@@ -381,7 +381,7 @@ zhiwen/
 - **手机 / 电脑**：移动端底部 5 项导航（搜索/问数/文档/交付/更多）；桌面侧栏收敛为 5 项；PWA manifest + service worker + 192/512/180 图标；顶栏与更多页提供安装入口。
 - **更多功能页**：`/#/more` 分组收纳 20 个高级入口（搜索与知识 / 管理与运营 / 集成与交付）。
 - **交付中心**：`backend/app/delivery.py` + `/#/delivery`；`GET /api/delivery/overview` 返回五步法、阶段负责人、交付物、验收清单、演示脚本；`GET /api/delivery/package` 返回 zip（项目计划、验收清单、演示脚本、上线检查、配置包、manifest），不包含密钥。
-- **研究来源**：外部收录新增 Glean、Algolia Voice、夸克、钉钉 AI 搜问、飞书知识问答、SIGIR 2026、ACM TOIS、CHI 2026；详见 [docs/28-同行系统与顶刊研究2026.md](docs/28-同行系统与顶刊研究2026.md)。
+- **研究来源**：外部收录新增 Glean、Algolia Voice、夸克、钉钉 AI 搜问、飞书知识问答、SIGIR 2026、ACM TOIS、CHI 2026；详见 [docs/archive/28-同行系统与顶刊研究2026.md](docs/archive/28-同行系统与顶刊研究2026.md)。
 
 ---
 
@@ -392,7 +392,7 @@ zhiwen/
 - **无障碍**：`ui.tsx` 的 `Field` 用 `useId + cloneElement` 关联标签；`Modal` 增加初始聚焦/Tab 焦点陷阱/Esc/归还焦点；图标按钮补 `aria-label`；品牌按钮移除冲突 `aria-label`；低对比度颜色加深；`.page` 可聚焦并加 `role=main`；移动端触控尺寸提升。
 - **交付中心**：`delivery.py` 增加 `HUMAN_CHECKS`（11 项）与 `05-真人验收脚本.md`；`/api/delivery/overview` 返回 `human_checks`；交付包 manifest 文件数 6 → 7。
 - **外部收录**：44 → 52（Onyx、Perplexity Enterprise、Elastic 企业 AI 搜索、Microsoft Copilot Search、RAGAS、TREC RAG 2026、MTEB、WCAG 2.2）。
-- **验收**：后端 `202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；E2E `448 passed / 0 failed / 0 skipped`；真人验收 **165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI `GitHub Actions 后端/前端/真人验收均绿色`；详见 [docs/29-真人验收与2.11.0全方面升级.md](docs/29-真人验收与2.11.0全方面升级.md)。
+- **验收**：后端 `202 passed + 1 skipped，覆盖率 88%（8708 statements / 1029 missed）`；E2E `448 passed / 0 failed / 0 skipped`；真人验收 **165 passed / 0 failed / 0 skipped**；前端 `pnpm build` 通过；CI `GitHub Actions 后端/前端/真人验收均绿色`；详见 [docs/archive/29-真人验收与2.11.0全方面升级.md](docs/archive/29-真人验收与2.11.0全方面升级.md)。
 
 
 ---
@@ -405,7 +405,7 @@ zhiwen/
 - **MCP**：`/mcp` 新增只读工具 `zhiwen_decide`；`SERVER_INFO.version` 跟随 `APP_VERSION`。
 - **交付中心**：`delivery.py` 新增 `ENGINE_DELIVERY` 区块与 `06-企业级决策引擎.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
 - **边界**：交易/写操作继续拒答；业务办理留在上层；演示业务包保留但为可选项；真实企业业务系统联调仍待试点环境。
-- **详见**：[docs/30-引擎与业务解耦.md](docs/30-引擎与业务解耦.md)。
+- **详见**：[docs/archive/30-引擎与业务解耦.md](docs/archive/30-引擎与业务解耦.md)。
 
 ---
 
@@ -418,7 +418,7 @@ zhiwen/
 - **PWA 与品牌**：`index.html` theme-color `#0b1628`；`manifest.webmanifest` 名称/描述/背景色 `#f4f7fb`/主题色 `#0b1628`；`sw.js` 缓存 `zhiwen-v2.13.0`；内联品牌色 `#1a73e8` → `#2563eb`。
 - **措辞正式化**：统一“企业级决策引擎 / 企业级项目交付 / 在线调试台 / 企业级交付文档”；交付包 `06-企业级决策引擎.md`；移除“子交付/只交决策引擎/只交付决策引擎/引擎独立交付”等口语。
 - **响应式与无障碍**：`design-system.css` 末尾恢复 980/860/640 断点；≤860 侧栏 64px 图标栏；≤640 隐藏侧栏、显示底部导航、hero 缩小、卡片单列；文字对比度 ≥ 4.5、焦点可见、命令面板键盘可用、axe 无 serious/critical。
-- **详见**：[docs/31-企业级设计系统与2.13.0视觉升级.md](docs/31-企业级设计系统与2.13.0视觉升级.md) 与 [docs/12-关键决策记录ADR与方案争论.md](docs/12-关键决策记录ADR与方案争论.md)（ADR-034）。
+- **详见**：[docs/archive/31-企业级设计系统与2.13.0视觉升级.md](docs/archive/31-企业级设计系统与2.13.0视觉升级.md) 与 [docs/archive/12-关键决策记录ADR与方案争论.md](docs/archive/12-关键决策记录ADR与方案争论.md)（ADR-034）。
 
 
 ---

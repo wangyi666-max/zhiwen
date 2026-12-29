@@ -59,7 +59,7 @@ export default function JimuReportPage() {
             </table>
           </div>
           <p className="small muted" style={{ marginTop: 12 }}>
-            本地验收可使用 <span className="mono">scripts/mock_jimu_report.py</span> 启动模拟报表服务，验证并排 iframe、深链与跨域加载；真实 JimuReport 部署步骤见 docs/02-JimuReport蒸馏与集成方案.md。
+            本地验收可使用 <span className="mono">scripts/mock_jimu_report.py</span> 启动模拟报表服务，验证并排 iframe、深链与跨域加载；真实 JimuReport 部署步骤见 docs/archive/02-JimuReport蒸馏与集成方案.md。
           </p>
         </div>
       )}

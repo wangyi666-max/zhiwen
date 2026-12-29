@@ -580,7 +580,7 @@ export default function App() {
             <button className="command-trigger" onClick={() => window.dispatchEvent(new Event('zw:open-command-palette'))} title="快速导航（Ctrl/Cmd + K）" data-testid="command-trigger">
               <Command size={14} /><span>快速导航</span><kbd>⌘K</kbd>
             </button>
-            <span className="pack-label">业务频道</span>
+            <span className="pack-label">示例配置包</span>
             <select className="pack-select" value={activePackId} onChange={(e) => switchPack(e.target.value)} title="切换业务配置包（换包即换业务）" aria-label="切换业务配置包">
               {packs.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>

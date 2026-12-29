@@ -420,7 +420,7 @@ export default function ChatPage({
                 )}
                 {Array.isArray(packs) && packs.length > 1 && (
                   <div className="system-direct">
-                    <div className="system-direct-title"><Layers size={13} /> 业务频道（后台导入的业务包）</div>
+                    <div className="system-direct-title"><Layers size={13} /> 示例配置包（后台导入）</div>
                     <div className="channel-grid">
                       {packs.map((p: any) => (
                         <button

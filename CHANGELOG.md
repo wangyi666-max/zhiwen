@@ -27,6 +27,12 @@
 - 新增 `docs/33-阿里云ECS部署指南.md`（ECS 规格/安全组、上传与一键部署、验证、`.env` 与公开 Demo/生产模式、域名与 HTTPS、运维、Docker 备选、常见问题、部署清单）；新增 `zhiwen-2.14.0-aliyun-deploy.tar.gz` 部署包（0.92 MB，129 entries，无 DB/密钥）。
 - 部署包本地冒烟：解压后启动，`/api/health` = `ok 2.14.0`、`/api/search/multi` total 21、`/api/engine/decide` decision `search` results 20、首页标题正常；`deploy/aliyun/healthcheck.sh` 全部通过；`install.sh`/`healthcheck.sh` LF 换行与 `bash -n` 语法检查通过。
 
+### 文档与架构页精简
+
+- docs 从 35 篇收敛为 5 篇核心文档（00 总览概括版、04 架构概括版、24 运维、32 双端升级、33 阿里云部署）；01–23、25–31 及 00/04 详细版共 31 篇归档到 `docs/archive/`，新增 `docs/archive/README.md` 与精简 `docs/README.md`；README 版本演进折叠、阅读顺序收敛。
+- 方案架构页去掉 13 个业务包长列表，改为「业务配置包 · 13 个场景（4 内置 + 9 目录插件）」概括展示；能力地图去掉 13 个业务包 chips 改为一行汇总；场景矩阵改为概括说明；顶栏「业务频道」改为「示例配置包」，ChatPage 同步为「示例配置包（后台导入）」；重新生成 `docs/screenshots/e2e/06-architecture.png`。
+- 线上 Demo 关闭国内不可达的 Wikipedia / DuckDuckGo 在线搜索源（保留 GitHub），搜索耗时从约 6.5 秒降到约 1.1 秒；docs/33 FAQ 增加对应说明。
+
 ### 测试与验收
 
 - 后端：`208 passed + 1 skipped`，覆盖率 `88%（8777 statements / 1034 missed）`。
@@ -49,7 +55,7 @@
 - 搜索/引擎/交付/更多/问数/后台/检索引擎/API/架构/文档页统一改造；侧栏新增“管理后台”独立入口；智能问数顶栏标题改为“智能问数”。
 - PWA：`index.html` 标题/描述/theme-color `#0b1628`；`manifest.webmanifest` 名称/描述/背景色 `#f4f7fb`/主题色 `#0b1628`；`sw.js` 缓存版本 `zhiwen-v2.13.0`；内联品牌色 `#1a73e8` → `#2563eb`。
 - 措辞正式化：统一“企业级决策引擎 / 企业级项目交付 / 在线调试台 / 企业级交付文档”；交付包文件改为 `06-企业级决策引擎.md`；移除“子交付/只交决策引擎/只交付决策引擎/引擎独立交付”等口语。
-- 新增 `docs/31-企业级设计系统与2.13.0视觉升级.md` 与 ADR-034；更新 docs/00/12/14/25/27/30、README、ARCHITECTURE、docs/README、截图 README。
+- 新增 `docs/archive/31-企业级设计系统与2.13.0视觉升级.md` 与 ADR-034；更新 docs/00/12/14/25/27/30、README、ARCHITECTURE、docs/README、截图 README。
 
 ### 测试与验收
 
@@ -73,7 +79,7 @@
 - 新增只读 MCP 工具 `zhiwen_decide`；MCP 工具数 4 → 5。
 - 交付中心新增“企业级决策引擎”区块与 `06-企业级决策引擎.md`；交付包 manifest 文件数 7 → 8；`/api/delivery/overview` 返回 `engine_delivery` 与 `engine` 元信息。
 - 搜索页新增“企业级决策引擎”接入卡片；场景浏览文案明确“业务接入是可选项”；更多页新增“决策引擎”入口。
-- 新增 `docs/30-引擎与业务解耦.md` 与 ADR-033；更新 docs/00/12/14/21/25/27/28、README、ARCHITECTURE、docs/README。
+- 新增 `docs/archive/30-引擎与业务解耦.md` 与 ADR-033；更新 docs/00/12/14/21/25/27/28、README、ARCHITECTURE、docs/README。
 
 ### 测试与验收
 
@@ -115,7 +121,7 @@
 - 交付中心新增 11 项“真人验收脚本”（10 项已通过 + 1 项真实手机/真实环境待试点）；`/api/delivery/overview` 增加 `human_checks`。
 - 交付包新增 `05-真人验收脚本.md`，manifest 文件数 6 → 7；仍不包含密钥、按租户隔离。
 - 外部收录 44 → 52：Onyx、Perplexity Enterprise、Elastic 企业 AI 搜索、Microsoft Copilot Search、RAGAS、TREC RAG 2026、MTEB、WCAG 2.2。
-- 新增 `docs/29-真人验收与2.11.0全方面升级.md`；更新 docs/00/12/14/25/27/28、README、ARCHITECTURE。
+- 新增 `docs/archive/29-真人验收与2.11.0全方面升级.md`；更新 docs/00/12/14/25/27/28、README、ARCHITECTURE。
 
 ### 测试与验收
 
@@ -155,7 +161,7 @@
 
 ### 同行与顶刊研究
 
-- 新增 `docs/27-极简体验与项目式交付.md`、`docs/28-同行系统与顶刊研究2026.md`：老师与工程师对话再梳理、Glean/Algolia/夸克/钉钉/飞书/ChatBI 同行研究、ACM TOIS/SIGIR/CHI/ACL/VLDB 等顶刊顶会研究、2.10.0 差距矩阵与参考链接。
+- 新增 `docs/archive/27-极简体验与项目式交付.md`、`docs/archive/28-同行系统与顶刊研究2026.md`：老师与工程师对话再梳理、Glean/Algolia/夸克/钉钉/飞书/ChatBI 同行研究、ACM TOIS/SIGIR/CHI/ACL/VLDB 等顶刊顶会研究、2.10.0 差距矩阵与参考链接。
 - 外部收录新增 8 个研究来源：Glean Enterprise Search、Algolia Voice Search、夸克 AI 搜索、钉钉 AI 搜问、飞书知识问答、SIGIR 2026、ACM TOIS、ACM CHI 2026；外部收录 36 → 44，收录总数 4,337 → 4,345。
 
 ### 测试与验收
@@ -218,7 +224,7 @@
 
 - 新增 `Dockerfile`（多阶段构建、非 root 用户、healthcheck）、`docker-compose.yml`、`.dockerignore`；`docker compose config` 校验通过。
 - 新增 `scripts/backup_data.py`（SQLite backup API + uploads/plugins 打包，`backups/` 已忽略）。
-- 新增 `docs/25-企业级交付与部署检查清单.md`：交付范围、能力核对、部署步骤、反向代理、上线前检查、备份恢复、未验证外部项。
+- 新增 `docs/archive/25-企业级交付与部署检查清单.md`：交付范围、能力核对、部署步骤、反向代理、上线前检查、备份恢复、未验证外部项。
 - 更新 `.env.example` 与 `docs/24-配置与运维手册.md`（SSRF、租户隔离、请求 ID、部署）。
 
 ### 测试与验收
@@ -289,7 +295,7 @@
 - **业务系统 API 连接器**：新增 `backend/app/connections.py`，支持增删改查、Key 脱敏、只读 GET 测试；启用的连接自动生成 `kind=api`、`link_type=external` 收录条目并进入 `api` 引擎；写操作仍走 Action 网关。
 - **连接管理 API**：新增 `/api/connections/overview`、`PUT /api/connections/online`、`PUT /api/connections/online/{provider_id}`、`POST /api/connections/online/{provider_id}/test`、`POST /api/connections/online/test-all`、`GET/POST /api/connections/business`、`DELETE /api/connections/business/{cid}`、`POST /api/connections/business/{cid}/test`；`/api/engine/capabilities` 增加 `online_search`、`business_connections`。
 - **搜索页/架构页升级**：`SearchPage.tsx` 增加 9 张引擎卡、10 个 chips、在线搜索状态 pill、互联网类型 tab、web 结果卡（来源提供方、“打开网页”）；`EnginesPage.tsx` 增加 `web` 引擎卡、实时联网状态、提供方与试搜；`App.tsx` 增加 `/apis` 路由与侧栏“API 接入”。
-- **文档**：新增 `docs/23-在线搜索与API接入.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/14/17/18/21/22、docs/README、docs/screenshots/e2e/README。
+- **文档**：新增 `docs/archive/23-在线搜索与API接入.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/14/17/18/21/22、docs/README、docs/screenshots/e2e/README。
 
 ### 测试与验收
 
@@ -314,7 +320,7 @@
 - **检索引擎架构页**：新增 `frontend/src/pages/EnginesPage.tsx` 与 `/#/engines` 路由；展示「搜索框 → 查询理解 → 多引擎召回 → 融合排序 → 直达链接」5 步链路、8 张引擎卡（含试搜）、实时试搜（各引擎命中条形图 + 融合结果）、数据与来源、如何新增引擎。
 - **搜索页升级**：`SearchPage.tsx` 新增引擎 chips（融合全部 + 8 个引擎）、8 张引擎卡、结果 `matched_engines` 徽标、单引擎提示条与命中数；结果页改为紧凑搜索头；首页统计条改为 6 列数据带。
 - **UI 去模板化**：全局去掉紫色渐变、渐变文字、发光阴影；主色改为 `#1a73e8`，白底、蓝色链接、细分隔线、少阴影；侧栏改为白底浅灰选中态；结果列表改为下划线分隔。
-- **文档**：新增 `docs/22-多引擎检索架构.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/03/04/07/09/10/11/13/14/17/18/19/20/21、docs/README、docs/screenshots/e2e/README。
+- **文档**：新增 `docs/archive/22-多引擎检索架构.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/03/04/07/09/10/11/13/14/17/18/19/20/21、docs/README、docs/screenshots/e2e/README。
 
 ### 测试与验收
 
@@ -336,7 +342,7 @@
 - **结果直达链接**：`App.tsx` 新增 `openSearchResult`：实体结果跳转 `/#/sub/<子模块>/<实体>`；指标/知识/FAQ/接口结果跳转 `/#/chat` 并自动提问；场景结果切换配置包并带入示例问题；外部来源新窗口打开。
 - **中文搜索与角色过滤**：中文分词（去停用词/纯数字）、标题/标签/摘要加权、类型筛选、场景筛选、搜索建议；实体值按角色行级规则过滤。
 - **外部收录**：10 个权威数据/政策来源（国家统计局、陕西省统计局、国家医保局、教育部、文旅部、农业农村部、国家邮政局、住建部、商务部、国家能源局）+ 8 个同行/开源参考（FineBI/FineChatBI、观远、ThoughtSpot、Databricks Genie、WrenAI、Vanna、JimuReport、BIRD）。
-- **文档**：新增 `docs/21-通用搜索与收录跳转.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/03/04/06/07/08/09/10/11/13/14/17/18/19/20、docs/README。
+- **文档**：新增 `docs/archive/21-通用搜索与收录跳转.md`；更新 README、CHANGELOG、ARCHITECTURE、docs/00/03/04/06/07/08/09/10/11/13/14/17/18/19/20、docs/README。
 
 ### 测试与验收
 
@@ -363,7 +369,7 @@
   - `plugins/restaurant` 餐饮连锁：8 门店、12 菜品、2,208 条月度销售；8 指标/5 维度/2 API/3 FAQ/3 知识/3 角色/9 题基准；门店与菜品子模块。
   - `plugins/ecommerce` 直播电商：6 主播、12 商品、1,656 条月度直播；8 指标/5 维度/2 API/3 FAQ/3 知识/3 角色/9 题基准；主播与商品子模块。
 - **场景元数据**：内置 4 个业务包与 9 个目录插件均带 `scenario` 元数据（分类、标签、亮点），供场景中心与架构页展示。
-- **同行竞品深研**：新增 `docs/20-同行竞品深研与能力对标.md`，覆盖 FineChatBI、观远、DataWind、SwiftAgent、亿问、衡石、润乾、ThoughtSpot Spotter Semantics、Databricks Genie/Unity Ontology、Snowflake Cortex Analyst、Tableau Pulse、Power BI Copilot、Glean、WrenAI、Vanna、SQLBot、SuperSonic、Tabbit 2.0、上上参谋等，并给出 2.5.0 落地映射与后续路线。
+- **同行竞品深研**：新增 `docs/archive/20-同行竞品深研与能力对标.md`，覆盖 FineChatBI、观远、DataWind、SwiftAgent、亿问、衡石、润乾、ThoughtSpot Spotter Semantics、Databricks Genie/Unity Ontology、Snowflake Cortex Analyst、Tableau Pulse、Power BI Copilot、Glean、WrenAI、Vanna、SQLBot、SuperSonic、Tabbit 2.0、上上参谋等，并给出 2.5.0 落地映射与后续路线。
 - **架构页**：新增「场景矩阵 · 13 个业务场景」卡片；能力地图新增场景中心与 13 场景说明；接入系统增至 9 个。
 - **截图**：E2E 截图从 22 张增至 **33 张**（新增场景中心、8 个新场景、后台插件页、后台数据接入页），归档至 `docs/screenshots/e2e/`。
 
@@ -391,7 +397,7 @@
 - **通用子模块运行时**：新增 `backend/app/submodules.py`、`/api/submodules*`、前端 `SubModulesPage` 与 `GenericSubModulePage`；支持 `entity / iframe / external` 子模块；实体子模块自动从 `routing.entities` 派生；通用路由 `/sub/<子模块>/<实体>` 与“子模块中心”页面。
 - **数据接入自动建模**：新增 `backend/app/ingest.py` 与 `POST /api/datasources/ingest`；CSV/JSON 上传后自动建 SQLite 表、推断类型、生成指标/维度/实体/子模块/示例/FAQ/角色与配置包；后台新增“数据接入”页面。
 - **后台插件中心**：管理后台新增“插件与子模块”“数据接入”两个模块（共 16 模块）；支持安装声明式插件、启停、卸载、重载、查看插件清单格式。
-- **文档**：新增 `docs/19-插件化与通用接入.md`；更新 `ARCHITECTURE.md`、`README.md`、`docs/00/04/06/07/12/13/14/17/18`、`docs/README.md`；新增 ADR-022。
+- **文档**：新增 `docs/archive/19-插件化与通用接入.md`；更新 `ARCHITECTURE.md`、`README.md`、`docs/00/04/06/07/12/13/14/17/18`、`docs/README.md`；新增 ADR-022。
 
 ### 测试与验收
 
@@ -408,7 +414,7 @@
 
 - **设备维保分析（制造业）**：新增 `backend/app/seed_maintenance.py`、`maintenance_pack.py`、`maintenance_benchmark.json`；4 车间、24 台设备、约 1,400 条维修工单；12 指标、8 维度、5 术语、6 示例、2 业务 API、3 FAQ、3 角色；15 题基准 100%。
 - **政务服务热线分析（12345）**：新增 `backend/app/seed_gov.py`、`gov_pack.py`、`gov_benchmark.json`；10 区县、10 部门、约 3,000 条热线工单；12 指标、8 维度、6 术语、6 示例、2 业务 API、3 FAQ、3 角色；16 题基准 100%。
-- **架构与汇报文档**：新增根目录 `ARCHITECTURE.md`（分层架构、四个业务包、接入方式、新增行业步骤）、`docs/18-系统全景与汇报指南.md`（效果、完成度、缺口、3/10 分钟汇报脚本、Q&A）、ADR-021。
+- **架构与汇报文档**：新增根目录 `ARCHITECTURE.md`（分层架构、四个业务包、接入方式、新增行业步骤）、`docs/archive/18-系统全景与汇报指南.md`（效果、完成度、缺口、3/10 分钟汇报脚本、Q&A）、ADR-021。
 - **截图**：E2E 截图增至 19 张（新增设备维保、政务热线），归档至 `docs/screenshots/e2e/`。
 
 ### 改进与修复
@@ -471,7 +477,7 @@
 ### 新增
 
 - **全链路 E2E 脚本**：新增 `scripts/e2e_verify.py`，在隔离临时 `ZHIWEN_DATA_DIR` 上启动真实 uvicorn，并用无头 Chrome（CDP）驱动真实页面；不触碰本机 `data/app.db` 与真实 LLM Key。当前 **167 项检查全部通过**（HTTP 90 + 浏览器 77）。
-- **功能全景文档**：新增 `docs/17-功能全景、模块化与全链路验收.md`，覆盖功能全景、模块边界与代码映射、数据/配置模型、嵌入与开放、E2E 结果、与老师/企业诉求对照、未验证边界与复现命令。
+- **功能全景文档**：新增 `docs/archive/17-功能全景、模块化与全链路验收.md`，覆盖功能全景、模块边界与代码映射、数据/配置模型、嵌入与开放、E2E 结果、与老师/企业诉求对照、未验证边界与复现命令。
 - **ADR-015**：嵌入生产模式必须鉴权，角色严格解析。
 - **评测按包筛选**：`POST /api/eval/run` 支持 `pack_id`；`GET /api/eval/cases|last|history` 支持 `pack_id`；`eval_runs` 增加 `pack_id` 列并自动迁移；后台评测 UI 增加业务包选择。
 
@@ -502,7 +508,7 @@
 - **报告导出**：新增 `backend/app/report.py`、`GET /api/messages/{id}/report`、`GET /api/sessions/{id}/report`，导出 Markdown 报告（结论、数据表、SQL、溯源、追问）。
 - **搜索评测**：新增 `backend/app/search_benchmark.json`（10 题搜索/边界基准）、`search_eval_runs` 表、`evaluation.run_search_eval()`、`POST /api/eval/search`、`GET /api/eval/search/last`；当前 10/10 = 100%。
 - **只读 MCP**：新增 `backend/app/mcp.py` 与 `GET/POST /mcp`（JSON-RPC 2.0），暴露 `zhiwen_search`、`zhiwen_ask`、`zhiwen_list_metrics`、`zhiwen_get_pack`；不暴露交易/写操作。
-- **文档**：新增 `docs/16-企业嵌入与V2V3升级.md`；新增 ADR-013「企业嵌入采用 iframe + SDK + HMAC 令牌」、ADR-014「只读 MCP 优先，写操作走独立 Action 网关」；同步更新 `README.md`、`docs/00`、`docs/03`、`docs/07`、`docs/09`、`docs/12`、`docs/13`、`docs/14`、`docs/15`、`docs/README.md`。
+- **文档**：新增 `docs/archive/16-企业嵌入与V2V3升级.md`；新增 ADR-013「企业嵌入采用 iframe + SDK + HMAC 令牌」、ADR-014「只读 MCP 优先，写操作走独立 Action 网关」；同步更新 `README.md`、`docs/00`、`docs/03`、`docs/07`、`docs/09`、`docs/12`、`docs/13`、`docs/14`、`docs/15`、`docs/README.md`。
 
 ### 测试与构建
 
@@ -526,7 +532,7 @@
 - **搜索/交易边界**：新增 `conversation.detect_transaction`，在路由后、搜索/LLM 前拦截订票、支付、下单、退款、审批、删除/修改数据等交易或写操作；命中指标/FAQ/API/知识的问题不误判；返回 `status=refused`、`trace.decision=out_of_scope`、`trace.transaction`，缺口原因 `transaction`，不调用 LLM。
 - **独立搜索 API**：新增 `POST /api/search`，只做多源检索，返回 `{query, status, total, blocks, lead, followups, trace}`；支持 `role_id` 行级过滤与 `pack_id` 切换；`force="search"` 强制走检索路径。
 - **能力地图**：新增「搜索/交易边界」「独立搜索 API」；REST API 描述补充 `/api/search`。
-- **2026 前沿研究文档**：新增 `docs/15-2026前沿研究与同行系统蒸馏.md`，覆盖 BIRD/Spider 2.0 2026-12 榜单、dbt 2026 语义层基准、Noesis、AgenticRAG、ACL 2026 对话搜索、Databricks Unity Ontology、Snowflake Cortex Analyst、Glean、FineChatBI、观远问数 Agent、DataWind ChatBI、数势 SwiftAgent、亿问 DataAgent、衡石 NL2Metrics、润乾 NLQ、美团 Tabbit 2.0「页问」、上上参谋等，并给出 P0/P1/P2 路线。
+- **2026 前沿研究文档**：新增 `docs/archive/15-2026前沿研究与同行系统蒸馏.md`，覆盖 BIRD/Spider 2.0 2026-12 榜单、dbt 2026 语义层基准、Noesis、AgenticRAG、ACL 2026 对话搜索、Databricks Unity Ontology、Snowflake Cortex Analyst、Glean、FineChatBI、观远问数 Agent、DataWind ChatBI、数势 SwiftAgent、亿问 DataAgent、衡石 NL2Metrics、润乾 NLQ、美团 Tabbit 2.0「页问」、上上参谋等，并给出 P0/P1/P2 路线。
 - **ADR**：新增 ADR-011「搜索/问数引擎不做交易执行」、ADR-012「提供独立搜索 API `/api/search`」。
 
 ### 修复
@@ -562,7 +568,7 @@
   - 数据源 introspect：损坏视图的 `PRAGMA table_info` 异常不再拖垮整个数据源。
   - 评测：直接运行 `evaluation.run_eval` 且 `app.db` 已存在时，确保 demo mock handler 已注册。
 - **文档与构建**
-  - 新增 `docs/14-通用性验证与测试覆盖.md`，同步更新 `README.md`、`docs/00`、`docs/03`、`docs/09`、`docs/10`、`docs/11`、`docs/12`、`docs/13`、`docs/README.md`。
+  - 新增 `docs/archive/14-通用性验证与测试覆盖.md`，同步更新 `README.md`、`docs/00`、`docs/03`、`docs/09`、`docs/10`、`docs/11`、`docs/12`、`docs/13`、`docs/README.md`。
   - 前端 `pnpm install --frozen-lockfile && pnpm build` 验证通过；新增 `frontend/pnpm-workspace.yaml` 允许 esbuild 构建脚本。
 
 ### 说明
