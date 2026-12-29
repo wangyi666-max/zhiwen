@@ -223,3 +223,5 @@ curl http://127.0.0.1:8000/api/health
   - `zhiwen-2.14.0-complete-delivery.zip`：完整交付包（视频/动图/PPT/文档/源码/交付包）
   - `zhiwen-2.14.0-demo-25s.mp4` / `zhiwen-2.14.0-demo.gif`：演示视频与动图
 - 本地 `D:\zhiwen\deliverables\` 同样保留以上文件。
+- CI 验证：GitHub Actions run [52473383046](https://github.com/wangyi666-max/zhiwen/actions/runs/52473383046)（`155bf06`）后端/前端/真人验收三个 job 全绿。
+- 本地冒烟（非真实 ECS）：部署包解压后启动，`/api/health` = `ok 2.14.0`、`/api/search/multi` total 21、`/api/engine/decide` decision `search` results 20、首页标题正常；`deploy/aliyun/healthcheck.sh` 全部通过。真实 ECS 上的 apt/dnf 安装、Nginx 与 systemd 需按本文步骤执行。
