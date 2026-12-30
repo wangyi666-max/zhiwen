@@ -39,7 +39,7 @@ def wait_toast(browser: Browser, text: str, timeout: float = 15) -> None:
 def rect_of(browser: Browser, selector: str):
     return browser.eval_js(
         "(() => { const el = document.querySelector(" + js_str(selector) + "); if (!el) return null; "
-        "el.scrollIntoView({block:'center', inline:'center'}); const r = el.getBoundingClientRect(); "
+        "el.scrollIntoView({block:'center', inline:'center', behavior:'instant'}); const r = el.getBoundingClientRect(); "
         "return {x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, text: (el.innerText || '').trim().slice(0, 80)}; })()"
     )
 
@@ -59,7 +59,7 @@ def real_click_text(browser: Browser, text: str, scope: str = "document", settle
     expr = (
         "(() => { const root = " + scope + "; const els = Array.from(root.querySelectorAll('button, a, [role=button]')); "
         "const el = els.find(x => (x.innerText || '').trim().includes(" + js_str(text) + ") && x.getClientRects().length); "
-        "if (!el) return null; el.scrollIntoView({block:'center', inline:'center'}); const r = el.getBoundingClientRect(); "
+        "if (!el) return null; el.scrollIntoView({block:'center', inline:'center', behavior:'instant'}); const r = el.getBoundingClientRect(); "
         "return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()"
     )
     r = browser.eval_js(expr)
