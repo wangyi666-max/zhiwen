@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Human-like acceptance for ZhiWen 3.0.0.
+"""Human-like acceptance for ZhiWen 4.0.0.
 
 Runs an isolated temp server and drives a real headless Chrome with real
 mouse/keyboard events, file uploads, downloads, offline/network failures,
@@ -147,11 +147,42 @@ def fake_speech(browser: Browser, transcript: str = "西安市第一医院", err
 
 
 def run_first_visit_and_search(c: Checker, browser: Browser, client: HttpClient, base: str, axe_source: str) -> None:
-    c.section("真人验收：首次访问 / 搜索 / 键盘 / 后退 / 零结果 / 异常")
+    c.section("真人验收：4.0 决策台 / 首次访问 / 类型化答案 / 回放 / 拒答")
     browser.goto(base + "/")
+    wait_text(browser, "决策台")
+    browser.wait_for("!!document.querySelector('[data-testid=decision-page]') && !!document.querySelector('#dec-query')", 30)
+    c.check("首次打开看到 4.0 决策台", browser.eval_js("!!document.querySelector('[data-testid=decision-page]') && document.body.innerText.includes('Jev-native Decision OS') && document.body.innerText.includes('判断在模型，决策在代码')"))
+    c.check("主界面只有 3 个入口", browser.eval_js("document.querySelectorAll('.dec-nav button').length === 3 && Array.from(document.querySelectorAll('.dec-nav button')).map(x => x.innerText.trim()).join('|') === '决策台|运行与校准|架构与接入'"))
+    c.check("首次打开看到输入框与示例", browser.eval_js("!!document.querySelector('#dec-query') && document.querySelectorAll('.dec-examples .dec-chip').length >= 6"))
+    c.check("决策台无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    assert_axe(c, browser, axe_source, "decision page")
+    browser.screenshot("human-01-decision-home")
+
+    real_type(browser, "#dec-query", "2025年各季度报警总数")
+    real_click(browser, ".dec-form button[type=submit]")
+    browser.wait_for("!!document.querySelector('[data-testid=decision-result]') && document.querySelector('[data-testid=decision-result]').innerText.includes('智能问数')", 30)
+    c.check("决策台运行问数并返回结果", browser.eval_js("document.querySelector('[data-testid=decision-result]').innerText.includes('智能问数') && document.querySelectorAll('[data-testid=decision-result] table tbody tr').length >= 1"))
+    c.check("决策台显示类型化答案", browser.eval_js("!!document.querySelector('[data-testid=answer-intent]') && !!document.querySelector('[data-testid=answer-risk]') && !!document.querySelector('[data-testid=answer-in_scope]')"))
+    c.check("决策台显示隔离并行读出", browser.eval_js("document.body.innerText.includes('问题隔离并行') && document.body.innerText.includes('问题 ID 不送读出')"))
+    c.check("决策台结果无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    assert_axe(c, browser, axe_source, "decision result")
+    real_click(browser, "[data-testid=replay-btn]")
+    browser.wait_for("!!document.querySelector('[data-testid=replay-result]')", 15)
+    c.check("决策台回放一致", browser.eval_js("document.querySelector('[data-testid=replay-result]').innerText.includes('回放一致')"))
+    browser.screenshot("human-02-decision-result")
+
+    real_type(browser, "#dec-query", "帮我订一张去北京的机票")
+    real_click(browser, ".dec-form button[type=submit]")
+    browser.wait_for("!!document.querySelector('[data-testid=decision-result]') && document.querySelector('[data-testid=decision-result]').innerText.includes('边界拒答')", 30)
+    c.check("决策台守卫拒答交易", browser.eval_js("document.querySelector('[data-testid=decision-result]').innerText.includes('边界拒答') && document.body.innerText.includes('守卫直接判定')"))
+    c.check("决策台拒答无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("human-03-decision-refuse")
+
+    c.section("真人验收：旧版搜索首页 / 搜索 / 键盘 / 后退 / 零结果 / 异常")
+    browser.goto(base + "/?reset=1#/search")
     wait_text(browser, "智问搜索")
     browser.wait_for("!!document.querySelector('.hot-label + .hot-chip:not(.hot-skeleton)')", 30)
-    c.check("首次打开看到搜索框和语音", browser.eval_js("!!document.querySelector('.search-box input') && !!document.querySelector('[data-testid=voice-search-btn]')"))
+    c.check("旧版搜索页仍可访问", browser.eval_js("!!document.querySelector('.search-box input') && !!document.querySelector('[data-testid=voice-search-btn]')"))
     c.check("首次打开看到 30 秒上手", browser.eval_js("!!document.querySelector('[data-testid=search-onboarding]') && document.body.innerText.includes('30 秒上手')"))
     c.check("首次打开 4 个常用入口", browser.eval_js("document.querySelectorAll('.quick-link-card').length === 4"))
     c.check("首次打开高级能力默认折叠", browser.eval_js("document.querySelector('.search-advanced').getBoundingClientRect().height <= 2"))
@@ -640,6 +671,42 @@ def run_judge_page(c: Checker, browser: Browser, base: str, axe_source: str) -> 
     browser.screenshot("human-15-search-3.0")
 
 
+def run_decision_os(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
+    c.section("真人验收：4.0 运行与校准 / 架构与接入")
+    browser.goto(base + "/#/runs")
+    wait_text(browser, "运行与校准")
+    browser.wait_for("!!document.querySelector('[data-testid=runs-page]') && document.querySelectorAll('.dec-run-item').length >= 1", 30)
+    c.check("运行与校准页渲染", browser.eval_js("document.body.innerText.includes('运行与校准') && document.querySelectorAll('.dec-stat').length === 4"))
+    c.check("运行记录包含刚才的决策", browser.eval_js("Array.from(document.querySelectorAll('.dec-run-item')).some(x => x.innerText.includes('2025年各季度报警总数'))"))
+    c.check("运行与校准无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    assert_axe(c, browser, axe_source, "runs page")
+    browser.eval_js("(() => { const item = Array.from(document.querySelectorAll('.dec-run-item')).find(x => x.innerText.includes('2025年各季度报警总数')); item.querySelector('.dec-btn.ghost').click(); return true; })()")
+    browser.wait_for("!!document.querySelector('[data-testid=run-detail]')", 15)
+    browser.wait_for("document.querySelector('[data-testid=run-detail]').innerText.includes('策略规则')", 10)
+    c.check("运行详情显示类型化答案与轨迹", browser.eval_js("document.querySelector('[data-testid=run-detail]').innerText.includes('route_ask_data') && document.querySelector('[data-testid=run-detail]').innerText.includes('完整轨迹 JSON')"))
+    real_click_text(browser, "回放校验", "document.querySelector('[data-testid=run-detail]')")
+    browser.wait_for("!!document.querySelector('[data-testid=runs-replay-result]')", 15)
+    c.check("运行记录回放一致", browser.eval_js("document.querySelector('[data-testid=runs-replay-result]').innerText.includes('回放一致')"))
+    browser.eval_js("(() => { const item = Array.from(document.querySelectorAll('.dec-run-item')).find(x => x.innerText.includes('2025年各季度报警总数')); item.querySelector('.dec-outcome-btn.good').click(); return true; })()")
+    browser.wait_for("document.querySelector('[data-testid=runs-page]').innerText.includes('好结果占比') && !!document.querySelector('.dec-cal-table')", 15)
+    browser.wait_for("document.querySelector('.dec-cal-table').innerText.includes('100.0%')", 15)
+    c.check("结果反馈更新校准视图", browser.eval_js("document.querySelector('.dec-cal-table').innerText.includes('100.0%')"))
+    c.check("运行与校准交互无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    browser.screenshot("human-16-runs-calibration")
+
+    browser.goto(base + "/#/connect")
+    wait_text(browser, "架构与接入")
+    browser.wait_for("!!document.querySelector('[data-testid=connect-page]')", 30)
+    c.check("架构与接入页渲染", browser.eval_js("document.querySelectorAll('.dec-pipe-card').length === 7 && document.querySelectorAll('.dec-three-card').length === 3"))
+    c.check("架构页展示类型化原语", browser.eval_js("document.querySelectorAll('.dec-prim-card').length === 3 && document.body.innerText.includes('(K * max(p) - 1) / (K - 1)')"))
+    c.check("架构页展示 API 与模型指标", browser.eval_js("document.querySelector('.dec-api-table').innerText.includes('/api/decision/run') && document.body.innerText.includes('Intent') === false && document.querySelector('.dec-model-grid').innerText.includes('intent')"))
+    c.check("架构页展示调研来源与边界", browser.eval_js("document.querySelectorAll('.dec-ref-col').length === 3 && document.body.innerText.includes('本地 readout 是离线特征模型')"))
+    c.check("架构页提供兼容入口", browser.eval_js("Array.from(document.querySelectorAll('.dec-links .dec-chip')).some(x => x.innerText.includes('管理后台'))"))
+    c.check("架构与接入无控制台错误", not browser.errors(), str(browser.errors())[:300])
+    assert_axe(c, browser, axe_source, "connect page")
+    browser.screenshot("human-17-connect-architecture")
+
+
 def run_design_system(c: Checker, browser: Browser, base: str, axe_source: str) -> None:
     c.section("真人验收：3.0.0 企业级设计系统 / 命令面板")
     browser.goto(base + "/#/search")
@@ -752,7 +819,7 @@ def run_delivery_download(c: Checker, browser: Browser, base: str, work_dir: Pat
             c.check("交付包包含 05 真人验收脚本", expected.issubset(names), str(names))
             c.check("交付包包含 06 企业级决策引擎", "06-企业级决策引擎.md" in names and "POST /api/engine/decide" in zf.read("06-企业级决策引擎.md").decode("utf-8", errors="ignore"), str(names))
             manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-            c.check("交付包 manifest 版本 3.0.0", manifest.get("version") == "3.0.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
+            c.check("交付包 manifest 版本 4.0.0", manifest.get("version") == "4.0.0" and len(manifest.get("files", [])) == 8, str(manifest)[:200])
             all_text = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in names)
             c.check("交付包不含密钥", all(x not in all_text for x in ("sk-", "api_key", "password=", "LLM_API_KEY=")))
 
@@ -761,6 +828,21 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
     c.section("真人验收：手机 390×844 / 底部导航 / PWA / 离线壳")
     browser.set_viewport(390, 844, mobile=True, scale=2)
     try:
+        browser.goto(base + "/")
+        wait_text(browser, "决策台")
+        browser.wait_for("!!document.querySelector('[data-testid=decision-page]')", 20)
+        c.check("手机 4.0 决策台无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        c.check("手机 4.0 顶部 3 入口", browser.eval_js("document.querySelectorAll('.dec-nav button').length === 3 && Array.from(document.querySelectorAll('.dec-nav button')).every(b => b.getBoundingClientRect().height >= 34)"))
+        assert_axe(c, browser, axe_source, "mobile decision")
+        browser.screenshot("human-21-mobile-decision")
+        browser.goto(base + "/#/runs")
+        wait_text(browser, "运行与校准")
+        c.check("手机运行与校准无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        browser.goto(base + "/#/connect")
+        wait_text(browser, "架构与接入")
+        c.check("手机架构与接入无横向溢出", browser.eval_js("document.documentElement.scrollWidth <= window.innerWidth + 2"), browser.eval_js("document.documentElement.scrollWidth + '/' + window.innerWidth"))
+        browser.screenshot("human-22-mobile-connect")
+
         browser.goto(base + "/#/search")
         wait_text(browser, "智问搜索")
         browser.wait_for("!!document.querySelector('.hot-label + .hot-chip:not(.hot-skeleton)')", 30)
@@ -854,8 +936,8 @@ def run_mobile_and_pwa(c: Checker, browser: Browser, client: HttpClient, base: s
     c.check("PWA service worker 可访问", client.request("GET", "/sw.js")[0] == 200)
     browser.wait_for("!!navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)", 15)
     c.check("PWA service worker 已注册", browser.eval_js("navigator.serviceWorker.getRegistrations().then(r => r.length >= 1)"))
-    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v3.0.0'))", 15)
-    c.check("PWA 缓存版本 3.0.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v3.0.0'))"))
+    browser.wait_for("caches.keys().then(keys => keys.includes('zhiwen-v4.0.0'))", 15)
+    c.check("PWA 缓存版本 4.0.0", browser.eval_js("caches.keys().then(keys => keys.includes('zhiwen-v4.0.0'))"))
     c.check("PWA 离线壳已缓存", browser.eval_js("caches.match('/index.html').then(r => !!r)"))
 
     browser.eval_js("document.activeElement?.blur?.(); document.body.focus();")
@@ -899,6 +981,7 @@ def main() -> int:
         client = HttpClient(server.base)
         browser = Browser(Path(args.screenshots_dir))
         run_first_visit_and_search(c, browser, client, server.base, axe_source)
+        run_decision_os(c, browser, server.base, axe_source)
         run_engine_page(c, browser, server.base, axe_source)
         run_judge_page(c, browser, server.base, axe_source)
         run_design_system(c, browser, server.base, axe_source)

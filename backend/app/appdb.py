@@ -360,6 +360,28 @@ CREATE TABLE IF NOT EXISTS search_pins (
     created_at TEXT NOT NULL,
     tenant_id TEXT DEFAULT 'default'
 );
+CREATE TABLE IF NOT EXISTS decision_runs (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default',
+    query TEXT NOT NULL,
+    state_json TEXT DEFAULT '{}',
+    questions_json TEXT DEFAULT '{}',
+    answers_json TEXT DEFAULT '{}',
+    policy_json TEXT DEFAULT '{}',
+    action TEXT DEFAULT '',
+    predicted_action TEXT DEFAULT '',
+    decision_confidence REAL DEFAULT 0,
+    handler_json TEXT DEFAULT '{}',
+    verify_json TEXT DEFAULT '{}',
+    trace_json TEXT DEFAULT '{}',
+    latency_ms REAL DEFAULT 0,
+    model_version TEXT DEFAULT '',
+    outcome TEXT DEFAULT '',
+    outcome_note TEXT DEFAULT '',
+    outcome_at TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_decision_runs_tenant_created ON decision_runs(tenant_id, created_at DESC);
 """
 
 

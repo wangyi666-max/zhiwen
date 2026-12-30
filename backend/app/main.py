@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import actions, apis, appdb, auth, catalog, config, connections, dashboard, datasources, delivery, documents, embed, engine, engine_api, evaluation, ingest, insights, jev_judge, llm, mcp, mcp_oauth, online_search, pack as pack_mod, planner, plugins, report, retrieval_engines, search_ops, seed_app, sql_guard, submodules as submodules_mod, tenant as tenant_mod, v3
+from .jev import runtime as decision_runtime, store as decision_store
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -154,7 +155,8 @@ def health() -> dict:
     return {
         "status": "ok",
         "version": config.APP_VERSION,
-        "product": "智问 ZhiWen 3.0",
+        "product": "智问 ZhiWen 4.0 · Jev-native Decision OS",
+        "architecture": "jev-native",
         "pillars": ["问", "判", "办"],
         "llm": llm.public_settings(),
         "online_search": {
@@ -902,6 +904,105 @@ def v3_decide(body: EngineDecideIn, request: Request) -> dict:
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+
+
+class DecisionRunIn(BaseModel):
+    state: Any = None
+    query: str | None = None
+    role_id: str | None = None
+    pack_id: str | None = None
+    questions: dict[str, Any] | None = None
+    policy: list[dict[str, Any]] | None = None
+    limit: int = 8
+    include_web: bool = True
+    persist: bool = True
+
+
+class DecisionEvaluateIn(BaseModel):
+    state: Any
+    questions: dict[str, Any]
+
+
+class DecisionOutcomeIn(BaseModel):
+    run_id: str
+    outcome: str
+    note: str | None = None
+
+
+@app.get("/api/decision/manifest")
+def decision_manifest() -> dict:
+    """Jev-native Decision OS contract: pipeline, questions, policy, model and examples."""
+    return decision_runtime.manifest()
+
+
+@app.post("/api/decision/run")
+def decision_run(body: DecisionRunIn, request: Request) -> dict:
+    """Full pipeline: state -> guards -> isolated questions -> readout -> policy -> handler -> verify."""
+    state = body.state if body.state is not None else body.query
+    if state is None:
+        raise HTTPException(400, "state 或 query 不能为空")
+    role_id = _role_from_request(request, body.role_id)
+    try:
+        return decision_runtime.run(
+            state,
+            role_id=role_id,
+            pack_id=body.pack_id,
+            questions=body.questions,
+            policy_rules=body.policy,
+            limit=body.limit,
+            include_web=body.include_web,
+            persist=body.persist,
+            tenant_id=_tenant(),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/decision/evaluate")
+def decision_evaluate(body: DecisionEvaluateIn) -> dict:
+    """Evaluate typed questions against a shared state (Jev primitive contract)."""
+    try:
+        return decision_runtime.evaluate_only(body.state, body.questions)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/decision/runs")
+def decision_runs(limit: int = 20, action: str | None = None, outcome: str | None = None) -> dict:
+    return decision_store.list_runs(tenant_id=_tenant(), limit=limit, action=action, outcome=outcome)
+
+
+@app.get("/api/decision/runs/{run_id}")
+def decision_run_detail(run_id: str) -> dict:
+    run = decision_store.get_run(run_id, tenant_id=_tenant())
+    if not run:
+        raise HTTPException(404, "运行记录不存在")
+    return run
+
+
+@app.post("/api/decision/replay/{run_id}")
+def decision_replay(run_id: str) -> dict:
+    try:
+        return decision_runtime.replay(run_id, tenant_id=_tenant())
+    except ValueError as exc:
+        if "不存在" in str(exc):
+            raise HTTPException(404, str(exc))
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/decision/outcome")
+def decision_outcome(body: DecisionOutcomeIn) -> dict:
+    try:
+        return decision_store.set_outcome(body.run_id, body.outcome, body.note or "", tenant_id=_tenant())
+    except ValueError as exc:
+        if "不存在" in str(exc):
+            raise HTTPException(404, str(exc))
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/decision/calibration")
+def decision_calibration() -> dict:
+    return decision_store.calibration(tenant_id=_tenant())
 
 
 @app.get("/api/engine/capabilities")

@@ -21,6 +21,10 @@ import DocumentPage from './pages/DocumentPage';
 import MorePage from './pages/MorePage';
 import DeliveryPage from './pages/DeliveryPage';
 import NotFoundPage from './pages/NotFoundPage';
+import DecisionPage from './pages/DecisionPage';
+import RunsPage from './pages/RunsPage';
+import ConnectPage from './pages/ConnectPage';
+import DecisionShell from './components/DecisionShell';
 import MobileTabbar from './components/MobileTabbar';
 import CommandPalette from './components/CommandPalette';
 import { OfflineBanner, SkipLink, ToastHost, toast } from './components/ui';
@@ -29,7 +33,7 @@ function parseHash(): string {
   const h = window.location.hash.replace(/^#/, '');
   if (h) return h;
   const p = new URLSearchParams(window.location.search);
-  return p.get('embed') === '1' ? '/chat' : '/search';
+  return p.get('embed') === '1' ? '/chat' : '/';
 }
 
 function parseEmbed() {
@@ -73,7 +77,7 @@ function isEngineRoute(route: string): boolean {
 }
 
 function isKnownAppRoute(route: string): boolean {
-  return route.startsWith('/chat') || route.startsWith('/dashboard') || route.startsWith('/admin') || route.startsWith('/actions')
+  return route === '/' || route.startsWith('/runs') || route.startsWith('/connect') || route.startsWith('/chat') || route.startsWith('/dashboard') || route.startsWith('/admin') || route.startsWith('/actions')
     || route.startsWith('/jimu') || route.startsWith('/apis') || route.startsWith('/arch') || route.startsWith('/scenarios')
     || route.startsWith('/submodules') || route.startsWith('/engine') || route.startsWith('/judge') || route.startsWith('/doc/') || route.startsWith('/sub/');
 }
@@ -110,6 +114,7 @@ export default function App() {
     if (page) page.scrollTop = 0;
     const chat = document.querySelector('.chat-scroll') as HTMLElement | null;
     if (chat) chat.scrollTop = 0;
+    window.scrollTo(0, 0);
   }, [route]);
 
   useEffect(() => {
@@ -344,6 +349,9 @@ export default function App() {
   const trafficPackId = packs.find((p) => p.id === 'pack-demo' || String(p.id).endsWith('-pack-demo'))?.id || 'pack-demo';
 
   const title = useMemo(() => {
+    if (route === '/') return { t: '决策台', c: 'Jev-native Decision OS · State → Questions → Policy → Handler' };
+    if (route.startsWith('/runs')) return { t: '运行与校准', c: 'Replay · Outcome · Calibration' };
+    if (route.startsWith('/connect')) return { t: '架构与接入', c: 'Architecture · Contract · Integration' };
     if (route.startsWith('/search')) return { t: '通用搜索', c: '问 · 统一搜索与问数' };
     if (route.startsWith('/judge')) return { t: '判断台', c: '判 · 结构化判断 · 决策在代码' };
     if (route.startsWith('/more')) return { t: '更多功能', c: '能力地图 · 配置 · 集成 · 交付' };
@@ -417,6 +425,31 @@ export default function App() {
         </div>
         <ToastHost />
       </div>
+    );
+  }
+
+  const isDecisionRoute = route === '/' || route.startsWith('/runs') || route.startsWith('/connect');
+  if (isDecisionRoute && !embed.enabled) {
+    const active = route.startsWith('/runs') ? 'runs' : route.startsWith('/connect') ? 'connect' : 'decision';
+    return (
+      <DecisionShell
+        active={active}
+        roleId={roleId}
+        roles={roles}
+        onChangeRole={changeRole}
+        onNavigate={navigate}
+        llmReady={llmReady}
+        version={health?.version}
+      >
+        {route.startsWith('/runs') ? (
+          <RunsPage roleId={roleId} roles={roles} onChangeRole={changeRole} onNavigate={navigate} llmReady={llmReady} />
+        ) : route.startsWith('/connect') ? (
+          <ConnectPage roleId={roleId} roles={roles} onChangeRole={changeRole} onNavigate={navigate} llmReady={llmReady} />
+        ) : (
+          <DecisionPage roleId={roleId} roles={roles} onChangeRole={changeRole} onNavigate={navigate} llmReady={llmReady} />
+        )}
+        <ToastHost />
+      </DecisionShell>
     );
   }
 
@@ -499,7 +532,7 @@ export default function App() {
           <div className="brand-logo">智</div>
           <div>
             <div className="brand-name">智问 ZhiWen</div>
-            <div className="brand-sub">问 → 判 → 办 · 决策操作系统</div>
+            <div className="brand-sub">Jev-native Decision OS · 4.0</div>
           </div>
         </div>
         <div className="nav-section">工作区</div>
@@ -560,7 +593,7 @@ export default function App() {
         <div className="sidebar-card" style={{ marginBottom: 0 }}>
           <div className="label">数据截至</div>
           <div className="value"><Sparkles size={13} /> {health?.data_as_of || '2026-11-30'}</div>
-          <div className="sidebar-version">智问 {health?.version || '3.0.0'}</div>
+          <div className="sidebar-version">智问 {health?.version || '4.0.0'}</div>
         </div>
       </aside>}
 

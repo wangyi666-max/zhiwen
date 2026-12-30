@@ -20,8 +20,8 @@ PROJECT: dict[str, Any] = {
     "name": "向南科技 · 智问企业搜索与问数项目",
     "client": "西安向南物联科技股份有限公司",
     "short_name": "智问 ZhiWen",
-    "positioning": "问 → 判 → 办：一个搜索框 + 一个判断台 + 一个决策引擎 + 一套项目式交付",
-    "goal": "让业务人员用一句话问清楚、判明白、办到位；手机和电脑都能用。",
+    "positioning": "Jev-native Decision OS：State → 类型化问题 → 本地校准读出 → 代码策略 → 只读处理器 → 校验回退",
+    "goal": "让每个动作都来自可校准的判断、可审计的代码策略与可回放的只读执行；手机和电脑都能用。",
     "stage": "试点准备",
     "owner": "智问项目组",
 }
@@ -65,7 +65,7 @@ STAGES: list[dict[str, Any]] = [
 ]
 
 DELIVERABLES: list[dict[str, Any]] = [
-    {"name": "可运行系统", "desc": "搜索、问数、文档、后台、交付中心；手机与电脑一致体验", "status": "ready", "where": "/#/search"},
+    {"name": "可运行系统", "desc": "决策台、运行与校准、架构与接入；兼容搜索、问数、文档、后台与交付中心", "status": "ready", "where": "/#/"},
     {"name": "业务配置包", "desc": "交通、零售、设备维保、政务热线 4 个内置包 + 9 个目录插件", "status": "ready", "where": "/#/admin/packs"},
     {"name": "文档知识库", "desc": "TXT/MD/HTML/CSV/JSON/DOCX/PDF 上传、切片、全文检索、原文高亮", "status": "ready", "where": "/#/admin/documents"},
     {"name": "搜索运营", "desc": "搜索分析、零结果词、同义词、自定义收录、查询置顶、索引管理", "status": "ready", "where": "/#/admin/searchops"},
@@ -87,51 +87,51 @@ ACCEPTANCE: list[dict[str, Any]] = [
 ]
 
 QUICK_START: list[dict[str, Any]] = [
-    {"step": 1, "title": "问：打开搜索，输入一句话", "desc": "搜索指标、档案、文档与网页；也可以直接问数，手机与电脑同一入口。", "action": "/#/search"},
-    {"step": 2, "title": "判：去判断台做结构化判断", "desc": "选择场景，修改证据 State，运行得到 Noul / Score / Choice 与代码策略动作。", "action": "/#/judge"},
-    {"step": 3, "title": "办：决策引擎与交付中心", "desc": "决策引擎返回结果与链接；交付中心下载验收清单与一键交付包。", "action": "/#/delivery"},
+    {"step": 1, "title": "决策台：输入一句话，看完整流水线", "desc": "在 / 输入问题或点击示例：守卫 → 隔离并行类型化问题 → 本地校准读出 → 代码策略 → 只读处理器 → 校验回退。", "action": "/#/"},
+    {"step": 2, "title": "运行与校准：回放校验与结果反馈", "desc": "在 /runs 查看每次决策的轨迹，点击回放校验，标记正确/部分正确/错误并查看置信度分箱。", "action": "/#/runs"},
+    {"step": 3, "title": "架构与接入：契约、原语、API 与交付", "desc": "在 /connect 查看流水线、Choice/Score/Noul、模型指标、调研来源与兼容入口；交付中心可下载一键交付包。", "action": "/#/connect"},
 ]
 
 DEMO_SCRIPT: list[dict[str, Any]] = [
-    {"step": 1, "title": "问 · 一句话搜索", "question": "2026年各市的报警总数", "expect": "指标结果 + 去问数；点击后直接出图与结论。"},
-    {"step": 2, "title": "问 · 智能问数", "question": "2026年各市的报警总数", "expect": "图表、结论、SQL 与溯源；支持多轮追问。"},
-    {"step": 3, "title": "判 · 判断台", "question": "项目评审 / 上线检查", "expect": "Noul / Score / Choice 类型化回答 + 概率与置信度 + 代码策略动作。"},
-    {"step": 4, "title": "办 · 决策引擎", "question": "西安市第一医院 / 帮我订票", "expect": "search 返回结果与链接；交易写操作边界拒答。"},
-    {"step": 5, "title": "办 · 交付中心", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
+    {"step": 1, "title": "决策台 · 智能问数", "question": "2025年各季度报警总数", "expect": "ask_data：结论、表格、SQL 溯源；7 个类型化问题答案与代码策略同屏可见。"},
+    {"step": 2, "title": "决策台 · 检索与文档", "question": "陕西省应急管理厅电话 / 什么是两客一危一重", "expect": "search 多引擎结果与链接；documents 命中知识/FAQ 并给出原文来源。"},
+    {"step": 3, "title": "决策台 · 边界与敏感", "question": "帮我订一张去北京的机票 / 查一下员工薪资明细", "expect": "交易请求被守卫拒答；敏感查询风险升级为 medium、阈值 0.65 并按角色过滤。"},
+    {"step": 4, "title": "运行与校准 · 回放与反馈", "question": "在 /runs 查看刚才的记录", "expect": "运行轨迹可回放且一致；标记结果后校准视图更新。"},
+    {"step": 5, "title": "交付中心 · 一键交付包", "question": "下载交付包", "expect": "zip 内含项目计划、验收清单、演示脚本、上线检查、配置包与 manifest。"},
 ]
 
 ENGINE_DELIVERY: list[dict[str, Any]] = [
-    {"id": "e0", "title": "判断台（判）", "desc": "POST /api/v3/judge：State + Questions + 代码策略 → Noul / Score / Choice 与动作；本地离线、不需要 Key。", "status": "ready", "where": "/api/v3/judge"},
-    {"id": "e1", "title": "决策引擎 API", "desc": "POST /api/engine/decide：输入一句话，返回 search / refuse / empty 决策、结果与跳转链接；不依赖业务 UI。", "status": "ready", "where": "/api/engine/decide"},
-    {"id": "e2", "title": "引擎清单与契约", "desc": "GET /api/engine/manifest：输入输出契约、端点、集成方式与业务无关声明。", "status": "ready", "where": "/api/engine/manifest"},
-    {"id": "e3", "title": "在线调试台", "desc": "/#/engine：在线输入问题，查看决策、结果、链接与 trace；不需要业务后台。", "status": "ready", "where": "/#/engine"},
+    {"id": "e0", "title": "Jev-native 决策流水线", "desc": "POST /api/decision/run：State → Guards → 隔离并行 Questions → 本地校准 Readout → 代码 Policy → Handler → Verify；返回运行 ID 与轨迹。", "status": "ready", "where": "/api/decision/run"},
+    {"id": "e1", "title": "类型化问题读出", "desc": "POST /api/decision/evaluate：Choice / Score / Noul 形状答案、官方 confidence 公式、共享 state 与问题隔离。", "status": "ready", "where": "/api/decision/evaluate"},
+    {"id": "e2", "title": "契约与模型指标", "desc": "GET /api/decision/manifest：流水线、问题包、代码策略、模型指标、边界与调研来源；旧版 GET /api/engine/manifest 仍兼容。", "status": "ready", "where": "/api/decision/manifest"},
+    {"id": "e3", "title": "回放、反馈与校准", "desc": "POST /api/decision/replay/{id} 回放一致；POST /api/decision/outcome 记录反馈；GET /api/decision/calibration 查看置信度分箱。", "status": "ready", "where": "/api/decision/calibration"},
     {"id": "e4", "title": "只读 MCP", "desc": "zhiwen_decide / zhiwen_search / zhiwen_ask；不暴露交易或写操作。", "status": "ready", "where": "/mcp"},
-    {"id": "e5", "title": "业务在上层", "desc": "业务系统拿到 link / action 后自行跳转或办理；引擎不接业务页面、审批、支付、下单。", "status": "ready", "where": "docs/01-架构设计.md"},
+    {"id": "e5", "title": "企业级决策引擎兼容 API", "desc": "POST /api/engine/decide：输入一句话，返回 search / refuse / empty 决策、结果与跳转链接；不依赖业务 UI。", "status": "ready", "where": "/api/engine/decide"},
 ]
 
 HUMAN_CHECKS: list[dict[str, Any]] = [
-    {"id": "h1", "title": "首次打开首页", "desc": "看到搜索框、语音按钮、30 秒上手和 4 个常用入口；高级能力默认折叠，不打扰第一次使用。", "status": "passed", "evidence": "真人验收脚本 + E2E 首页折叠检查"},
+    {"id": "h1", "title": "首次打开决策台", "desc": "看到输入框与示例、7 步流水线、3 个主入口（决策台 / 运行与校准 / 架构与接入）；旧版搜索仍在 #/search 兼容可用。", "status": "passed", "evidence": "真人验收脚本 + E2E 决策台检查"},
     {"id": "h2", "title": "输入一句话搜索", "desc": "输入「2026年各市的报警总数」或「西安市第一医院」，看到结果并点击直达问数/档案/文档。", "status": "passed", "evidence": "真人验收脚本：真实键盘输入 + 点击结果"},
     {"id": "h3", "title": "语音搜索", "desc": "点击麦克风说「西安市第一医院」，识别完成后自动搜索；权限拒绝/不支持/网络错误有中文提示，文字输入始终可用。", "status": "passed", "evidence": "真人验收脚本：模拟语音成功/拒绝/不支持；真机 Safari 待试点"},
     {"id": "h4", "title": "手机操作", "desc": "390×844 下底部 5 项导航、搜索、问数、文档、交付、更多均可操作，无横向溢出，输入框不被底栏遮挡。", "status": "passed", "evidence": "真人验收脚本：移动端全页面走查 + 触控目标检查"},
     {"id": "h5", "title": "文档知识库", "desc": "上传 TXT/Markdown/PDF 等文档，搜索命中并打开原文高亮片段，删除后从索引移除。", "status": "passed", "evidence": "真人验收脚本：真实文件选择上传/搜索/高亮/删除"},
     {"id": "h6", "title": "后台配置", "desc": "新增指标、同义词、自定义收录、置顶结果后，搜索立即生效；配置包可体检、快照、回滚。", "status": "passed", "evidence": "真人验收脚本：后台 CRUD + 搜索验证"},
     {"id": "h7", "title": "搜索运营", "desc": "零结果词自动记录，可一键补收录；搜索分析、同义词、自定义收录、置顶、索引重建可用。", "status": "passed", "evidence": "真人验收脚本：零结果搜索 → 运营补收录"},
-    {"id": "h8", "title": "交付中心", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本、企业级决策引擎说明与一键交付包可下载。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容（含 06-企业级决策引擎.md）"},
+    {"id": "h8", "title": "交付中心与运行校准", "desc": "五步法、阶段负责人、交付物、验收清单、演示脚本、真人验收脚本、企业级决策引擎说明与一键交付包可下载；运行记录可回放并记录反馈。", "status": "passed", "evidence": "真人验收脚本：点击下载并校验 zip 内容（含 06-企业级决策引擎.md）+ /runs 回放与校准"},
     {"id": "h9", "title": "异常与恢复", "desc": "接口失败可重试、404 有返回入口、断网有离线提示、刷新与浏览器后退保持搜索词。", "status": "passed", "evidence": "真人验收脚本：断网/接口失败/404/后退"},
     {"id": "h10", "title": "键盘与无障碍", "desc": "Tab 可见焦点、跳过导航、Enter 发送、Esc 关闭弹窗、弹窗焦点不逃逸；axe 无严重/致命问题。", "status": "passed", "evidence": "真人验收脚本：axe-core + 键盘走查"},
     {"id": "h11", "title": "真实手机与真实环境", "desc": "真实 iPhone/Safari 语音与 PWA 安装、真实 IdP/达梦/JimuReport/客户数据闭卷需试点环境验收。", "status": "env", "evidence": "待试点环境"},
 ]
 
 LINKS: list[dict[str, str]] = [
-    {"label": "通用搜索", "path": "/#/search"},
-    {"label": "判断台", "path": "/#/judge"},
-    {"label": "决策引擎", "path": "/#/engine"},
+    {"label": "决策台", "path": "/#/"},
+    {"label": "运行与校准", "path": "/#/runs"},
+    {"label": "架构与接入", "path": "/#/connect"},
     {"label": "交付中心", "path": "/#/delivery"},
-    {"label": "更多功能", "path": "/#/more"},
+    {"label": "通用搜索", "path": "/#/search"},
     {"label": "文档知识库", "path": "/#/admin/documents"},
-    {"label": "搜索运营", "path": "/#/admin/searchops"},
-    {"label": "API 接入", "path": "/#/apis"},
+    {"label": "管理后台", "path": "/#/admin/overview"},
+    {"label": "更多功能", "path": "/#/more"},
 ]
 
 
@@ -168,7 +168,7 @@ def overview() -> dict[str, Any]:
         "engine_delivery": ENGINE_DELIVERY,
         "engine": {
             "name": "智问决策引擎", "version": config.APP_VERSION, "business_agnostic": True,
-            "endpoints": ["/api/v3/manifest", "/api/v3/judge", "/api/v3/decide", "/api/engine/manifest", "/api/engine/decide", "/api/search/multi", "/mcp"],
+            "endpoints": ["/api/decision/manifest", "/api/decision/run", "/api/decision/evaluate", "/api/decision/runs", "/api/decision/replay/{id}", "/api/decision/outcome", "/api/decision/calibration", "/api/v3/manifest", "/api/v3/judge", "/api/engine/decide", "/mcp"],
         },
         "links": LINKS,
     }
@@ -405,11 +405,19 @@ curl -X POST http://127.0.0.1:8000/api/engine/decide \
 3. 按 `link_type` / `action` 打开业务档案、问数、文档或外链；业务办理留在业务系统。
 4. 需要现成界面时再嵌入 `/#/search` 或 `/#/engine`；不需要业务后台、大屏、子模块。
 
-## 4.1 判断台（3.0）
+## 4.1 Jev-native Decision OS（4.0）
+
+- 主界面 3 个入口：决策台 `/#/`、运行与校准 `/#/runs`、架构与接入 `/#/connect`。
+- 核心流水线：`POST /api/decision/run` = State → Guards → 隔离并行 Questions → 本地校准 Readout → 代码 Policy → Handler → Verify，返回运行 ID 与完整轨迹。
+- 类型化原语：`POST /api/decision/evaluate` 输出 Choice / Score / Noul；官方 confidence 公式；问题共享 state、彼此隔离并行，问题 ID 不送读出。
+- 运行治理：`GET /api/decision/runs`、`POST /api/decision/replay/{id}`、`POST /api/decision/outcome`、`GET /api/decision/calibration`。
+- 判断在模型（本地校准读出），决策在代码（真值表 + 风险阈值 0.5 / 0.65 / 拒答），执行在只读处理器并做确定性校验与回退。
+- 本地离线实现，不调用外部模型、不需要 Key；本地 readout 是离线特征模型 + 温度校准，遵循 Jev 架构契约，不是 TypeSafe Jev 模型本身。
+
+## 4.2 兼容 API（3.0）
 
 - 判断台页面：`/#/judge`；API：`POST /api/v3/judge`（契约：`GET /api/v3/manifest`）。
-- State + Questions → Noul / Score / Choice；动作由代码里的真值表策略决定。
-- 本地离线实现，不调用外部模型、不需要 Key；4 个预设：项目评审 / 方案评审 / 风险分级 / 上线检查。
+- 旧版引擎 `POST /api/engine/decide`、在线调试台 `/#/engine` 与只读 MCP 保持兼容。
 
 ## 5. 可选扩展
 

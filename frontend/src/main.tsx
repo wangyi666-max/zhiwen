@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { registerServiceWorker } from './pwa';
 import './styles.css';
 import './design-system.css';
+import './decision.css';
 
 registerServiceWorker();
 

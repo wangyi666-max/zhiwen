@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ZhiWen 3.0 · 问 → 判 → 办 contract tests."""
+"""ZhiWen 4.0 · 问 → 判 → 办 contract tests."""
 from __future__ import annotations
 
 import pytest
@@ -18,7 +18,7 @@ def test_v3_manifest_and_pillars(client):
     r = client.get("/api/v3/manifest")
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["version"] == "3.0.0"
+    assert data["version"] == "4.0.0"
     assert data["tagline"] == "问 → 判 → 办"
     assert [p["label"] for p in data["pillars"]] == ["问", "判", "办"]
     assert len(data["presets"]) == 4
@@ -26,7 +26,7 @@ def test_v3_manifest_and_pillars(client):
     assert {"/api/v3/manifest", "/api/v3/judge", "/api/v3/decide", "/api/engine/decide"} <= endpoints
     assert data["judge"]["mode"] == "offline-local"
     health = client.get("/api/health").json()
-    assert health["version"] == "3.0.0"
+    assert health["version"] == "4.0.0"
     assert health["pillars"] == ["问", "判", "办"]
 
 
@@ -101,9 +101,9 @@ def test_v3_errors_and_decide_alias(client):
     data = r.json()
     assert data["pillar"] == "办"
     assert data["decision"] in ("search", "empty", "refuse")
-    assert data["engine"]["version"] == "3.0.0"
+    assert data["engine"]["version"] == "4.0.0"
     manifest = client.get("/api/engine/manifest").json()
-    assert manifest["version"] == "3.0.0"
+    assert manifest["version"] == "4.0.0"
     assert manifest["structured_judgment"]["pillar"] == "判"
     assert manifest["structured_judgment"]["frontend"] == "/judge"
     assert any(e["path"] == "/api/v3/judge" for e in manifest["endpoints"])

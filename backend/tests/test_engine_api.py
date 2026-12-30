@@ -1,4 +1,4 @@
-"""Business-agnostic decision engine API (3.0.0)."""
+"""Business-agnostic decision engine API (4.0.0)."""
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
@@ -13,7 +13,7 @@ def test_engine_manifest_is_business_agnostic():
         data = r.json()
         assert data["business_agnostic"] is True
         assert data["no_business_ui_required"] is True
-        assert data["version"] == "3.0.0"
+        assert data["version"] == "4.0.0"
         paths = {e["path"] for e in data["endpoints"]}
         assert "/api/engine/decide" in paths and "/api/engine/manifest" in paths
         assert "query" in data["input_schema"]["properties"]

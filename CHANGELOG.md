@@ -1,17 +1,18 @@
 # 更新记录
 
-## [3.0.0] - 2026-12-29
+## [4.0.0] - 2026-12-29
 
-### 质变升级：问 → 判 → 办
+### Jev-native Decision OS 重构
 
-- **产品收敛**：首页、导航、架构页、交付页与文档统一为「问 → 判 → 办」三层；首页新增三层入口，常用入口改为 智能问数 / 判断台 / 决策引擎 / 交付中心。
-- **判断台**：新增 `/#/judge` 页面与 `GET /api/v3/manifest`、`POST /api/v3/judge`、`POST /api/v3/decide`；4 个预设（项目评审 / 方案评审 / 风险分级 / 上线检查），展示 Noul / Score / Choice 类型化回答、概率、置信度、trace 与代码策略动作。
-- **决策在代码**：`jev_judge.apply_policy` 保留策略 label / note；判断层只给判断，动作由真值表策略决定，本地离线、不调用外部模型、不需要 Key。
-- **引擎与交付**：`/api/engine/manifest` 增加 3.0 端点、`pillars` 与 `structured_judgment.pillar`；交付页新增 3.0 三层入口；决策引擎页判断区精简并直达判断台。
-- **版本升级**：`APP_VERSION = 3.0.0`、`frontend/package.json`、PWA 缓存 `zhiwen-v3.0.0`、部署脚本 / Docker / Nginx 示例统一 3.0.0。
-- **文档与旧物清理**：删除旧归档与旧版本文档；只保留 5 篇核心文档；README / ARCHITECTURE / CHANGELOG 重写；旧 2.14 演示视频 / PPT / 交付包 / Release 替换为 3.0 版本。
-- **测试**：后端新增 3.0 契约与判断台测试；真人验收新增判断台 / 首页三层检查；全链路 E2E 同步 3.0 断言。
+- **后端核心 `backend/app/jev/`**：新增类型化原语（Choice / Score / Noul，官方 confidence 公式）、守卫（空输入 / 违法越权 / 交易写操作 / 他人隐私；信息型制度流程问题不误拦）、7 个路由问题包、本地校准读出（稀疏特征线性头 + 温度缩放）、代码策略（风险分级阈值 0.5 / 0.65 / 拒答）、只读处理器（ask_data / search / documents / clarify / refuse）、确定性校验与回退链、运行持久化 / 回放 / 结果反馈与校准。
+- **模型与数据**：`backend/app/jev/data/route_dataset.json`（771 条标注样本，5 类意图）、`backend/app/jev/model.json`、`scripts/train_decision_model.py`（纯标准库可复现训练，留出测试集 intent 93.5% / ECE 0.028，risk 96.1% / ECE 0.045）。
+- **新 API**：`GET /api/decision/manifest`、`POST /api/decision/run`、`POST /api/decision/evaluate`、`GET /api/decision/runs`、`GET /api/decision/runs/{id}`、`POST /api/decision/replay/{id}`、`POST /api/decision/outcome`、`GET /api/decision/calibration`；`/api/health` 返回 4.0.0 与 `architecture: jev-native`。
+- **新主界面**：只保留 3 个入口——决策台 `/`、运行与校准 `/runs`、架构与接入 `/connect`；新 `DecisionShell` 顶栏与响应式样式，支持桌面与 390×844 移动端。
+- **老师反馈修复**：主界面不再堆叠旧版 30 秒上手/演示导览/重复三层卡片；架构页不再铺 13 个业务包长列表；文档保持 5 篇核心 md；旧搜索/问数/判断台/引擎/后台/交付收进 `/connect` 兼容入口。
+- **兼容**：旧路由 `/search`、`/chat`、`/judge`、`/engine`、`/delivery`、`/admin/*` 与旧 API `/api/v3/*`、`/api/engine/*`、`/api/ask`、`/mcp` 保持可用。
+- **版本与缓存**：`APP_VERSION = 4.0.0`、`frontend/package.json` 4.0.0、PWA 缓存 `zhiwen-v4.0.0`、manifest 与 index 元信息更新。
+- **测试**：新增 `backend/tests/test_decision_runtime.py`（12 项：契约、原语公式、隔离并行、守卫覆盖 105/105 且零误拦、策略阈值、五类处理器、敏感查询提阈值与回退、自定义问题/策略、回放、反馈与校准、错误输入 400）；真人验收与 E2E 更新 4.0 页面断言。
 
 ### 历史版本
 
-2.14.0（双端体验与 Jev 启发结构化判断）、2.13.0（企业级设计系统）、2.11.0（真人验收）等历史细节已由 3.0 文档替代；需要追溯可查看 Git 历史。
+3.0.0（问 → 判 → 办、判断台）、2.14.0（双端体验与 Jev 启发结构化判断）、2.13.0（企业级设计系统）、2.11.0（真人验收）等历史细节已由 4.0 文档替代；需要追溯可查看 Git 历史。
